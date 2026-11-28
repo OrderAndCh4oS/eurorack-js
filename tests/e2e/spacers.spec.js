@@ -121,6 +121,7 @@ test('narrow spacer labels fit inside their footer in both themes', async ({ pag
 
 test('fills gaps from 1 to 84 HP while a voice continues playing', async ({ page }) => {
     await page.goto('/?test=Test+-+VCO+Only');
+    await expect(page.locator('#module-vco')).toBeVisible();
     await page.locator('#startButton').click();
     await page.waitForFunction(() => {
         const engine = window.eurorackApp?.host.engine;

@@ -71,6 +71,7 @@ test('patch workbench completes sockets, applies atomically, and preserves the r
     await expect(editor).toHaveValue(/osc\.ramp/);
 
     await page.locator('#startButton').click();
+    await expect(page.locator('#startButton')).toHaveText('Stop');
     await editor.fill(`patch()
       .module('vco', 'osc', { coarse: 0.3 })
       .module('out', 'main', { volume: 0.6 })

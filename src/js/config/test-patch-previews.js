@@ -236,20 +236,20 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Fold Percussion": {
     "light": {
-      "key": "d5c4ba3a1eeb09bdd17c7f9e0ccbd2d5df82f784537ba170e35b2120ef2b8579",
+      "key": "acf2bd74ff5bb48b98117da38d87313e180bf7f0e969470e3140ad9e8e329e8f",
       "rendererVersion": "rack-industrial-v5",
-      "file": "44935c0f78f5cdf9c816c7d438a0586266911235334e5b6d1d92995d22b9b312.webp",
+      "file": "ed25edca80ce10d65c4753b607bb86490bf350d1afa961ed7dbc04cc9e1daeca.webp",
       "width": 499,
       "height": 455,
-      "bytes": 25384
+      "bytes": 25164
     },
     "dark": {
-      "key": "6b5733e4207339bf093cc71fabe7c32dc0e05e4d1d855a9d90879850344dd1a4",
+      "key": "dade44cbdc23ea25bc4ac95b9a591f193c92cdcddb5932d5a5d0c5e18529e9a8",
       "rendererVersion": "rack-industrial-v5",
-      "file": "a0a72329170636bf583559e609043babeec9ff5b91c93df24a5291a14474c61a.webp",
+      "file": "417207b7ab2921e06004a3e452c2a9d1db4946ef28e750127bc36a5f74142f3a.webp",
       "width": 499,
       "height": 455,
-      "bytes": 24670
+      "bytes": 24644
     }
   },
   "Test - Stereo DJ Filter": {
@@ -1514,128 +1514,128 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - BD9": {
     "light": {
-      "key": "3e8749fe6cedaa21845efb5599661e365c65a2e05494638ce55a946febf7de29",
+      "key": "4accd67fddf497e21528161ac4bfcb5a56171be39a644c6b7e21ce81aaf2f298",
       "rendererVersion": "rack-industrial-v5",
-      "file": "36f313a9d94a9c76b07240866d4cdaaa8c6b95fefa5961e9499c10357f6a6281.webp",
-      "width": 535,
-      "height": 460,
-      "bytes": 25714
+      "file": "449636f217a17166d9b4b8c542680e42339f127bfc22ede2fc1f1d269050274b.webp",
+      "width": 499,
+      "height": 461,
+      "bytes": 25472
     },
     "dark": {
-      "key": "5a3ca581543df0a15625506acfb590155c2ca0a73a3748192eb05cd57f3bfc62",
+      "key": "b8e68051b4e9e2006143e34d67350e6c3079b2ca71d13061702bb72c67081794",
       "rendererVersion": "rack-industrial-v5",
-      "file": "ec9952690222eb3faa79434898f01665b67153753b81da62d30740a8961161a0.webp",
-      "width": 535,
-      "height": 460,
-      "bytes": 25670
+      "file": "e09c620d7e0b130d559b1d4afab0499a0a4fa485e254a3f2818aedbf0e5cb647.webp",
+      "width": 499,
+      "height": 461,
+      "bytes": 25536
     }
   },
   "Test - Clap": {
     "light": {
-      "key": "48620c5b2cc275f350af3829aa82538f1935e7ef38b61acc05fc367fa026470e",
+      "key": "882429861bac2ab0a315a15b97dd9779bf74a3d3504fc380766854be56466d6f",
       "rendererVersion": "rack-industrial-v5",
-      "file": "fb07eb575bcbd9086698b3f6a2f29e2a484b1f8340b9f70c9adafb662a8fc820.webp",
-      "width": 499,
-      "height": 460,
-      "bytes": 24408
+      "file": "3693e93248728072fb07927daac5a2c04e7e2d0a418c5d79177def62387e70fd.webp",
+      "width": 463,
+      "height": 461,
+      "bytes": 23794
     },
     "dark": {
-      "key": "44c65a41fc7a341d4e7d030416ffd3fa71eec5ed082d00e92480c672de5bd79d",
+      "key": "babce9d2ddb583c2ae66ce52b6c696a2c8b91281804c825234cb1f3c49c486c5",
       "rendererVersion": "rack-industrial-v5",
-      "file": "f639da9d14246dbab3d497194113fcbf2f4c921036765803973291f33194b38e.webp",
-      "width": 499,
-      "height": 460,
-      "bytes": 24398
+      "file": "8c4c917c052cc9b0cf3e9369ae05d314c71571f1307ab20e6d4a0aa3a9a7f5c2.webp",
+      "width": 463,
+      "height": 461,
+      "bytes": 24172
     }
   },
   "Test - Snare Pro": {
     "light": {
-      "key": "483284c1864f68b82f35e54c418c309e5d1e1210ba5472db4e1f1ae53ab29a06",
+      "key": "06f05a563a4a8cec819ffa4a7b4d84a79b2298ac65835efe9a4e95cd613234ce",
       "rendererVersion": "rack-industrial-v5",
-      "file": "a5f2dd57931b1351817482d4b30dcc983e2b2a9373ea97bd49b672ca26b23ea6.webp",
-      "width": 535,
+      "file": "7b0724739136bb761e66fb72b2f7af9a302be342e9e8cc1c7a422976f41c4553.webp",
+      "width": 499,
       "height": 461,
-      "bytes": 26666
+      "bytes": 26504
     },
     "dark": {
-      "key": "f0401e4dc40bb7913664a008f2d4dc6feb6d50c529e156f9ea4e703807bce6cd",
+      "key": "58d7d04802865649902ded9be3f584c933407620a50949bff8cccb50a275fc9d",
       "rendererVersion": "rack-industrial-v5",
-      "file": "05e502faa708d405892c4cc5c4d5f953cdd236c3e0baeff525bcd17e35066bef.webp",
-      "width": 535,
+      "file": "fdedabed7abefc69a4cbcfb0bbe03a13a983a4a9430e45ea57cea77a0b6e1b57.webp",
+      "width": 499,
       "height": 461,
-      "bytes": 27220
+      "bytes": 27006
     }
   },
   "Test - Anvil": {
     "light": {
-      "key": "ff78e389b3bce856bc57041b197b868079623ca4b77a2df069b8e410975b6733",
+      "key": "f8259f8b6412244bd14e5a0105fe0473a246f2f665d37334d75531138deb7b52",
       "rendererVersion": "rack-industrial-v5",
-      "file": "b37090ededa4079d9a8e1b7da55312c3348aab976ad6f26f91cd73a55d7c0ade.webp",
-      "width": 607,
+      "file": "17b8e591be3ee0eb4fa7d5835f6da23cb68d94351747df688181e555580ecbb2.webp",
+      "width": 535,
       "height": 461,
-      "bytes": 31610
+      "bytes": 30108
     },
     "dark": {
-      "key": "bd92db014e959f2d0a4daf3a02281ad2b7d4e10eee297297ae358d090465b23e",
+      "key": "29a1b151fc67219b9b7145216b99d2ae2544d31d99671a20e098d2ff4b3ef875",
       "rendererVersion": "rack-industrial-v5",
-      "file": "9e8262b06c0eb30a5e3173bc3d25bc5cfbeae1dfe360a39edd1bbd1038a72f8c.webp",
-      "width": 607,
+      "file": "bb0344c8ab8e633d5114b65fc841bbef32ae71b018a48966e505265c76a08631.webp",
+      "width": 535,
       "height": 461,
-      "bytes": 30786
+      "bytes": 29486
     }
   },
   "Test - Stereo Warming Unit": {
     "light": {
-      "key": "e94b66df195dd91443064f38746d4ef23b2558e452bb06831d43bd54829d5659",
+      "key": "d09e0d36d72fdf4cdb324cc65c124970c1df467a9f58bafcd136203b1b37bd67",
       "rendererVersion": "rack-industrial-v5",
-      "file": "48753984f0268120e7b209588d0e4a3fc466c182574f15950f02eecf63d7baa6.webp",
+      "file": "1c249b66b5406dbe2a5dd8bf6cb258b9ea8a6268b9bd6cd20133bf5fcd903a2f.webp",
       "width": 303,
       "height": 480,
-      "bytes": 31002
+      "bytes": 30936
     },
     "dark": {
-      "key": "e980ae04eaaded4954268a28ddb0bd66b402c7940c5a603f80f5ba0cdf12dcd4",
+      "key": "7a575e4851f81e12c0a716721664938fa46c35b0a9b7ea7c722038377792482b",
       "rendererVersion": "rack-industrial-v5",
-      "file": "3515df742df898f37236857dbc9e2634103a423d0651efc9c208cb347d6d2438.webp",
+      "file": "505ce07edf29052a352188c57093fb7915de1038d67a69da111d8c035064e40b.webp",
       "width": 303,
       "height": 480,
-      "bytes": 31066
+      "bytes": 30912
     }
   },
   "Test - Transient Gate": {
     "light": {
-      "key": "c2fec168a4ecb0ecb68333f51dede8464701ac15724d00d12fbd286601581c38",
+      "key": "2095146e5a1a951b1ff737aa146c506fa5abed4e9604164841b18e4ab6eb2954",
       "rendererVersion": "rack-industrial-v5",
-      "file": "7271df67906c7e602fdd06ef84c76e67ad571136d9c10572b89027f7d8131e2f.webp",
+      "file": "dffe12761d687b7e8b62227880ed5faf9a3eb1baf85a5144d43e963072c8d658.webp",
       "width": 319,
       "height": 437,
-      "bytes": 20312
+      "bytes": 20162
     },
     "dark": {
-      "key": "e2d2de7cf75684d6daa90d3aa35ddb597e04e925c7e0ea2c8f9aa66b338852fc",
+      "key": "42aeec071737c722fc6168d12ba28b049adfde2da31daffa2868f2d3c8d1f148",
       "rendererVersion": "rack-industrial-v5",
-      "file": "bfdc1ca12119f9d7a4aaceb3e6a3172e0211ebdca11df9e421996dd7a2c14222.webp",
+      "file": "c4afbf4d2ded7c54b5c6bf4599bce1d6ff98738a731606ac7b938dc878c3a344.webp",
       "width": 319,
       "height": 437,
-      "bytes": 19914
+      "bytes": 19836
     }
   },
   "Test - Console Strip": {
     "light": {
-      "key": "f1ac6c73987150c6fa311de418c84a8d7a733961d15e4b82b13be958a44a83b8",
+      "key": "790b18290813f71cf48a75f232284b82a06eb689a0222d3b492a2b806c03ba52",
       "rendererVersion": "rack-industrial-v5",
-      "file": "beb743a46b5770cfeb43bbafbcaec8eda1cf62f1984835a0666819e84fcc4958.webp",
-      "width": 427,
-      "height": 426,
-      "bytes": 24548
+      "file": "d0f3f735232aa691cf38b3014af891ca94916a0af7489c9669c2d7fee1eeca2d.webp",
+      "width": 391,
+      "height": 424,
+      "bytes": 24378
     },
     "dark": {
-      "key": "898c9d7a16d494206a41d9558bf4f98fe81dea87516a6d07d6b6e657e21b6d66",
+      "key": "7f99b7aedeabf3028e28a8e0480558df18bb93111712b1140f50d36bc454a4fa",
       "rendererVersion": "rack-industrial-v5",
-      "file": "00cb753d9afbdee04c711ea714618e467b2fd3e8626c1a398db120f907096352.webp",
-      "width": 427,
-      "height": 426,
-      "bytes": 23982
+      "file": "5d4910e4678b153395ef28a6053b68a96c22eaa60ed1523494735ff10a1030e2.webp",
+      "width": 391,
+      "height": 424,
+      "bytes": 23612
     }
   },
   "Test - Drone Voice": {

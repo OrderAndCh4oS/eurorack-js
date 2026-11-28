@@ -34,7 +34,7 @@ const ui = drumPanel(
 export default {
     id: 'snare-pro',
     name: 'SNARE PRO',
-    hp: 8,
+    hp: 6,
     category: 'voice',
     color: 'module-color-six',
     ui,

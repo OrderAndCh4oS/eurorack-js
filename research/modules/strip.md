@@ -2,7 +2,9 @@
 
 ## 2026-11-28 research and implementation plan
 
-A single mono channel should move a voice forward, clear rumble and cut a 350 Hz buildup without managing multiple patch cables. SAT supplies dedicated coloration and DJ FILTER provides a bipolar low/high pass. Both differ from a fixed-order preamp and three-band console EQ. STRIP is a new 6 HP effect.
+A single mono channel should move a voice forward, clear rumble and cut a 350 Hz buildup without managing multiple patch cables. SAT supplies dedicated coloration and DJ FILTER provides a bipolar low/high pass. Both differ from a fixed-order preamp and three-band console EQ. STRIP is a 4 HP effect.
+
+The 4 HP panel places the preamp, filter and EQ controls in three rows of two knobs. The audio input and output sit together above the two modulation inputs.
 
 The SSL E-Series hardware is a four-band desk EQ with shelf/bell outer bands and fully parametric mids. SSL also documents gain-dependent mid Q on the G-series EQ. Adapt these two control ideas to a smaller panel with one swept bell, two fixed shelves and no extra Q knob. The high-pass and EQ curves are independently specified digital responses, with no claim to reproduce a particular console circuit or measured transformer. A fixed-Q mid would be simpler, but a narrow deep notch and a broad gentle lift are both useful with one gain knob. [Solid State Logic, E-Series EQ module and hardware user guide, accessed 2026-11-28](https://www.solidstatelogic.com/products/e-series-eq-module) · [Solid State Logic, Super 9000 FAQs, EQ types and proportional Q, accessed 2026-11-28](https://support.solidstatelogic.com/hc/en-gb/articles/31174799666717-Super-9000-FAQs)
 

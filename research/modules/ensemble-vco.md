@@ -146,3 +146,17 @@ Factory scale data is project-authored from standard interval sets and harmonic 
   finite output, zero voltage flags, stable buffers, and a maximum 5.000 V
   observed peak. After per-sample CV correction, the largest Node diagnostic
   observation is 871.7 microseconds per block.
+
+## Implementation Plan for 2026-11-28
+
+**Brass waveform and independent drift.** Hold a root, fifth and octave at fixed detune for 60 seconds. First compare the current sine-derived sum with a band-limited saw at zero drift. Then keep the waveform fixed and vary only slow per-voice drift. Measure pitch-center deviation, differences between the voices, beat rate, and mono bass through the stereo pair. Compare a deterministic, bounded random walk with slowly interpolated random targets. Test reset/seed recall, Freeze behavior and tuning when voices enter or leave a scale. [4ms Ensemble Oscillator, oscillator-to-scale mapping](https://4mscompany.com/enosc.php) · [Oberheim OB-X8 user's guide, Vintage and calibration (2022)](https://oberheim.com/wp-content/uploads/2022/08/OB-X8-Users-Guide-1.0.pdf)
+
+Audition *Solaris 168* r1 and a sparse brass fifth, dry and through two matched filters. At 16 voices measure CPU and high-note spurs under the existing warp and cross-modulation controls. Choose drift depth and time scale at both low and high notes. Preserve legacy wave/zero drift and the saved learned scales. A measured description in cents and seconds is more useful to a patch author than a claim of vintage authenticity. [Current oscillators and scales](../../src/js/modules/ensemble-vco/index.js)
+
+Select Brass with a panel switch in the existing 16 HP. Brass uses a saw with PolyBLEP edge correction and a high-register handoff to its sinusoidal fundamental. Render nonlinear Twist and Warp at two samples per output and low-pass the result before decimation. Drift at full travel has a maximum excursion of six cents per voice. Each oscillator walks between independent deterministically seeded targets over roughly two to six seconds. Freeze captures the instantaneous drifted pitch. Reset restores each seed. Sine and zero drift are the saved defaults.
+
+### Brass and drift results, 28 November 2026
+
+A single 6,463 Hz brass note first produced a −29.9 dBc folded partial with 2× PolyBLEP alone. In the upper register the final design crossfades to a short additive saw, dropping each harmonic before output Nyquist. The same coherent 8,192-frame probe now measures −101.8 dBc. At low pitch the nonlinear Twist/Warp run twice per frame before decimation. At full Warp with 16 drifting unison voices and 0.7 Cross FM, output DC rejection after saturation lowered the 60 s mean from −0.02991 V to −0.000021 V. The final one-second window measured +0.001843 V, peak 5 V, RMS 1.998 V and near-rail occupancy 0.0008%. Independent drift stayed within 5.96 cents. The first voice held its captured drifted pitch during Freeze. Median/p95/p99 DSP-only times on an Apple M2 Max with Node 22.22.2 were 318/380/444 µs at 48 kHz/128 frames. [Stress and level-matched fifth/octave WAVs](../experiments/drone-strings-measurements.mjs) · [Regression assertions](../../tests/dsp/ensemble-vco.test.js)
+
+Sine, static Brass and drifting Brass have matched eight-second stereo excerpts. Hardware matching and listening preference remain unmeasured. The Factory sine with zero Drift uses the prior phase/shape and summing operations.

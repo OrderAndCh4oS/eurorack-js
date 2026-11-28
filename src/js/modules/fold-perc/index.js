@@ -1,9 +1,10 @@
 import { clamp } from '../../utils/math.js';
+import { createOversampler2x } from '../../utils/oversampling.js';
 import { polyBlep, wrapPhase } from '../../utils/oscillator.js';
 
 const defaults = {
     pitch: 0.25, attack: 0.5, decay: 0.45, morph: 0, harmonic: 0.35,
-    spread: 0, fold: 0.15, mode: 0, range: 0, hit: 0
+    spread: 0, damp: 0, studio: 0, fold: 0.15, mode: 0, range: 0, hit: 0
 };
 const timbre = ['attack', 'decay', 'morph', 'harmonic', 'spread', 'fold'];
 const partialLevels = [1, 0.74, 0.52, 0.42, 0.34, 0.29];
@@ -56,6 +57,13 @@ function reflection(x, buzz, integrated) {
     return u < 2
         ? (primitive + buzz * pulsePrimitive) / (1 + buzz)
         : (1 - primitive + buzz * (0.24 - pulsePrimitive)) / (1 + buzz);
+}
+
+function foldInterval(current, previous, buzz) {
+    const delta = current - previous;
+    return Math.abs(delta) > 1e-6
+        ? (reflection(current, buzz, true) - reflection(previous, buzz, true)) / delta
+        : reflection((current + previous) / 2, buzz, false);
 }
 
 function input(port, label, max = 5, signal = 'cv') {
@@ -117,6 +125,12 @@ export default {
         const pitchDecay = Math.exp(-1 / (0.025 * sampleRate));
         const noiseDecay = Math.exp(-1 / (0.009 * sampleRate));
 
+        const dampSlew = -Math.expm1(-1 / (sampleRate * 0.008));
+        let damp = NaN;
+        const resampler = createOversampler2x();
+        let previousHigh = 0;
+        let studio = NaN;
+        let studioActive = false;
         let halfEnvelope = 0;
         let halfDecay = 0;
         let noiseEnvelope = 0;
@@ -187,14 +201,26 @@ export default {
                 const foldKnob = clamp(finite(p.fold, defaults.fold));
                 const modeKnob = clamp(Math.round(finite(p.mode)), 0, 2);
                 const rangeKnob = clamp(Math.round(finite(p.range)), 0, 2);
+                const targetDamp = clamp(finite(p.damp));
+                if (!Number.isFinite(damp)) damp = targetDamp;
+                const targetStudio = Number(p.studio === 1);
+                if (!Number.isFinite(studio)) studio = targetStudio;
                 const hit = p.hit >= 0.5;
 
                 for (let i = 0; i < bufferSize; i++) {
+                    damp += dampSlew * (targetDamp - damp);
+                    studio += dampSlew * (targetStudio - studio);
+                    if (Math.abs(studio - targetStudio) < 1e-6) studio = targetStudio;
                     const trig = finite(ports.trigger[i]) >= 3;
                     if ((trig && !lastTrig) || (hit && !lastHit)) strike();
                     lastTrig = trig;
                     lastHit = hit;
                     if (ledSamples > 0) ledSamples--;
+                    if ((halfEnvelope === 0 || studio === 0) && studioActive) {
+                        resampler.reset();
+                        previousHigh = 0;
+                        studioActive = false;
+                    }
                     if (halfEnvelope === 0) {
                         out[i] = 0;
                         continue;
@@ -227,6 +253,10 @@ export default {
                         modulator = 0;
                         if (bandGain > 0 && levels[op] > 0) {
                             modulator = wave(phases[op], increment, morph) * levels[op] * envelopes[op] * bandGain;
+                            if (op > 0 && damp > 0) {
+                                const hz = nominal * sampleRate;
+                                modulator /= 1 + damp * (op * 0.20 + hz * hz / 1600000);
+                            }
                             sum += modulator;
                         }
                         envelopes[op] *= partialDecay[op];
@@ -243,17 +273,23 @@ export default {
                     const onset = Math.min(1, (age + 1) / (sampleRate * (0.0005 + 0.0995 * soft * soft)));
                     const dry = mix * onset * halfEnvelope;
                     const fold = modulate(foldKnob, ports.foldCV[i]);
-                    const driven = dry * (1 + 6 * Math.min(fold / 0.75, 1));
+                    const gain = 1 + 6 * Math.min(fold / 0.75, 1);
+                    const driven = dry * gain;
+                    const wet = Math.min(1, fold * 12);
+                    const buzz = 0.9 * Math.max(0, 4 * fold - 3);
                     let shaped = dry;
-                    if (fold > 0) {
-                        const buzz = 0.9 * Math.max(0, 4 * fold - 3);
-                        const delta = driven - previousDriven;
-                        const folded = Math.abs(delta) > 1e-6
-                            ? (reflection(driven, buzz, true) - reflection(previousDriven, buzz, true)) / delta
-                            : reflection((driven + previousDriven) / 2, buzz, false);
-                        shaped += Math.min(1, fold * 12) * (folded - dry);
-                    }
+                    if (fold > 0 && studio < 1) shaped += wet * (foldInterval(driven, previousDriven, buzz) - dry);
                     previousDriven = driven;
+                    if (studio > 0) {
+                        studioActive = true;
+                        const even = resampler.up(dry);
+                        const odd = resampler.odd;
+                        const wetEven = foldInterval(even * gain, previousHigh, buzz);
+                        const wetOdd = foldInterval(odd * gain, even * gain, buzz);
+                        const oversampled = resampler.down(even + wet * (wetEven - even), odd + wet * (wetOdd - odd));
+                        previousHigh = odd * gain;
+                        shaped += studio * (oversampled - shaped);
+                    }
                     let value = 5 * shaped * halfEnvelope;
                     if (transitionLeft > 0) {
                         value += (transitionFrom - value) * transitionLeft / transitionLength;
@@ -273,6 +309,10 @@ export default {
                 for (const port of Object.values(ports)) port.fill(0);
                 out.fill(0);
                 phases.fill(0);
+                damp = studio = NaN;
+                studioActive = false;
+                previousHigh = 0;
+                resampler.reset();
                 envelopes.fill(0);
                 halfEnvelope = 0;
                 noiseEnvelope = 0;
@@ -295,11 +335,12 @@ export default {
 
     ui: {
         leds: ['active'],
-        knobs: ['pitch', 'attack', 'decay', 'morph', 'harmonic', 'spread', 'fold'].map(name => ({
+        knobs: ['pitch', 'attack', 'decay', 'morph', 'harmonic', 'spread', 'fold', 'damp'].map(name => ({
             id: name, param: name, label: title(name), min: 0, max: 1, default: defaults[name], small: true
         })),
         switches: [
             { id: 'mode', param: 'mode', label: 'Mode', positions: ['Skin', 'Liquid', 'Metal'], default: 0 },
+            { id: 'studio', label: 'Studio', param: 'studio', default: 0 },
             { id: 'range', param: 'range', label: 'Range', positions: ['Bass', 'Alto', 'Treble'], default: 0 }
         ],
         actions: [{ id: 'hit', param: 'hit', label: 'Hit', mode: 'trigger', default: 0 }],

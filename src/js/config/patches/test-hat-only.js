@@ -49,6 +49,7 @@ export default {
                 "rate2": 0.5
             },
             "hat": {
+                "model": 1,
                 "decay": 0.5,
                 "sizzle": 0.5,
                 "blend": 0.5

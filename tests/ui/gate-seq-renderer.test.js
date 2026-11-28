@@ -25,7 +25,7 @@ function panelFor(dsp = definition.createDSP(), onParamChange = vi.fn()) {
 describe('Gate Seq editor', () => {
     it('edits page four and track settings before audio starts and distinguishes selection, playhead, and Length', () => {
         const { dsp, panel, named, click, choose, onParamChange } = panelFor();
-        expect([...panel.querySelectorAll('.jack')].map(jack => jack.dataset.port)).toEqual(['clock', 'reset', 'a', 'b', 'c', 'd']);
+        expect([...panel.querySelectorAll('.jack')].map(jack => jack.dataset.port)).toEqual(['clock', 'reset', 'a', 'b', 'c', 'd', 'velA', 'velB', 'velC', 'velD']);
         expect(panel.querySelectorAll('.led')).toHaveLength(6);
         const original = dsp.params.pattern;
         choose('Track', 'd'); choose('Page', 4);
@@ -37,6 +37,11 @@ describe('Gate Seq editor', () => {
         click('Step 64');
         choose('Ratchet hits', 6);
         expect(dsp.params.pattern[3].cells[63]).toBe(6);
+        choose('Edit mode', 'velocity');
+        click('Soft velocity');
+        expect(dsp.params.pattern[3].velocities[63]).toBe(3);
+        choose('Step velocity', 5.2);
+        expect(dsp.params.pattern[3].velocities.slice(62)).toEqual([10, 5.2]);
         choose('Edit mode', 'gates'); click('Step 64');
         expect(dsp.params.pattern[3].cells[63]).toBe(-6);
         click('Track settings');
@@ -65,7 +70,10 @@ describe('Gate Seq editor', () => {
         click('Memory');
         expect(named('Load preset').disabled).toBe(true);
         for (let slot = 1; slot <= 8; slot++) {
-            click('Steps'); click('Step ' + slot); click('Memory');
+            click('Steps');
+            choose('Edit mode', 'gates'); click('Step ' + slot);
+            choose('Edit mode', 'velocity'); choose('Step velocity', slot);
+            click('Memory');
             choose('Preset slot', slot); click('Save preset');
         }
         for (let slot = 1; slot <= 8; slot++) {
@@ -74,9 +82,11 @@ describe('Gate Seq editor', () => {
             click('Load preset');
             expect(onParamChange.mock.calls.map(call => call[1])).toEqual(['pattern']);
             expect(dsp.params.pattern[0].cells.slice(0, 9)).toEqual([...Array(slot).fill(1), ...Array(9 - slot).fill(-1)]);
+            expect(dsp.params.pattern[0].velocities.slice(0, slot + 1)).toEqual([...Array.from({length: slot}, (_, i) => i + 1), 10]);
+            expect(dsp.params.pattern[0].velocities).not.toBe(dsp.params.presets[slot - 1][0].velocities);
             expect(dsp.params.pattern[0].cells).not.toBe(dsp.params.presets[slot - 1][0].cells);
         }
-        click('Steps'); click('Step 8');
+        click('Steps'); choose('Edit mode', 'gates'); click('Step 8');
         choose('Fill first', 3); choose('Fill last', 19);
         named('Hold fill').dispatchEvent(new MouseEvent('pointerdown'));
         const patch = JSON.parse(JSON.stringify(host.serializePatch()));

@@ -1,5 +1,6 @@
 import { clamp, expMap } from '../../utils/math.js';
-import { wrapPhase } from '../../utils/oscillator.js';
+import { createOversampler2x } from '../../utils/oversampling.js';
+import { polyBlep, wrapPhase } from '../../utils/oscillator.js';
 import { softLimitVoltage } from '../../utils/voltage.js';
 
 const MAX_VOICES = 16;
@@ -138,6 +139,30 @@ function warpSample(value, amount, mode) {
     return value * (1 - amount) + stepped * amount;
 }
 
+function brassSample(phase, halfIncrement, twist, twistMode, warp, warpMode) {
+    // In the high register a handful of legal partials is cheaper and cleaner
+    // than shaping a discontinuity. Fade top harmonics below the *output* Nyquist.
+    const highMix = clamp((halfIncrement - 0.023) / 0.032);
+    let additive = 0;
+    if (highMix > 0) {
+        const angle = 2 * Math.PI * phase;
+        const twiceCos = 2 * Math.cos(angle);
+        let previous = 0, current = Math.sin(angle);
+        const limit = Math.max(1, Math.floor(0.25 / halfIncrement));
+        for (let h = 1; h <= limit; h++) {
+            const taper = clamp((0.25 - h * halfIncrement) / 0.035);
+            additive -= (2 / Math.PI) * current * taper / h;
+            const next = twiceCos * current - previous;
+            previous = current; current = next;
+        }
+        if (highMix >= 1) return additive;
+    }
+    const shaped = twistPhase(phase, twist, twistMode);
+    const ramp = 2 * shaped - 1 - polyBlep(shaped, halfIncrement);
+    const value = twistMode === 1 && phase >= 1 - twist * 0.9 ? 0 : warpSample(ramp, warp, warpMode);
+    return value + highMix * (additive - value);
+}
+
 function renderPanel(container, { instance, toolkit, onParamChange }) {
     const dsp = instance.dsp;
     const root = toolkit.createRow('ensemble-grid');
@@ -146,11 +171,14 @@ function renderPanel(container, { instance, toolkit, onParamChange }) {
         ['fine', 'Fine', -1, 1], ['scale', 'Scale', 0, 9], ['balance', 'Balance', 0, 1],
         ['detune', 'Detune', 0, 1], ['oscillatorCount', 'Voices', 1, 16], ['crossfade', 'XFade', 0, 1],
         ['crossFm', 'Cross FM', 0, 1], ['twist', 'Twist', 0, 1], ['warp', 'Warp', 0, 1],
-        ['learnNote', 'Note', -24, 48]
+        ['learnNote', 'Note', -24, 48], ['drift', 'Drift', 0, 1]
     ];
     knobs.forEach(([param, label, min, max]) => root.appendChild(toolkit.createKnob({
         id: param, label, param, min, max, value: dsp?.params[param], small: true
     })));
+    root.appendChild(toolkit.createSwitch({
+        id: 'wave', label: 'Sine / Brass', param: 'wave', value: dsp?.params.wave || 0
+    }));
     container.appendChild(root);
 
     const modes = toolkit.createRow('ensemble-mode-grid');
@@ -324,11 +352,32 @@ export default {
         const outB = new Float32Array(bufferSize);
         const phases = new Float64Array(MAX_VOICES);
         const frequencies = new Float64Array(MAX_VOICES);
+        const tuned = new Float64Array(MAX_VOICES);
         const frozenFrequencies = new Float64Array(MAX_VOICES);
         const previousSines = new Float64Array(MAX_VOICES);
         const modulationSines = new Float64Array(MAX_VOICES);
         const weights = new Float64Array(MAX_VOICES);
         const frozenVoices = new Uint8Array(MAX_VOICES);
+        const driftState = new Float64Array(MAX_VOICES);
+        const driftStep = new Float64Array(MAX_VOICES);
+        const driftRemaining = new Int32Array(MAX_VOICES);
+        const driftSeed = Uint32Array.from({ length: MAX_VOICES }, (_, i) => Math.imul(i + 1, 2654435761));
+        const monoFilter = createOversampler2x(), aFilter = createOversampler2x(), bFilter = createOversampler2x();
+        const brassDC = new Float64Array(3);
+        const dcStep = 1 - Math.exp(-2 * Math.PI * 10 / sampleRate);
+        const slewRate = 1 - Math.exp(-1 / (sampleRate * 0.008));
+        let waveMix = 0, driftAmount = 0, brassActive = false;
+        function nextDrift(voice) {
+            if (driftRemaining[voice] === 0) {
+                driftSeed[voice] = (Math.imul(driftSeed[voice], 1664525) + 1013904223) >>> 0;
+                const target = driftSeed[voice] / 4294967296 * 12 - 6;
+                driftSeed[voice] = (Math.imul(driftSeed[voice], 1664525) + 1013904223) >>> 0;
+                driftRemaining[voice] = Math.max(1, Math.round(sampleRate * (2 + 4 * driftSeed[voice] / 4294967296)));
+                driftStep[voice] = (target - driftState[voice]) / driftRemaining[voice];
+            }
+            driftRemaining[voice]--;
+            return driftState[voice] += driftStep[voice];
+        }
         let lastLearn = 0;
         let lastFreeze = 0;
         let frozen = false;
@@ -345,7 +394,7 @@ export default {
                 spread: 0.4,
                 scale: 1,
                 scaleGroup: 0,
-                detune: 0.08,
+                detune: 0.08, wave: 0, drift: 0,
                 oscillatorCount: 8,
                 balance: 0.5,
                 crossfade: 0.75,
@@ -409,6 +458,10 @@ export default {
                 const rootFrequency = expMap(clamp(finite(this.params.root, 0.35)), 27.5, 440);
                 const crossfade = clamp(finite(this.params.crossfade, 0.75));
                 const detune = clamp(finite(this.params.detune, 0.08)) * 0.4;
+                const waveTarget = finite(this.params.wave) >= 0.5 ? 1 : 0;
+                const driftTarget = clamp(finite(this.params.drift));
+                let lastRoot = NaN, lastPitch = NaN, lastSpread = NaN, lastBalance = NaN;
+                let previousNotes, normalization = 1;
                 let scaleChanged = false;
 
                 for (let voice = count; voice < MAX_VOICES; voice++) {
@@ -463,28 +516,42 @@ export default {
                     const balance = clamp(
                         finite(this.params.balance, 0.5) + finite(inputs.balanceCv[i]) / 5
                     );
-                    let weightEnergy = 0;
-                    for (let voice = 0; voice < count; voice++) {
-                        const position = rootSemitones + spread * voice * 2.5;
-                        const gridSemitone = quantizePosition(position, notes, group, crossfade);
-                        const detuneOffset = count === 1
-                            ? 0
-                            : (voice / (count - 1) * 2 - 1) * detune;
-                        const target = rootFrequency
-                            * 2 ** ((gridSemitone + pitchSemitones + detuneOffset) / 12);
-                        if (!(frozen && frozenVoices[voice])) {
-                            frequencies[voice] = clamp(target, 0.01, sampleRate * 0.45);
-                        } else {
-                            frequencies[voice] = frozenFrequencies[voice];
-                        }
-                        const normalized = count === 1 ? 0 : voice / (count - 1);
-                        const tilt = balance < 0.5
-                            ? Math.exp(-normalized * (0.5 - balance) * 8)
-                            : Math.exp(-(1 - normalized) * (balance - 0.5) * 8);
-                        weights[voice] = tilt;
-                        weightEnergy += tilt * tilt;
+                    waveMix += slewRate * (waveTarget - waveMix);
+                    driftAmount += slewRate * (driftTarget - driftAmount);
+                    const hasBrass = waveMix > 1e-7;
+                    if (!hasBrass && brassActive) {
+                        monoFilter.reset(); aFilter.reset(); bFilter.reset();
+                        brassDC.fill(0); waveMix = 0;
                     }
-                    const normalization = 1 / Math.sqrt(Math.max(1e-9, weightEnergy));
+                    brassActive = hasBrass;
+                    if (notes !== previousNotes || spread !== lastSpread || pitchSemitones !== lastPitch || rootSemitones !== lastRoot) {
+                        for (let v = 0; v < count; v++) {
+                            const position = rootSemitones + spread * v * 2.5;
+                            const grid = quantizePosition(position, notes, group, crossfade);
+                            const offset = count === 1 ? 0 : (v / (count - 1) * 2 - 1) * detune;
+                            tuned[v] = rootFrequency * 2 ** ((grid + pitchSemitones + offset) / 12);
+                        }
+                        previousNotes = notes; lastSpread = spread; lastPitch = pitchSemitones; lastRoot = rootSemitones;
+                    }
+                    if (balance !== lastBalance) {
+                        let weightEnergy = 0;
+                        for (let v = 0; v < count; v++) {
+                            const position = count === 1 ? 0 : v / (count - 1);
+                            const tilt = balance < 0.5
+                                ? Math.exp(-position * (0.5 - balance) * 8)
+                                : Math.exp(-(1 - position) * (balance - 0.5) * 8);
+                            weights[v] = tilt; weightEnergy += tilt * tilt;
+                        }
+                        normalization = 1 / Math.sqrt(Math.max(1e-9, weightEnergy));
+                        lastBalance = balance;
+                    }
+                    for (let v = 0; v < count; v++) {
+                        const cents = driftAmount > 1e-8 ? nextDrift(v) * driftAmount : 0;
+                        // At ±6 cents the quadratic exponential error is under 0.00002 cent.
+                        const x = cents * (Math.LN2 / 1200);
+                        const target = tuned[v] * (1 + x * (1 + 0.5 * x));
+                        frequencies[v] = frozen && frozenVoices[v] ? frozenFrequencies[v] : clamp(target, 0.01, sampleRate * 0.45);
+                    }
 
                     if (freezeParamPending) {
                         this.toggleFreeze(count);
@@ -507,6 +574,7 @@ export default {
                     const twistMode = Math.round(clamp(finite(this.params.twistMode), 0, 2));
                     const warpMode = Math.round(clamp(finite(this.params.warpMode), 0, 2));
                     const stereoMode = Math.round(clamp(finite(this.params.stereoMode), 0, 2));
+                    let brassEven = 0, brassOdd = 0, aEven = 0, aOdd = 0, bEven = 0, bOdd = 0;
                     let monoSample = 0;
                     let aSample = 0;
                     let bSample = 0;
@@ -527,12 +595,32 @@ export default {
                         const shaped = inPulsarGap ? 0 : warpSample(sine, warp, warpMode) * weights[voice] * normalization;
                         monoSample += shaped;
                         const toA = stereoMode === 0 ? voice % 2 === 0 : stereoMode === 1 ? voice < Math.ceil(count / 2) : voice === 0;
+                        if (hasBrass) {
+                            const dt = increment * 0.5;
+                            const weight = weights[voice] * normalization;
+                            const mid = brassSample(wrapPhase(phases[voice] - dt), dt, twist, twistMode, warp, warpMode) * weight;
+                            const end = brassSample(phases[voice], dt, twist, twistMode, warp, warpMode) * weight;
+                            brassEven += mid; brassOdd += end;
+                            if (toA) { aEven += mid; aOdd += end; }
+                            else { bEven += mid; bOdd += end; }
+                        }
                         if (toA) aSample += shaped;
                         else bSample += shaped;
                     }
                     mono[i] = softLimitVoltage(monoSample * 4, 5);
                     outA[i] = softLimitVoltage(aSample * 4, 5);
                     outB[i] = softLimitVoltage(bSample * 4, 5);
+                    if (hasBrass) {
+                        const subMix = monoFilter.down(softLimitVoltage(brassEven * 3, 4.5), softLimitVoltage(brassOdd * 3, 4.5));
+                        const subA = aFilter.down(softLimitVoltage(aEven * 3, 4.5), softLimitVoltage(aOdd * 3, 4.5));
+                        const subB = bFilter.down(softLimitVoltage(bEven * 3, 4.5), softLimitVoltage(bOdd * 3, 4.5));
+                        brassDC[0] += dcStep * (subMix - brassDC[0]);
+                        brassDC[1] += dcStep * (subA - brassDC[1]);
+                        brassDC[2] += dcStep * (subB - brassDC[2]);
+                        mono[i] = clamp(mono[i] + waveMix * (subMix - brassDC[0] - mono[i]), -5, 5);
+                        outA[i] = clamp(outA[i] + waveMix * (subA - brassDC[1] - outA[i]), -5, 5);
+                        outB[i] = clamp(outB[i] + waveMix * (subB - brassDC[2] - outB[i]), -5, 5);
+                    }
                 }
 
                 if (!scaleChanged) this.leds.scale *= 0.9;
@@ -549,7 +637,11 @@ export default {
             },
 
             reset() {
-                phases.fill(0);
+                phases.fill(0); brassDC.fill(0);
+                driftState.fill(0); driftStep.fill(0); driftRemaining.fill(0);
+                for (let v = 0; v < MAX_VOICES; v++) driftSeed[v] = Math.imul(v + 1, 2654435761);
+                waveMix = driftAmount = 0; brassActive = false;
+                monoFilter.reset(); aFilter.reset(); bFilter.reset();
                 frequencies.fill(0);
                 frozenFrequencies.fill(0);
                 previousSines.fill(0);
@@ -593,8 +685,10 @@ export default {
             { id: 'crossFm', label: 'Cross FM', param: 'crossFm', min: 0, max: 1, default: 0 },
             { id: 'twist', label: 'Twist', param: 'twist', min: 0, max: 1, default: 0 },
             { id: 'warp', label: 'Warp', param: 'warp', min: 0, max: 1, default: 0 },
+            { id: 'drift', label: 'Drift', param: 'drift', min: 0, max: 1, default: 0 },
             { id: 'learnNote', label: 'Note', param: 'learnNote', min: -24, max: 48, default: 7 }
         ],
+        switches: [{ id: 'wave', label: 'Wave', param: 'wave', positions: ['Sine', 'Brass'], default: 0 }],
         buttons: [
             { id: 'scaleGroup', label: 'Group', param: 'scaleGroup', values: [0, 1, 2], default: 0 },
             { id: 'crossFmMode', label: 'FM Mode', param: 'crossFmMode', values: [0, 1, 2], default: 0 },

@@ -13,7 +13,7 @@ export default {
         params: {
             clk: { rate: 0.34, pause: 0 },
             euclid: { length: 8, hits: 3, rotate: 0 },
-            sampler: { playModeB: 1, orderB: 1 },
+            sampler: { kit: 1, methodA: 3, methodB: 3, playModeB: 1, orderB: 1 },
             out: { volume: 0.8 }
         },
         cables: [

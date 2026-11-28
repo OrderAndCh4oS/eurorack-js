@@ -27,17 +27,20 @@ export default {
                 fillFirst: 17, fillLast: 20,
                 pattern: [
                     track({ 1: 1, 5: 1, 9: 1, 13: 1, 17: 1, 19: 1 }),
-                    track({ 5: 1, 13: 1, 18: 2, 20: 3 }),
+                    track({ 4: 1, 5: 1, 12: 1, 13: 1, 18: 2, 20: 3 }, { velocities: [10, 10, 10, 3, 10, 10, 10, 10, 10, 10, 10, 4, 10] }),
                     track({ 1: 1, 3: 1, 5: 1, 7: 2, 17: 1, 18: 1, 19: 2 }, { length: 7, swing: 54 }),
                     track({ 10: 1, 20: 1 }, { rotation: 1 })
                 ]
             },
+            kick: { model: 1 }, snare: { model: 1 }, hat: { model: 1 },
             mix: { lvl1: .52, lvl2: .39, lvl3: .26 }, out: { volume: .68 }
         },
         cables: [
             { fromModule: 'clk', fromPort: 'clock', toModule: 'gates', toPort: 'clock' },
             { fromModule: 'gates', fromPort: 'a', toModule: 'kick', toPort: 'trigger' },
             { fromModule: 'gates', fromPort: 'b', toModule: 'snare', toPort: 'trigger' },
+            { fromModule: 'gates', fromPort: 'velA', toModule: 'kick', toPort: 'vel' },
+            { fromModule: 'gates', fromPort: 'velB', toModule: 'snare', toPort: 'vel' },
             { fromModule: 'gates', fromPort: 'c', toModule: 'hat', toPort: 'trigClosed' },
             { fromModule: 'gates', fromPort: 'd', toModule: 'hat', toPort: 'trigOpen' },
             { fromModule: 'kick', fromPort: 'out', toModule: 'mix', toPort: 'in1' },

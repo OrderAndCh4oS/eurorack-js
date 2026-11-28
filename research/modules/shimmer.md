@@ -968,3 +968,13 @@ implementation plan. No source or architecture blocker remains.
 The coordinator owns the separate `research/module-queue.md` transition. This
 research branch intentionally does not edit the queue board and contains no
 module implementation or tests.
+
+## Implementation Plan for 2026-11-28
+
+**Keep low pitched echoes while controlling what recirculates.** Eight feedback paths already high-pass at 80 Hz during normal decay. Compare 40, 80, 200 and 400 Hz on the same sub-octave Regen kick and a sustained low brass note. Capture first shifted return and late 20–40 Hz energy separately. Define the listening cue as a discernible pitched octave below the brass that clears before the next kick. Use 80 Hz with the new control omitted for the baseline in *Solaris 168* r1. [Tank and published patch](../topics/dsp-upgrade-review.md#3-low-end-in-the-two-reverbs) · [ValhallaShimmer designer's notes, feedback and filtering](https://valhalladsp.com/shimmer/ValhallaShimmerNotes.pdf)
+
+Record Freeze entry on a ringing interval, hold, change cutoff while frozen, release and Clear. Scope the transition into unfiltered recirculation and compare held spectrum and level with the old version. Make coefficient interpolation stable across a fast sweep at high regeneration. Check for a discontinuity at release and verify bounded recovery on both channels over 60 seconds. Decide whether further damping is justified only after hearing the first shift and the tail independently.
+
+### Implementation results, 2026-11-28
+
+Low Cut slews the feedback high-pass pole over 20 ms across 40–400 Hz. The initial 80 Hz pole and the existing Freeze crossfade remain intact. For a 60 Hz, 300 ms exponentially decaying burst in sub-octave Regen, summed energy at the integer 20–40 Hz bins over seconds 1–3 fell by 16.2 dB from 40 to 80 Hz, and by another 25.6 dB from 80 to 200 Hz. This very late window measures residual energy, not the loudness of the first sub-octave reflection. Two identically frozen tails remained sample-identical through opposing cutoff sweeps, then diverged after release and cleared on command. The 150 strict-voltage scenarios and six 60-second stress runs passed. [Cutoff, hold, clear and release tests](../../tests/dsp/shimmer.test.js) · [Long-duration stress fixture](../experiments/effect-bus-stress.mjs)

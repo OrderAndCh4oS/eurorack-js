@@ -201,6 +201,12 @@ export function validateModuleDefinition(definition, {
             assert(legalControlValue(domain, control.default), `${label} has an invalid default`);
         }
     }
+    if (definition.insertionDefaults !== undefined) {
+        const defaults = definition.insertionDefaults;
+        assert(defaults && typeof defaults === 'object' && !Array.isArray(defaults),
+            `Module "${moduleId}" insertionDefaults must be a parameter object`);
+        for (const [param, value] of Object.entries(defaults)) assertModuleParam(definition, param, value);
+    }
     assertUnique(ui.inputs || [], port => port.port, 'input port', moduleId);
     assertUnique(ui.outputs || [], port => port.port, 'output port', moduleId);
     assertUnique((ui.leds || []).map(id => ({ id })), led => led.id, 'LED', moduleId);

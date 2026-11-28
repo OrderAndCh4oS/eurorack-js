@@ -92,19 +92,24 @@ Built-in modules are registered in the order listed by `src/js/rack/module-manif
 |----|--------|-------------|
 | `nse` | NSE | White and pink noise generator |
 | `vco` | VCO | Voltage-controlled oscillator with triangle, saw, and pulse outputs |
-| `wavetable` | WAVE | Procedural wavetable oscillator with morphing, bank CV, FM, and sync |
+| `wavetable` | WAVE | Morphing wavetable oscillator with five Studio banks, bank CV, FM and sync |
 | `complex-vco` | CPLX VCO | Through-zero FM/phase oscillator with fundamental, even, odd, and full outputs |
-| `ensemble-vco` | ENSEMBLE | Sixteen-voice scale oscillator with cross-FM, shaping, freeze, learning, and stereo modes |
+| `ensemble-vco` | ENSEMBLE | Sixteen-voice scale oscillator with stereo brass saws, per-voice drift, cross-FM and freeze |
 
 ### Voices
 | ID | Module | Description |
 |----|--------|-------------|
-| `fold-perc` | FOLD PERC | Six-operator additive and FM percussion with noise, wavefolding and 1 V/oct pitch |
-| `slice-sampler` | SLICE SAMPLER | Two independent WAV or live-recorded voices with up to 32 slices, reverse and six assignable CV inputs |
-| `pluck` | PLUCK | Four-voice Karplus-Strong plucked string voice |
-| `kick` | KICK | Analog-style kick drum synthesizer |
-| `snare` | SNARE | Analog-style snare drum synthesizer |
-| `hat` | HAT | Hi-hat synthesizer with separate open and closed triggers |
+| `fold-perc` | FOLD PERC | Six-operator additive and FM percussion with partial damping and optional oversampled folding |
+| `slice-sampler` | SLICE SAMPLER | Two WAV or live-recorded voices, four additional factory kits, authored slices and six assignable CV inputs |
+| `pluck` | PLUCK | Plucked string voice with a sustained bowed-string exciter |
+| `drone-voice` | DRONE VOICE | Seeded stereo oscillator swarm and metallic resonator |
+| `anvil` | ANVIL | Industrial percussion. Move from a pitched drum to inharmonic metal and fold the sound on accented hits. |
+| `snare-pro` | SNARE PRO | Dual-shell snare and rim. Set the shell and wire tails separately and fire the metallic rim with its own trigger. |
+| `clap` | CLAP | Multi-burst handclap. Space the noise bursts across a backbeat and switch to Wide for a stereo slap. |
+| `bd9` | BD9 | Tuned bass drum. Compare ghost and accented kicks, then sweep between a short beater and a sustained tuned sub. |
+| `kick` | KICK | Velocity-sensitive kick with a dual-stage beater pitch sweep and Drive |
+| `snare` | SNARE | Velocity-sensitive snare with detuned shells, stick transient and filtered wires |
+| `hat` | HAT | Velocity-sensitive metallic hi-hat with open and closed triggers and a closed-hat choke |
 
 ### Modulation
 | ID | Module | Description |
@@ -122,11 +127,11 @@ Built-in modules are registered in the order listed by `src/js/rack/module-manif
 | ID | Module | Description |
 |----|--------|-------------|
 | `arp` | ARP | Triggered chord arpeggiator with root and chord CV |
-| `changes` | CHANGES | Scale-aware 16-note harmonic sequencer with cyclic voice-leading plans |
+| `changes` | CHANGES | Harmonic sequencer with voice leading and independent chord holds spanning 1, 2, 4 or 8 four-step groups |
 | `refrain` | REFRAIN | Seed-CV-addressable phrase-form sequencer with selective exact mutation, triggerable Recall, Hold, and four macro CV lanes |
 | `seq` | SEQ | 8-step CV/gate sequencer with direction and range controls |
 | `prob-seq` | PROB SEQ | 8-step probability trigger sequencer with ratchets, skips, conditional gates, and deterministic seeds |
-| `gate-seq` | GATE SEQ | Four programmable 1–64-step gate tracks with ratchets, loop fills, live mutes and eight preset slots |
+| `gate-seq` | GATE SEQ | Four gate and velocity tracks with 1–64 steps, ratchets, fills, live mutes and eight presets |
 | `seq-switch` | SEQ-SW | Clocked sequential switch for 4-to-1 and 1-to-4 signal routing |
 | `euclid` | EUCLID | Euclidean rhythm generator with length, hits, and rotation controls |
 | `turing` | TURING | Random looping sequencer based on Music Thing Turing Machine |
@@ -157,8 +162,9 @@ reconstructed base.
 |----|--------|-------------|
 | `dj-filter` | DJ FILTER | Stereo LP/dry/HP sweep with cutoff tilt, resonance, range limits and performance bypass |
 | `vcf` | VCF | State-variable filter with low-pass, band-pass, and high-pass outputs |
+| `analog-vcf` | ANALOG VCF | Stereo nonlinear diode, ladder and SEM filter |
 | `lpg` | LPG | Vactrol-style low pass gate with VCA, combo, and low-pass modes |
-| `formant` | FORMANT | Morphable vowel/formant filter with drive, shift, resonance, and CV control |
+| `formant` | FORMANT | Stereo vowel filter with smooth morphs, shift, resonance and optional oversampled drive |
 | `resbank` | RESBANK | Modal, sympathetic-string, and dispersive-string resonator bank |
 
 ### Effects
@@ -168,13 +174,17 @@ reconstructed base.
 | `ring` | RING | Ring modulator for signal multiplication |
 | `vocoder` | VOCODER | 12-band channel vocoder with envelope shifting and direct sibilance |
 | `dly` | DLY | Mono digital delay with time, feedback, mix, and CV control |
-| `tape` | TAPE | Tape-style delay with saturation, multi-head modes, wow/flutter, crinkle, tap, and freeze |
-| `verb` | VERB | Stereo reverb with time, damping, mix, and mix CV |
-| `shimmer` | SHIMMER | Stereo Hadamard-FDN reverb with pitch-shifted input or regenerative feedback |
+| `tape` | TAPE | Stereo tape delay with optional Studio saturation, varispeed, multi-head echoes, wow, crinkle, hiss and freeze |
+| `strip` | STRIP | Console channel strip. Drive the mic preamp and sweep the bell EQ to remove boxiness or bring the attack forward. |
+| `tgate` | TGATE | Transient gate. Key a gate from a separate trigger, sharpen the attack and set how far the tail falls. |
+| `warm` | WARM | Stereo warming unit. Compress a stereo bus and blend four drive colors against the original drums. |
+| `sat` | SAT | Stereo tube, tape and overdrive with parallel mix |
+| `verb` | VERB | Stereo Hall, Small Room and bandwidth-limited Dirty Room with low-cut, pre-delay and modulation |
+| `shimmer` | SHIMMER | Stereo pitch-feedback reverb with tank low-cut, freeze and pitch interval control |
 | `chorus` | CHORUS | Stereo chorus effect |
 | `phaser` | PHASER | Stereo phaser effect |
 | `flanger` | FLANGER | Stereo flanger effect |
-| `crush` | CRUSH | Bit crusher and sample-rate reducer |
+| `crush` | CRUSH | Stereo bit crusher and sample-rate reducer with a post-crush Tone control |
 | `loop` | LOOP | Minimal looper with record, reverse, half-speed, and clear controls |
 | `granulita` | GRANULITA | Stereo granular chord processor based on Noise Engineering Granulita Versio |
 
@@ -197,7 +207,7 @@ reconstructed base.
 | `db` | DB | Stereo VU/peak meter with audio passthrough |
 | `pwm` | PWM | Pulse-width modulator with complementary outputs |
 | `cmp2` | CMP2 | Dual window comparator with logic outputs based on Joranalogue Compare 2 |
-| `comp` | COMP | Stereo-linked compressor/limiter with sidechain filtering and gain-reduction CV |
+| `comp` | COMP | Stereo-linked Comp, Limit and Vari-Mu modes with selectable Clean, DBX and Vari-Mu bus color, detector trim, sidechain filtering and gain-reduction CV |
 | `mix` | MIX | Four-channel mixer with level controls |
 | `scope` | SCOPE | Dual-channel oscilloscope with scope, X-Y, and tuning modes |
 | `spectrum` | SPECTRUM | Real-time FFT spectrum analyzer with audio passthrough |

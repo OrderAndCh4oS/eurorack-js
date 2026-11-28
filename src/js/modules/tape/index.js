@@ -1,10 +1,12 @@
 /**
  * TAPE - Tape-style delay
  *
- * Inspired-by mono tape echo with record saturation, multi-head reads,
+ * Inspired-by stereo tape echo with record saturation, multi-head reads,
  * wow/flutter, crinkle/dropouts, tap timing, clock output, and freeze.
  */
 
+import { createControlSmoother } from '../../utils/slew.js';
+import { createOversampler2x } from '../../utils/oversampling.js';
 import { clamp, expMap } from '../../utils/math.js';
 import { createLinearCircularReader } from '../../utils/interpolation.js';
 
@@ -62,10 +64,10 @@ function outputLimit(value) {
     return clamp(value, -OUTPUT_LIMIT, OUTPUT_LIMIT);
 }
 
-function softSaturateVolts(value, driveAmount) {
+function softSaturateVolts(value, driveAmount, driveRange = 8) {
     const input = finite(value);
     const drive = clampFinite(driveAmount);
-    const gain = 1 + drive * 8;
+    const gain = 1 + drive * driveRange;
     const driven = Math.tanh((input / OUTPUT_LIMIT) * gain) / Math.tanh(gain) * OUTPUT_LIMIT;
 
     return input * (1 - drive * 0.35) + driven * drive * 0.35;
@@ -73,6 +75,36 @@ function softSaturateVolts(value, driveAmount) {
 
 function feedbackSaturate(value) {
     return Math.tanh(finite(value) / OUTPUT_LIMIT * 1.5) / Math.tanh(1.5) * OUTPUT_LIMIT;
+}
+
+function createStudioRecorder() {
+    const record = createOversampler2x(), loop = createOversampler2x();
+    const recordInner = createOversampler2x(), loopInner = createOversampler2x();
+
+    // Studio caps record gain at 7× to keep hot treble clean after decimation.
+    function recordPair(input, tail, drive, feedback, noise) {
+        const inputEven = recordInner.up(input);
+        const loopEven = loopInner.up(tail);
+        const even = outputLimit(softSaturateVolts(inputEven, drive, 6) + feedbackSaturate(loopEven) * feedback + noise);
+        const odd = outputLimit(softSaturateVolts(recordInner.odd, drive, 6) + feedbackSaturate(loopInner.odd) * feedback + noise);
+        return recordInner.down(even, odd);
+    }
+
+    return {
+        process(input, tail, drive, feedback, noise) {
+            const inputEven = record.up(input);
+            const loopEven = loop.up(tail);
+            const even = recordPair(inputEven, loopEven, drive, feedback, noise);
+            const odd = recordPair(record.odd, loop.odd, drive, feedback, noise);
+            return record.down(even, odd);
+        },
+        reset() {
+            record.reset();
+            loop.reset();
+            recordInner.reset();
+            loopInner.reset();
+        }
+    };
 }
 
 function delayMsFromNorm(norm) {
@@ -85,6 +117,7 @@ function headModeFromParam(value) {
 
 export default {
     id: 'tape',
+    insertionDefaults: { recordMode: 1 },
     name: 'TAPE',
     hp: 10,
     color: 'module-color-three',
@@ -93,6 +126,7 @@ export default {
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const out = new Float32Array(bufferSize);
         const clock = new Float32Array(bufferSize);
+        const outR = new Float32Array(bufferSize);
 
         const ownAudio = new Float32Array(bufferSize);
         const ownTimeCV = new Float32Array(bufferSize);
@@ -109,7 +143,8 @@ export default {
             feedbackCV: ownFeedbackCV,
             mixCV: ownMixCV,
             tap: ownTap,
-            freezeGate: ownFreezeGate
+            freezeGate: ownFreezeGate,
+            inR: new Float32Array(bufferSize)
         };
 
         const leds = {
@@ -128,13 +163,31 @@ export default {
         const delaySlewCoeff = 1 - Math.exp(-1 / Math.max(1, sampleRate * 0.02));
         const headModeFadeStep = 1 / Math.max(1, sampleRate * 0.01);
 
-        const delayBuffer = new Float32Array(delayBufferSize);
-        const readDelayBuffer = createLinearCircularReader(delayBuffer);
-
-        let writeIndex = 0;
-        let hpInputState = 0;
-        let hpOutputState = 0;
-        let lpState = 0;
+        // Each gesture loops at most the preceding two seconds of the wet bus.
+        // Echo recording, Tap and Clock keep running beneath transport playback.
+        const captureSize = Math.max(2, Math.round(sampleRate * 2));
+        function makeChannel() {
+            const delay = new Float32Array(delayBufferSize);
+            const capture = new Float32Array(captureSize);
+            return {
+                studio: createStudioRecorder(),
+                delay, readEcho: createLinearCircularReader(delay),
+                capture, readCapture: createLinearCircularReader(capture),
+                hpInput: 0, hpOutput: 0, lowpass: 0, crinkleLow: 0, clipBias: 0
+            };
+        }
+        const left = makeChannel(), right = makeChannel();
+        const textureCoeff = onePoleCoeff(900, sampleRate);
+        const biasCoeff = onePoleCoeff(8, sampleRate);
+        const transportFadeStep = 1 / Math.max(1, sampleRate * 0.02);
+        const speedStep = 1 / Math.max(1, sampleRate * 0.25);
+        let writeIndex = 0, captureWrite = 0, captured = 0, captureStart = 0;
+        let readPosition = 0, playbackSpeed = 1, transportMix = 0;
+        let playingCapture = false, rightConnected = false;
+        let dropout = 0;
+        let studioBlend = 0;
+        let studioActive = false, usedStudio = false;
+        const recordFadeStep = 1 / Math.max(1, sampleRate * 0.01);
         let wowPhase = 0;
         let flutterPhase = 0;
         let crinkleNoise = 0;
@@ -143,6 +196,9 @@ export default {
         let dropoutDepth = 0;
         let dropoutCountdown = Math.max(1, Math.floor(sampleRate * 0.05));
         let randomState = PRNG_SEED;
+        const panel = createControlSmoother(sampleRate,
+            ['drive', 'wow', 'crinkle', 'hpAlpha', 'lpCoeff', 'recordHiss', 'playbackHiss', 'feedback', 'mix']);
+        const targets = {};
         let sampleCounter = 0;
         let lastTapHigh = false;
         let lastTapEdgeSample = -Infinity;
@@ -161,12 +217,9 @@ export default {
             return randomState / 0x100000000;
         }
 
-        function readInterpolated(delaySamples) {
-            return readDelayBuffer(writeIndex - delaySamples);
-        }
-
         function clearInputBuffers() {
             ownAudio.fill(0);
+            inputs.inR.fill(0);
             ownTimeCV.fill(0);
             ownSpeedCV.fill(0);
             ownFeedbackCV.fill(0);
@@ -177,9 +230,17 @@ export default {
 
         function clearState() {
             writeIndex = 0;
-            hpInputState = 0;
-            hpOutputState = 0;
-            lpState = 0;
+            for (const channel of [left, right]) {
+                channel.studio.reset();
+                channel.delay.fill(0);
+                channel.capture.fill(0);
+                channel.hpInput = channel.hpOutput = channel.lowpass = channel.crinkleLow = channel.clipBias = 0;
+            }
+            captureWrite = captured = captureStart = readPosition = transportMix = dropout = 0;
+            playbackSpeed = 1;
+            playingCapture = false;
+            studioBlend = 0;
+            studioActive = usedStudio = false;
             wowPhase = 0;
             flutterPhase = 0;
             crinkleNoise = 0;
@@ -188,6 +249,7 @@ export default {
             dropoutDepth = 0;
             dropoutCountdown = Math.max(1, Math.floor(sampleRate * 0.05));
             randomState = PRNG_SEED;
+            panel.reset();
             sampleCounter = 0;
             lastTapHigh = false;
             lastTapEdgeSample = -Infinity;
@@ -202,26 +264,13 @@ export default {
             headModeInitialized = false;
         }
 
-        function processTone(input, age, lowCut) {
-            const hpCutoff = 20 * Math.pow(1000 / 20, clampFinite(lowCut));
-            const lpCutoff = 18000 * Math.pow(1200 / 18000, clampFinite(age));
-            const hpAlpha = highpassAlpha(hpCutoff, sampleRate);
-            const lpCoeff = onePoleCoeff(lpCutoff, sampleRate);
-
-            const highpassed = hpAlpha * (hpOutputState + input - hpInputState);
-            hpInputState = input;
-            hpOutputState = highpassed;
-            lpState += lpCoeff * (highpassed - lpState);
-
-            return lpState;
-        }
-
         function updateCrinkle(crinkle) {
             const amount = clampFinite(crinkle);
 
             if (amount <= 0) {
                 crinkleNoise *= 0.995;
-                return { wetGain: 1, dropout: 0, jitter: 0 };
+                dropout = 0;
+                return;
             }
 
             const jitterTarget = random() * 2 - 1;
@@ -251,18 +300,13 @@ export default {
             }
 
             if (dropoutSamples <= 0) {
-                return { wetGain: 1, dropout: 0, jitter: crinkleNoise };
+                dropout = 0;
+                return;
             }
 
             const progress = 1 - dropoutSamples / dropoutTotalSamples;
             const edge = Math.sin(Math.PI * clamp(progress, 0, 1));
-            const dropout = dropoutDepth * (0.35 + edge * 0.65);
-
-            return {
-                wetGain: clamp(1 - dropout, 0.05, 1),
-                dropout,
-                jitter: crinkleNoise
-            };
+            dropout = dropoutDepth * edge;
         }
 
         function maybeUpdateTap(tapValue) {
@@ -300,7 +344,7 @@ export default {
             return smoothedDelayMs;
         }
 
-        function readHeads(config, head4Delay, wowOffset) {
+        function readHeads(channel, config, head4Delay, wowOffset) {
             let wet = 0;
             for (let head = 0; head < config.ratios.length; head++) {
                 const headDelay = clamp(
@@ -308,9 +352,68 @@ export default {
                     1,
                     maxDelaySamples
                 );
-                wet += readInterpolated(headDelay) * config.gains[head];
+                wet += channel.readEcho(writeIndex - headDelay) * config.gains[head];
             }
             return wet;
+        }
+
+        function readCapture(channel, overlap) {
+            if (captured < 2) return 0;
+            let sample = channel.readCapture(captureStart + readPosition);
+            const seam = readPosition - (captured - overlap);
+            if (seam > 0) {
+                const next = channel.readCapture(captureStart + seam);
+                sample += (next - sample) * (seam / overlap);
+            }
+            return sample * Math.min(1, playbackSpeed / 0.08);
+        }
+
+        function processChannel(channel, input, headDelay, offset, feedback, mix, frozen,
+            hpAlpha, lpCoeff, drive, recordNoise, playbackNoise, overlap) {
+            let wet = readHeads(channel, HEAD_CONFIGS[currentHeadMode], headDelay, offset);
+            if (headModeFade < 1) {
+                const previous = readHeads(channel, HEAD_CONFIGS[previousHeadMode], headDelay, offset);
+                wet = previous + (wet - previous) * headModeFade;
+            }
+
+            // A crinkled patch loses oxide contact primarily at short wavelengths.
+            channel.crinkleLow += textureCoeff * (wet - channel.crinkleLow);
+            wet -= dropout * (0.90 * (wet - channel.crinkleLow) + 0.07 * channel.crinkleLow);
+            channel.hpOutput = hpAlpha * (channel.hpOutput + wet - channel.hpInput);
+            channel.hpInput = wet;
+            channel.lowpass += lpCoeff * (channel.hpOutput - channel.lowpass);
+            if (usedStudio) {
+                // A single silent Studio repeat can leave the feedback poles in
+                // float32 subnormal range for thousands of host samples.
+                if (Math.abs(channel.crinkleLow) < 1e-24) channel.crinkleLow = 0;
+                if (Math.abs(channel.hpOutput) < 1e-24) channel.hpOutput = 0;
+                if (Math.abs(channel.lowpass) < 1e-24) channel.lowpass = 0;
+            }
+            let recorded = 0;
+            if (studioBlend < 1 && !frozen) {
+                recorded = outputLimit(softSaturateVolts(input, drive) + feedbackSaturate(channel.lowpass) * feedback + recordNoise);
+            }
+            if (studioActive) {
+                const filtered = channel.studio.process(input, channel.lowpass, drive, feedback, recordNoise);
+                recorded += studioBlend * (filtered - recorded);
+            }
+            if (usedStudio && Math.abs(recorded) < 1e-24) recorded = 0;
+            if (!frozen) channel.delay[writeIndex] = recorded;
+
+            // Only the top feedback range needs extra delivery headroom. Track
+            // the clipping error itself so ordinary repeats keep their original EQ.
+            const headroom = 1 - Math.max(0, feedback - 0.68);
+            const colored = channel.lowpass * headroom + playbackNoise;
+            const limited = outputLimit(colored);
+            channel.clipBias += biasCoeff * (limited - colored - channel.clipBias);
+            if (usedStudio && Math.abs(channel.clipBias) < 1e-24) channel.clipBias = 0;
+            let audible = limited - channel.clipBias;
+            if (playingCapture) {
+                audible += transportMix * (readCapture(channel, overlap) - audible);
+            } else {
+                channel.capture[captureWrite] = audible;
+            }
+            return outputLimit(input * (1 - mix) + audible * mix);
         }
 
         function nextClockSample(periodSamples) {
@@ -336,11 +439,14 @@ export default {
                 wow: 0.15,
                 crinkle: 0.05,
                 freeze: 0,
-                headMode: 1
+                headMode: 1,
+                transport: 0,
+                recordMode: 0,
+                hiss: 0
             },
 
             inputs,
-            outputs: { out, clock },
+            outputs: { out, clock, outR },
             leds,
 
             process() {
@@ -352,11 +458,35 @@ export default {
                 const tap = this.inputs.tap;
                 const freezeGate = this.inputs.freezeGate;
 
-                const drive = clampFinite(this.params.drive);
+                targets.drive = clampFinite(this.params.drive);
                 const age = clampFinite(this.params.age);
                 const lowCut = clampFinite(this.params.lowCut);
-                const wow = clampFinite(this.params.wow);
-                const crinkle = clampFinite(this.params.crinkle);
+                targets.wow = clampFinite(this.params.wow);
+                targets.crinkle = clampFinite(this.params.crinkle);
+                targets.hpAlpha = highpassAlpha(20 * Math.pow(50, lowCut), sampleRate);
+                targets.lpCoeff = onePoleCoeff(18000 * Math.pow(1200 / 18000, age), sampleRate);
+                targets.recordHiss = Math.max(0, age - 0.5) * Math.max(0, targets.crinkle - 0.2) * 0.015;
+                // Uniform noise RMS = peak / sqrt(3), referenced to a 5 V rail.
+                targets.playbackHiss = clampFinite(this.params.hiss) * 5 * Math.sqrt(3) * 10 ** (-55 / 20);
+                targets.feedback = clampFinite(this.params.feedback);
+                targets.mix = clampFinite(this.params.mix);
+                panel.prepare(targets);
+                const studioTarget = Number(this.params.recordMode >= 0.5);
+                const settings = studioTarget || studioActive ? panel.values : targets;
+                if (sampleCounter === 0) studioBlend = studioTarget;
+                if (studioTarget && !studioActive) {
+                    left.studio.reset();
+                    right.studio.reset();
+                    studioActive = usedStudio = true;
+                }
+                const transport = Math.round(clampFinite(this.params.transport, 0, 2));
+                if (transport !== 0 && !playingCapture) {
+                    captureStart = (captureWrite - captured + captureSize) % captureSize;
+                    readPosition = Math.max(0, captured - sampleRate * 0.25);
+                    playingCapture = true;
+                }
+                const overlap = Math.min(captured * 0.25, sampleRate * 0.02);
+                const targetSpeed = transport === 2 ? 0 : 0.5;
                 const requestedHeadMode = headModeFromParam(this.params.headMode);
                 if (!headModeInitialized) {
                     currentHeadMode = requestedHeadMode;
@@ -375,48 +505,59 @@ export default {
                 let lastClock = 0;
 
                 for (let i = 0; i < bufferSize; i++) {
+                    panel.advance();
+                    const {drive, wow, crinkle, hpAlpha, lpCoeff, recordHiss, playbackHiss} = settings;
                     maybeUpdateTap(tap[i]);
 
                     const delayMs = slewDelayMs(baseDelayMs(this.params.time, timeCV[i]));
                     const speedRatio = Math.pow(2, clamp(finite(speedCV[i]), -3, 3));
                     const head4Delay = clamp(delayMs * sampleRate / 1000 / speedRatio, 1, maxDelaySamples);
-                    const feedback = clamp(this.params.feedback + finite(feedbackCV[i]) / 10, 0, 0.98);
-                    const mix = clamp(this.params.mix + finite(mixCV[i]) / 10, 0, 1);
+                    const feedback = clamp(settings.feedback + finite(feedbackCV[i]) / 10, 0, 0.98);
+                    const mix = clamp(settings.mix + finite(mixCV[i]) / 10, 0, 1);
                     const freezeActive = this.params.freeze === 1 || finite(freezeGate[i]) >= FREEZE_THRESHOLD;
-                    const crinkleState = updateCrinkle(crinkle);
+                    updateCrinkle(crinkle);
 
                     const wowDepth = Math.min(head4Delay * 0.025, sampleRate * 0.025) * wow +
                         crinkle * sampleRate * 0.0015;
                     const wowOffset = wowDepth * (
                         Math.sin(wowPhase) * 0.65 +
                         Math.sin(flutterPhase) * 0.25 +
-                        crinkleState.jitter * 0.10
+                        crinkleNoise * 0.10
                     );
 
-                    let wet = readHeads(HEAD_CONFIGS[currentHeadMode], head4Delay, wowOffset);
-                    if (headModeFade < 1) {
-                        const previousWet = readHeads(
-                            HEAD_CONFIGS[previousHeadMode],
-                            head4Delay,
-                            wowOffset
-                        );
-                        wet = previousWet * (1 - headModeFade) + wet * headModeFade;
-                        headModeFade = Math.min(1, headModeFade + headModeFadeStep);
+                    if (playingCapture) {
+                        playbackSpeed += clamp(targetSpeed - playbackSpeed, -speedStep, speedStep);
+                        transportMix = clamp(transportMix + (transport ? transportFadeStep : -transportFadeStep), 0, 1);
                     }
-
-                    wet *= crinkleState.wetGain;
-                    const tonedWet = processTone(wet, age, lowCut);
+                    studioBlend += clamp(studioTarget - studioBlend, -recordFadeStep, recordFadeStep);
+                    if (studioBlend === 0 && !studioTarget) studioActive = false;
                     const input = finite(audio[i]);
-                    const record = softSaturateVolts(input, drive);
-                    const hissAmount = Math.max(0, age - 0.5) * Math.max(0, crinkle - 0.2) * 0.015;
-                    const hiss = hissAmount > 0 ? (random() * 2 - 1) * hissAmount : 0;
-
-                    if (!freezeActive) {
-                        delayBuffer[writeIndex] = outputLimit(record + feedbackSaturate(tonedWet) * feedback + hiss);
+                    const inputR = rightConnected ? finite(inputs.inR[i]) : input;
+                    const noiseL = recordHiss ? (2 * random() - 1) * recordHiss : 0;
+                    const noiseR = rightConnected && recordHiss ? (2 * random() - 1) * recordHiss : noiseL;
+                    const floorL = playbackHiss ? (2 * random() - 1) * playbackHiss : 0;
+                    const floorR = rightConnected && playbackHiss ? (2 * random() - 1) * playbackHiss : floorL;
+                    out[i] = processChannel(left, input, head4Delay, wowOffset, feedback, mix, freezeActive,
+                        hpAlpha, lpCoeff, drive, noiseL, floorL, overlap);
+                    outR[i] = processChannel(right, inputR, head4Delay, wowOffset, feedback, mix, freezeActive,
+                        hpAlpha, lpCoeff, drive, noiseR, floorR, overlap);
+                    headModeFade = Math.min(1, headModeFade + headModeFadeStep);
+                    if (playingCapture) {
+                        if (captured >= 2) {
+                            readPosition += playbackSpeed;
+                            if (readPosition >= captured) readPosition -= captured - overlap;
+                        }
+                        if (transportMix === 0 && transport === 0) {
+                            playingCapture = false;
+                            playbackSpeed = 1;
+                            // The live echo ran during the gesture. Only contiguous
+                            // new wet audio may enter the next capture.
+                            captured = 0;
+                        }
+                    } else {
+                        captureWrite = (captureWrite + 1) % captureSize;
+                        captured = Math.min(captureSize, captured + 1);
                     }
-
-                    const mixed = outputLimit(input * (1 - mix) + tonedWet * mix);
-                    out[i] = mixed;
 
                     const clockValue = nextClockSample(head4Delay);
                     clock[i] = clockValue;
@@ -428,8 +569,8 @@ export default {
                     if (flutterPhase >= TWO_PI) flutterPhase -= TWO_PI;
                     sampleCounter++;
 
-                    peak = Math.max(peak, Math.abs(mixed));
-                    lastDropout = crinkleState.dropout;
+                    peak = Math.max(peak, Math.abs(out[i]), Math.abs(outR[i]));
+                    lastDropout = dropout;
                     lastFreeze = freezeActive ? 1 : 0;
                     lastClock = clockValue > 0 ? 1 : 0;
                 }
@@ -441,8 +582,14 @@ export default {
 
             },
 
+            onInputConnected(port) {
+                if (port === 'inR') rightConnected = true;
+            },
+            onInputDisconnected(port) {
+                if (port === 'inR') rightConnected = false;
+            },
             reset() {
-                delayBuffer.fill(0);
+                outR.fill(0);
                 out.fill(0);
                 clock.fill(0);
                 clearInputBuffers();
@@ -465,17 +612,20 @@ export default {
     ui: {
         leds: ['level', 'freeze', 'clock', 'dropout'],
         knobs: [
-            { id: 'time', label: 'Time', param: 'time', min: 0, max: 1, default: 0.45 },
-            { id: 'feedback', label: 'Fdbk', param: 'feedback', min: 0, max: 1, default: 0.35 },
-            { id: 'mix', label: 'Mix', param: 'mix', min: 0, max: 1, default: 0.45 },
-            { id: 'drive', label: 'Drive', param: 'drive', min: 0, max: 1, default: 0.25 },
-            { id: 'age', label: 'Age', param: 'age', min: 0, max: 1, default: 0.35 },
-            { id: 'lowCut', label: 'Low Cut', param: 'lowCut', min: 0, max: 1, default: 0.2 },
-            { id: 'wow', label: 'Wow', param: 'wow', min: 0, max: 1, default: 0.15 },
-            { id: 'crinkle', label: 'Crnk', param: 'crinkle', min: 0, max: 1, default: 0.05 }
+            { id: 'time', label: 'Time', small: true, param: 'time', min: 0, max: 1, default: 0.45 },
+            { id: 'feedback', label: 'Fdbk', small: true, param: 'feedback', min: 0, max: 1, default: 0.35 },
+            { id: 'mix', label: 'Mix', small: true, param: 'mix', min: 0, max: 1, default: 0.45 },
+            { id: 'drive', label: 'Drive', small: true, param: 'drive', min: 0, max: 1, default: 0.25 },
+            { id: 'age', label: 'Age', small: true, param: 'age', min: 0, max: 1, default: 0.35 },
+            { id: 'lowCut', label: 'Low Cut', small: true, param: 'lowCut', min: 0, max: 1, default: 0.2 },
+            { id: 'wow', label: 'Wow', small: true, param: 'wow', min: 0, max: 1, default: 0.15 },
+            { id: 'crinkle', label: 'Crnk', small: true, param: 'crinkle', min: 0, max: 1, default: 0.05 },
+            { id: 'hiss', label: 'Hiss', small: true, param: 'hiss', min: 0, max: 1, default: 0 }
         ],
         switches: [
-            { id: 'freeze', label: 'Freeze', param: 'freeze', default: 0 }
+            { id: 'freeze', label: 'Freeze', param: 'freeze', default: 0 },
+            { id: 'recordMode', label: 'Record', param: 'recordMode', positions: ['Classic', 'Studio'], default: 0 },
+            { id: 'transport', label: 'Transport', param: 'transport', positions: ['Live', 'Half', 'Stop'], default: 0 }
         ],
         buttons: [
             { id: 'headMode', label: 'Heads', param: 'headMode', values: [0, 1, 2], default: 1 }
@@ -487,23 +637,25 @@ export default {
             { id: 'feedbackCV', label: 'Fdbk', port: 'feedbackCV', signal: 'cv', voltage: { min: -5, max: 5, normal: 0 } },
             { id: 'mixCV', label: 'Mix', port: 'mixCV', signal: 'cv', voltage: { min: -5, max: 5, normal: 0 } },
             { id: 'tap', label: 'Tap', port: 'tap', signal: 'trigger' },
-            { id: 'freezeGate', label: 'Freeze', port: 'freezeGate', signal: 'gate' }
+            { id: 'freezeGate', label: 'Freeze', port: 'freezeGate', signal: 'gate' },
+            { id: 'inR', label: 'In R', port: 'inR', signal: 'audio' }
         ],
         outputs: [
             { id: 'out', label: 'Out', port: 'out', signal: 'audio' },
-            { id: 'clock', label: 'Clock', port: 'clock', signal: 'gate' }
+            { id: 'clock', label: 'Clock', port: 'clock', signal: 'gate' },
+            { id: 'outR', label: 'Out R', port: 'outR', signal: 'audio' }
         ],
         socketLayout: {
             columns: [
                 {
                     className: 'socket-column-left',
                     columns: 1,
-                    ports: ['audio', 'tap', 'freezeGate']
+                    ports: ['audio', 'inR', 'tap', 'freezeGate']
                 },
                 {
                     className: 'socket-column-right',
                     columns: 2,
-                    ports: ['out', 'clock', 'timeCV', 'speedCV', 'feedbackCV', 'mixCV']
+                    ports: ['out', 'outR', 'clock', 'timeCV', 'speedCV', 'feedbackCV', 'mixCV']
                 }
             ]
         }

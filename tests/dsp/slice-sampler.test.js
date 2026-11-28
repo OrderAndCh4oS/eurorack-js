@@ -1,7 +1,8 @@
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import sampler from '../../src/js/modules/slice-sampler/index.js';
-import { decodeWav, readWavFile, MAX_FRAMES, MAX_FILE_BYTES } from '../../src/js/modules/slice-sampler/media.js';
+import { readTransposedKit } from '../../src/js/modules/slice-sampler/reconstruction.js';
+import { factoryMedia, decodeWav, readWavFile, MAX_FRAMES, MAX_FILE_BYTES } from '../../src/js/modules/slice-sampler/media.js';
 
 const make = (bufferSize = 8, sampleRate = 8000) => sampler.createDSP({ bufferSize, sampleRate });
 const level = sample => sample * 5 / 32768;
@@ -291,4 +292,111 @@ describe('slice sampler recording and runtime ownership', () => {
         hit(dsp,'B'); expect(dsp.outputs.outB).not.toEqual(first);
         dsp.reset(); hit(dsp); expect(dsp.outputs.outA).toEqual(first);
     });
+});
+
+it('recalls each built-in kit and preserves the local lane across kit changes', () => {
+    const dsp = make(512, 24000);
+    install(dsp,'B',[1000,2000,3000,4000],24000);
+    const names = new Set();
+    for (let kit = 1; kit <= 4; kit++) {
+        Object.assign(dsp.params, {kit, methodA: 3});
+        hit(dsp);
+        const info = dsp.samplerInfo;
+        names.add(info.A.name);
+        expect(info.A.starts.length).toBeGreaterThanOrEqual(8);
+        expect(info.B.name).toBe('B.wav');
+        expect(dsp.outputs.outA.some(v => Math.abs(v) > 0.02)).toBe(true);
+        expect(dsp.snapshot().B.pcm).toEqual(Int16Array.from([1000,2000,3000,4000]));
+    }
+    expect(names.size).toBe(4);
+    dsp.params.kit = 0;
+    expect(dsp.samplerInfo.A.name).toBe('Drum break');
+});
+
+it('centers every authored kit cut for looping and keeps every onset playable', () => {
+    for (let kit = 1; kit <= 4; kit++) {
+        const media = factoryMedia('A', kit);
+        const dsp = make(512, 48000);
+        Object.assign(dsp.params, {kit, methodA: 3, orderA: 3, levelA: 1});
+        for (const [index, start] of media.starts.entries()) {
+            const end = media.starts[index + 1] ?? media.frames;
+            let sum = 0;
+            for (let i = start; i < end; i++) sum += media.pcm[i];
+            expect(Math.abs(5 * sum / ((end - start) * 32768))).toBeLessThan(0.00002);
+            dsp.params.sliceA = index + 1;
+            hit(dsp);
+            expect(dsp.samplerInfo.A.region).toBe(index);
+            expect(Math.max(...dsp.outputs.outA.map(Math.abs))).toBeGreaterThan(0.20);
+        }
+    }
+});
+
+it('rejects the reflected upper band when a factory recording is transposed up', () => {
+    const pcm = Float32Array.from({length: 4096}, (_, i) => Math.sin(2 * Math.PI * 0.4 * i));
+    const read = p => readTransposedKit(pcm, 0, pcm.length, p, 2, pcm[p]);
+    let power = 0, original = 0;
+    for (let at = 40; at < 4040; at += 2) { power += read(at) ** 2; original += pcm[at] ** 2; }
+    expect(10 * Math.log10(power / original)).toBeLessThan(-55);
+});
+
+it('keeps the settled forward and reverse loop outputs centered across the authored kit cuts', () => {
+    for (let kit = 1; kit <= 4; kit++) {
+        const media = factoryMedia('A', kit);
+        for (const [index, start] of media.starts.entries()) {
+            const period = (media.starts[index + 1] ?? media.frames) - start;
+            const dsp = make(period, media.sampleRate);
+            Object.assign(dsp.params, {kit, methodA: 3, orderA: 3, levelA: 1, sliceA: index + 1});
+            for (const playMode of [2, 3]) {
+                dsp.reset();
+                dsp.params.playModeA = playMode;
+                hit(dsp);
+                dsp.inputs.trigA.fill(0);
+                for (let frames = 0; frames < media.sampleRate / 2; frames += period) dsp.process();
+                const mean = dsp.outputs.outA.reduce((sum, v) => sum + v, 0) / period;
+                expect(Math.abs(mean), media.name + ' cut ' + (index + 1) + ' mode ' + playMode).toBeLessThan(0.002);
+            }
+            dsp.params.stopA = 1;
+            dsp.process();
+            dsp.process();
+            expect(dsp.outputs.outA.every(v => v === 0)).toBe(true);
+        }
+    }
+});
+
+it.each([2, 4, 8, 16])('rejects tones above output Nyquist at a source step of %i frames', step => {
+    const pcm = Float32Array.from({length: 8192}, (_, i) => Math.sin(2 * Math.PI * (0.75 / step) * i + 0.35));
+    let power = 0, original = 0;
+    for (let at = 320; at < 7800; at += step) {
+        power += readTransposedKit(pcm, 0, pcm.length, at, step, pcm[at]) ** 2;
+        original += pcm[at] ** 2;
+    }
+    expect(10 * Math.log10(power / original)).toBeLessThan(-55);
+});
+
+it('reconstructs a bright kit cut at +4 octaves through the normal playback path', () => {
+    const kit = 2, slice = 3, step = 16;
+    const media = factoryMedia('A', kit);
+    const start = media.starts[slice - 1], end = media.starts[slice];
+    const dsp = make(Math.floor((end - start) / step), media.sampleRate);
+    Object.assign(dsp.params, {kit, methodA: 3, orderA: 3, levelA: 1, sliceA: slice});
+    dsp.inputs.cv1A.fill(4);
+    hit(dsp);
+    let filteredError = 0, unfilteredError = 0;
+    // Compare to direct double-precision Blackman-windowed sinc, away from the two seam ramps.
+    for (let i = 32; i < dsp.outputs.outA.length - 32; i++) {
+        const at = start + i * step;
+        let sum = 0, weights = 0;
+        for (let offset = -24 * step; offset <= 24 * step; offset++) {
+            const phase = Math.PI * offset / (24 * step);
+            const x = Math.PI * 0.9 * offset / step;
+            const w = (x === 0 ? 1 : Math.sin(x) / x) * (0.42 + 0.5 * Math.cos(phase) + 0.08 * Math.cos(2 * phase));
+            sum += media.pcm[at + offset] * w;
+            weights += w;
+        }
+        const reference = level(sum / weights);
+        filteredError += (dsp.outputs.outA[i] - reference) ** 2;
+        unfilteredError += (level(media.pcm[at]) - reference) ** 2;
+    }
+    expect(unfilteredError).toBeGreaterThan(0.01);
+    expect(filteredError).toBeLessThan(unfilteredError * 0.02);
 });

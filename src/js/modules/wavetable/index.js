@@ -8,6 +8,7 @@
 import { clamp, expMap } from '../../utils/math.js';
 import { wrapPhase } from '../../utils/oscillator.js';
 import { createSlew } from '../../utils/slew.js';
+import { createSyncCorrection } from './sync-kernel.js';
 
 const TWO_PI = Math.PI * 2;
 const TABLE_SIZE = 2048;
@@ -20,9 +21,6 @@ const COARSE_HZ = { min: 10, max: 10000 };
 const FM_HZ_PER_VOLT = 200;
 const SYNC_THRESHOLD = 2.5;
 const BANK_SLEW_MS = 4;
-
-let factoryTables = null;
-let harmonicBasis = null;
 
 function valueAt(input, index, fallback = 0) {
     if (typeof input === 'number') return Number.isFinite(input) ? input : fallback;
@@ -44,8 +42,7 @@ function pseudoRandom(seed) {
     return value - Math.floor(value);
 }
 
-function getHarmonicBasis() {
-    if (harmonicBasis) return harmonicBasis;
+function createHarmonicBasis() {
 
     const sin = Array(MAX_HARMONICS + 1);
     const cos = Array(MAX_HARMONICS + 1);
@@ -62,8 +59,7 @@ function getHarmonicBasis() {
         cos[harmonic] = cosTable;
     }
 
-    harmonicBasis = { sin, cos };
-    return harmonicBasis;
+    return { sin, cos };
 }
 
 function basicAnchor(anchor, harmonic) {
@@ -167,6 +163,37 @@ function createDigitalSpectrum(waveIndex, sinCoeff, cosCoeff) {
     }
 }
 
+// Studio frames have a shared phase origin. All coefficients lie on integer
+// harmonic bins so the existing octave replicas remain valid at every note.
+function createStudioSpectrum(family, frame, sinCoeff, cosCoeff) {
+    const t = frame / (WAVE_COUNT - 1);
+    for (let h = 1; h <= MAX_HARMONICS; h++) {
+        if (family === 0) {
+            // A symmetric pulse stays centered as width moves from 50% to 6%.
+            cosCoeff[h] = Math.sin(Math.PI * h * (0.5 - 0.44 * t)) / h;
+        } else if (family === 1) {
+            const body = 0.7 + 1.2 * Math.exp(-(((h - 3 - 6 * t) / (1.4 + t)) ** 2));
+            const brightness = 0.92 + 0.72 * t;
+            sinCoeff[h] = body * (1 - 0.42 * t * (h % 2 === 0)) / h ** brightness;
+        } else if (family === 2) {
+            const f1 = (h - 3 - t * 3.2) / 0.95;
+            const f2 = (h - 13 + t * 6.7) / 1.6;
+            const f3 = (h - 19 - t * 4.2) / 2.7;
+            sinCoeff[h] = (0.09 + 1.4 * Math.exp(-f1*f1) + 1.8 * Math.exp(-f2*f2) + 0.8 * Math.exp(-f3*f3)) / h ** 0.7;
+        } else if (family === 3) {
+            const bell = h === 1 ? 0.7 : h === 3 ? 0.62 : h === 7 ? 0.52 : h === 12 ? 0.34 : 0;
+            const glass = h === 1 ? 0.65 : h === 4 ? 0.65 : h === 11 ? 0.48 : h === 19 ? 0.39 : 0;
+            sinCoeff[h] = bell + t * (glass - bell);
+        } else {
+            const teeth = 0.5 + 0.5 * Math.cos(2 * Math.PI * h / (3.2 + 5.8 * t));
+            const phase = 0.9 * Math.sin(0.7 * h + 2 * t);
+            const amplitude = (0.14 + teeth ** 3) / h ** (1.32 - 0.58 * t);
+            sinCoeff[h] = amplitude * Math.cos(phase);
+            cosCoeff[h] = amplitude * Math.sin(phase);
+        }
+    }
+}
+
 function createSpectrum(bankIndex, waveIndex) {
     const sinCoeff = new Float32Array(MAX_HARMONICS + 1);
     const cosCoeff = new Float32Array(MAX_HARMONICS + 1);
@@ -184,8 +211,11 @@ function createSpectrum(bankIndex, waveIndex) {
         case 3:
             createFormantSpectrum(waveIndex, sinCoeff, cosCoeff);
             break;
-        default:
+        case 4:
             createDigitalSpectrum(waveIndex, sinCoeff, cosCoeff);
+            break;
+        default:
+            createStudioSpectrum(bankIndex - BANK_COUNT, waveIndex, sinCoeff, cosCoeff);
             break;
     }
 
@@ -217,40 +247,41 @@ function centerAndNormalize(table) {
     return table;
 }
 
-function buildTable(spectrum, harmonicLimit, basis) {
+function buildReplicas(spectrum, basis) {
     const table = new Float32Array(TABLE_SIZE);
-    const maxHarmonic = Math.min(harmonicLimit, MAX_HARMONICS);
-
-    for (let harmonic = 1; harmonic <= maxHarmonic; harmonic++) {
+    const replicas = Array(HARMONIC_LIMITS.length);
+    let nextReplica = replicas.length - 1;
+    for (let harmonic = 1; harmonic <= MAX_HARMONICS; harmonic++) {
         const sinAmount = spectrum.sinCoeff[harmonic];
         const cosAmount = spectrum.cosCoeff[harmonic];
-        if (Math.abs(sinAmount) < 1e-8 && Math.abs(cosAmount) < 1e-8) continue;
-
-        const sinTable = basis.sin[harmonic];
-        const cosTable = basis.cos[harmonic];
-        for (let i = 0; i < TABLE_SIZE; i++) {
-            table[i] += sinTable[i] * sinAmount + cosTable[i] * cosAmount;
+        if (Math.abs(sinAmount) >= 1e-8 || Math.abs(cosAmount) >= 1e-8) {
+            const sinTable = basis.sin[harmonic];
+            const cosTable = basis.cos[harmonic];
+            for (let i = 0; i < TABLE_SIZE; i++) {
+                table[i] += sinTable[i] * sinAmount + cosTable[i] * cosAmount;
+            }
+        }
+        if (harmonic === HARMONIC_LIMITS[nextReplica]) {
+            replicas[nextReplica--] = centerAndNormalize(table.slice());
         }
     }
-
-    return centerAndNormalize(table);
+    return replicas;
 }
 
 function buildFactoryTables() {
-    const basis = getHarmonicBasis();
+    const basis = createHarmonicBasis();
 
-    return Array.from({ length: BANK_COUNT }, (_, bankIndex) =>
+    return Array.from({ length: 2 * BANK_COUNT }, (_, bankIndex) =>
         Array.from({ length: WAVE_COUNT }, (_, waveIndex) => {
             const spectrum = createSpectrum(bankIndex, waveIndex);
-            return HARMONIC_LIMITS.map(limit => buildTable(spectrum, limit, basis));
+            return buildReplicas(spectrum, basis);
         })
     );
 }
 
-function getFactoryTables() {
-    if (!factoryTables) factoryTables = buildFactoryTables();
-    return factoryTables;
-}
+// Core worklet imports finish before its rack processor is connected. Build once
+// here so a first WAVE added during playback cannot stall the audio callback.
+let factoryTables = typeof globalThis.AudioWorkletProcessor === 'function' ? buildFactoryTables() : null;
 
 function selectReplicaPosition(frequency, sampleRate) {
     const safeFrequency = Math.max(0.1, frequency);
@@ -323,7 +354,6 @@ export default {
     category: 'source',
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
-        const tables = getFactoryTables();
         const out = new Float32Array(bufferSize);
         const ownVOct = new Float32Array(bufferSize);
         const ownFM = new Float32Array(bufferSize);
@@ -338,10 +368,43 @@ export default {
         const syncLedDecay = Math.exp(-bufferSize / (sampleRate * 0.05));
         const maxFrequency = Math.min(20000, sampleRate * 0.45);
         const bankSmoothing = 1 - Math.exp(-1 / (sampleRate * BANK_SLEW_MS / 1000));
-        const bankWeights = new Float64Array(BANK_COUNT);
+        const bankWeights = new Float64Array(2 * BANK_COUNT);
         let phase = 0;
         let lastSync = 0;
         let bankInitialized = false;
+        const syncCorrection = createSyncCorrection();
+        let previousIncrement = 0, studioMix = 0;
+        let studioBias = 0;
+        const dcStep = 1 - Math.exp(-2 * Math.PI * 7 / sampleRate);
+        const studioSmoothing = 1 - Math.exp(-1 / (sampleRate * 0.008));
+
+        function readBankMix(phase, tablePosition, replicaIndex, nextReplicaIndex, replicaBlend, interp) {
+            let sample = 0;
+            for (let bankIndex = 0; bankIndex < bankWeights.length; bankIndex++) {
+                const bankWeight = bankWeights[bankIndex];
+                if (bankWeight < 1e-6) continue;
+                const brighter = readMorphedWave(
+                    factoryTables,
+                    bankIndex,
+                    tablePosition,
+                    replicaIndex,
+                    phase,
+                    interp
+                );
+                const darker = replicaBlend > 0
+                    ? readMorphedWave(
+                        factoryTables,
+                        bankIndex,
+                        tablePosition,
+                        nextReplicaIndex,
+                        phase,
+                        interp
+                    )
+                    : brighter;
+                sample += (brighter + (darker - brighter) * replicaBlend) * bankWeight;
+            }
+            return sample;
+        }
 
         return {
             params: {
@@ -352,7 +415,7 @@ export default {
                 scanAmt: 0.5,
                 fmAmt: 0,
                 level: 0.9,
-                interp: 1
+                interp: 1, collection: 0
             },
 
             inputs: {
@@ -367,6 +430,10 @@ export default {
             leds,
 
             process() {
+                // Main-thread mirrors only expose controls. Offline renderers allocate on first use.
+                factoryTables ??= buildFactoryTables();
+                const studio = paramValue(this.params.collection, 0) >= 0.5;
+                const bankOffset = studio ? BANK_COUNT : 0;
                 const coarse = clamp(paramValue(this.params.coarse, 0.4));
                 const fine = clamp(paramValue(this.params.fine, 0), -6, 6);
                 const bankParam = clamp(paramValue(this.params.bank, 0), 0, BANK_COUNT - 1);
@@ -383,6 +450,8 @@ export default {
                 if (targetLevel <= 0) {
                     out.fill(0);
                     levelSlew.reset(0);
+                    studioBias = 0;
+                    if (studioMix > 0) syncCorrection.reset();
 
                     for (let i = 0; i < bufferSize; i++) {
                         const syncValue = valueAt(this.inputs.sync, i);
@@ -402,8 +471,12 @@ export default {
 
                 for (let i = 0; i < bufferSize; i++) {
                     const syncValue = valueAt(this.inputs.sync, i);
+                    let crossing = -1, beforeReset = 0;
                     if (syncValue > SYNC_THRESHOLD && lastSync <= SYNC_THRESHOLD) {
-                        phase = 0;
+                        crossing = (SYNC_THRESHOLD - lastSync) / (syncValue - lastSync);
+                        const remainder = (1 - crossing) * previousIncrement;
+                        beforeReset = wrapPhase(phase - remainder);
+                        phase = studio ? remainder : 0;
                         syncEdge = true;
                     }
                     lastSync = syncValue;
@@ -420,7 +493,7 @@ export default {
                     const replicaIndex = Math.floor(replicaPosition);
                     const nextReplicaIndex = Math.min(HARMONIC_LIMITS.length - 1, replicaIndex + 1);
                     const replicaBlend = replicaPosition - replicaIndex;
-                    const targetBankIndex = Math.round(clamp(bankParam + bankCv, 0, BANK_COUNT - 1));
+                    const targetBankIndex = bankOffset + Math.round(clamp(bankParam + bankCv, 0, BANK_COUNT - 1));
 
                     const targetPosition = clamp(positionParam + (positionCv / 5) * scanAmt);
                     const effectivePosition = interp ? positionSlew.process(targetPosition) : targetPosition;
@@ -428,41 +501,46 @@ export default {
                     if (!bankInitialized) {
                         bankWeights.fill(0);
                         bankWeights[targetBankIndex] = 1;
+                        studioMix = studio ? 1 : 0;
                         bankInitialized = true;
                     } else {
-                        for (let bankIndex = 0; bankIndex < BANK_COUNT; bankIndex++) {
+                        for (let bankIndex = 0; bankIndex < bankWeights.length; bankIndex++) {
                             const targetWeight = bankIndex === targetBankIndex ? 1 : 0;
                             bankWeights[bankIndex] += bankSmoothing
                                 * (targetWeight - bankWeights[bankIndex]);
                         }
                     }
 
-                    let sample = 0;
-                    for (let bankIndex = 0; bankIndex < BANK_COUNT; bankIndex++) {
-                        const bankWeight = bankWeights[bankIndex];
-                        if (bankWeight < 1e-6) continue;
-                        const brighter = readMorphedWave(
-                            tables,
-                            bankIndex,
-                            tablePosition,
-                            replicaIndex,
-                            phase,
-                            interp
-                        );
-                        const darker = replicaBlend > 0
-                            ? readMorphedWave(
-                                tables,
-                                bankIndex,
-                                tablePosition,
-                                nextReplicaIndex,
-                                phase,
-                                interp
-                            )
-                            : brighter;
-                        sample += (brighter + (darker - brighter) * replicaBlend) * bankWeight;
+                    let sample = readBankMix(phase, tablePosition, replicaIndex, nextReplicaIndex, replicaBlend, interp);
+                    studioMix += studioSmoothing * ((studio ? 1 : 0) - studioMix);
+                    if (studioMix > 1e-7) {
+                        if (crossing >= 0) {
+                            const before = readBankMix(beforeReset, tablePosition, replicaIndex, nextReplicaIndex, replicaBlend, interp);
+                            const after = readBankMix(0, tablePosition, replicaIndex, nextReplicaIndex, replicaBlend, interp);
+                            // Estimate the one-sided slopes in the actual morphed table.
+                            // Scale from units per oscillator cycle to units per host sample.
+                            const delta = 1 / (4 * TABLE_SIZE);
+                            const beforeNeighbour = readBankMix(wrapPhase(beforeReset - delta), tablePosition, replicaIndex, nextReplicaIndex, replicaBlend, interp);
+                            const afterNeighbour = readBankMix(delta, tablePosition, replicaIndex, nextReplicaIndex, replicaBlend, interp);
+                            const slope = ((afterNeighbour - after) - (before - beforeNeighbour)) * previousIncrement / delta;
+                            syncCorrection.addEdge(crossing, after - before, slope);
+                        }
+                        const delayed = syncCorrection.push(sample);
+                        sample += studioMix * (delayed - sample);
+                    } else {
+                        if (studioMix > 0) syncCorrection.reset();
+                        studioMix = 0;
+                        studioBias = 0;
                     }
+                    previousIncrement = frequency / sampleRate;
                     const gain = levelSlew.process(targetLevel);
-                    const voltage = clamp(sample * gain * 5, -5, 5);
+                    let voltage = clamp(sample * gain * 5, -5, 5);
+                    if (studioMix > 1e-7) {
+                        // A fractional reset can repeat an asymmetric fraction of a
+                        // wave forever. Reject that steady component after limiting.
+                        studioBias += dcStep * (voltage - studioBias);
+                        voltage = clamp(voltage + studioMix * (0.9 * (voltage - studioBias) - voltage), -5, 5);
+                    }
 
                     out[i] = voltage;
                     peak = Math.max(peak, Math.abs(voltage));
@@ -487,7 +565,11 @@ export default {
                 ownBankCV.fill(0);
                 ownSync.fill(0);
                 bankWeights.fill(0);
-                bankWeights[Math.round(clamp(paramValue(this.params.bank, 0), 0, BANK_COUNT - 1))] = 1;
+                studioBias = previousIncrement = 0;
+                syncCorrection.reset();
+                studioMix = this.params.collection >= 0.5 ? 1 : 0;
+                const bankOffset = studioMix * BANK_COUNT;
+                bankWeights[bankOffset + Math.round(clamp(paramValue(this.params.bank, 0), 0, BANK_COUNT - 1))] = 1;
                 bankInitialized = true;
                 out.fill(0);
                 leds.level = 0;
@@ -508,6 +590,7 @@ export default {
             { id: 'level', label: 'Level', param: 'level', min: 0, max: 1, default: 0.9 }
         ],
         switches: [
+            { id: 'collection', label: 'Set', param: 'collection', positions: ['Factory', 'Studio'], default: 0 },
             { id: 'interp', label: 'Morph', param: 'interp', positions: ['Step', 'Smooth'], default: 1 }
         ],
         inputs: [

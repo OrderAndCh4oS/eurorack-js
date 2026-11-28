@@ -344,8 +344,6 @@
 
         /* Switches */
         .switch-positions {
-            font: inherit;
-            font-size: 9px;
             max-width: 100%;
         }
 
@@ -1712,6 +1710,13 @@
             background: linear-gradient(to bottom, var(--hw-face-hover), var(--hw-face-bottom));
         }
 
+        body .module.module-type-clap .switch-positions {
+            max-width: calc(6 * var(--hp-unit) - 18px);
+            padding-left: 3px;
+        }
+        .module-type-comp .socket-split { gap: 2px; justify-content: space-evenly; }
+        .module-type-comp .socket-grid { gap: 3px 1px; }
+
         body .module .hardware-button:focus-visible,
         body .module .hardware-select:focus-visible,
         body .module input[type="range"]:focus-visible {
@@ -1756,6 +1761,7 @@
                 0 2px 0 var(--hw-shadow),
                 inset 0 1px 0 var(--hw-highlight);
             font: inherit;
+            font-size: 9px;
             font-weight: 800;
             cursor: pointer;
         }

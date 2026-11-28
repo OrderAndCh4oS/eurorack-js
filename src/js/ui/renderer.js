@@ -231,7 +231,10 @@ export function renderModule(definition, moduleId, context) {
     panel[PARAM_CONTROLS_KEY] = paramControls;
 
     // Add module label
-    panel.appendChild(createModuleLabel(definition.name));
+    const panelLabel = definition.ui?.panelLabel;
+    const label = createModuleLabel(panelLabel ?? definition.name);
+    if (panelLabel) label.title = definition.name;
+    panel.appendChild(label);
 
     // Create content container
     const content = createContent();

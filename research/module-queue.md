@@ -23,6 +23,16 @@ This is a curated backlog for new modules that should each add a distinct capabi
 
 | Proposed ID | Status | Research Doc | Working Name | Category | What It Adds | Research Targets | Risk |
 |-------------|--------|--------------|--------------|----------|--------------|------------------|------|
+| `bd9` | done | research/modules/bd9.md | BD9 | voice | Velocity-sensitive tuned kick with two pitch envelopes and a boxiness EQ. | Roland bass drum circuits, beater timing and gain. | High |
+| `clap` | done | research/modules/clap.md | CLAP | voice | Burst-shaped mono or stereo handclap. | Roland clap pulse timing, noise spectra and stereo correlation. | High |
+| `snare-pro` | done | research/modules/snare-pro.md | SNARE PRO | voice | Dual shells, independent wires and a dedicated rim trigger. | Roland shell ratios, metal modes and velocity dynamics. | High |
+| `anvil` | done | research/modules/anvil.md | ANVIL | voice | Velocity-sensitive additive and FM percussion with an independent noise exciter. | BIA and Plaits references, band limiting and driven wavefolding. | High |
+| `warm` | done | research/modules/warm.md | WARM | effect | Stereo warming processor with four distortion colors and linked compression. | OTO BOUM control order, compensated levels and dry path alignment. | High |
+| `tgate` | done | research/modules/tgate.md | TGATE | effect | Keyed transient-enhancing gate with envelope and range control. | Klark Teknik gate timing and level detection. | High |
+| `strip` | done | research/modules/strip.md | STRIP | effect | Analog channel strip with preamp, high-pass and three-band EQ. | Console EQ curves, mid-band bandwidth and preamp anti-aliasing. | High |
+| `analog-vcf` | done | research/modules/analog-vcf.md | Stereo Analog Filter | filter | Linked stereo diode, transistor ladder and state-variable filtering for acid and brass. | Roland and Oberheim filter responses, nonlinear feedback solution, pitch tracking, alias rejection and stereo worklet cost. | High |
+| `sat` | done | research/modules/sat.md | Stereo Saturation | effect | Level-compensated tube, tape and overdrive color with parallel stereo mix. | Thermionic Culture bias behavior, magnetic memory, resampling latency and gain-matched drum-bus audition. | High |
+| `drone-voice` | done | research/modules/drone-voice.md | Stereo Drone Voice (Forge TME Vhikk X inspired) | voice | Sustain a low stereo drone while scanning oscillator tunings, relative levels and resonant feedback, with optional external audio. | Forge TME v006 guide and nine timestamped Bank 2 demos, sine-swarm and filter/comb comparison, repeatable slow sweeps and feedback stability. | High |
 | `gate-seq` | done | research/modules/gate-seq.md | Four Track Gate Sequencer | sequencer | Program 1–64 steps on four tracks with live mutes, ratchets and loop fills. | Intellijel Steppy manual, performance demonstrations and clock scheduling. | High |
 | `fold-perc` | done | research/modules/fold-perc.md | Fold Percussion | voice | Patch additive and FM drum hits with noise, pitched transients and wavefolding. | Noise Engineering Basimilus Iteritas Alter manual, algorithm demonstrations and antialiasing references. | High |
 | `dj-filter` | done | research/modules/dj-filter.md | Stereo DJ Filter | filter | Sweep both sides of a stereo bus from low-pass through dry to high-pass, with tilt and bypass. | WMD Overseer manual, stereo filter demonstrations and state-variable filter design. | Medium |
@@ -99,6 +109,7 @@ A candidate may move from `researching` to `spec-ready` only when the research d
 - DSP plan: chosen algorithm, trade-offs, source references, and expected deviations from hardware.
 - Test plan: initialization, ranges, each control, each input, trigger behavior, reset, LEDs, and buffer integrity.
 - Open questions and assumptions.
+- A reference or current baseline, a plausible alternative, and a module-specific listening or interaction plan with measurable decision criteria. Record public-patch implications and the browser performance comparison where relevant. [Evaluation method](topics/evaluating-module-sound.md)
 
 ## Implementation Plan Template
 
@@ -110,6 +121,9 @@ Before writing module code, add a short plan to the research doc:
 - Category:
 - Branch/worktree:
 - DSP model:
+- Current baseline, reference and alternative:
+- Listening or interaction fixture and decision criterion:
+- Public-patch and real-time implications:
 - Params:
 - Inputs:
 - Outputs:

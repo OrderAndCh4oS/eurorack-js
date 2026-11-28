@@ -208,3 +208,15 @@ Use a four-band parallel resonator bank:
 - The strict 44.1/48/96 kHz by 128/512 matrix completes all 11 scenarios with
   finite output, zero voltage flags, stable buffers, and a maximum 4.952 V
   observed peak. The four-band process remains allocation-free.
+
+## Implementation Plan for 2026-11-28
+
+**Stereo vowel morph.** Feed a held saw into both sides at two pitches, then use identical noise to estimate each band's center, width and gain at the vowel detents and midpoints. The existing four bands already interpolate their center frequencies logarithmically and slew vowel position. Compare that baseline with interpolating bandwidth and gain as well. On a slow sweep listen for a band vanishing, a peak jumping or a sustained vowel losing its identity. Measure the output during a 1 V step and a timed panel sweep. [Doepfer A-104, parallel formant bands](https://www.doepfer.de/a104.htm) · [STK FormSwep, interpolation of frequency, radius and gain](https://raw.githubusercontent.com/thestk/stk/master/src/FormSwep.cpp)
+
+Keep the legacy `audio/out` pair, normal L into an empty R jack, share controls and give R its own filter/drive state. Test one connected silent channel, mono sum, mix endpoints and driven-saw aliases against the existing drive path. Compare *Scuff* r1 and *Breathing Room* r2 with their original settings before auditioning a stereo brass-to-choir sweep. Use these tests to decide whether stereo alone solves the musical need or a different interpolation is audible. [Existing engine and input normals](../../src/js/modules/formant/index.js)
+
+Retain the original filter and drive as Classic. Add an opt-in Studio voicing with twice-oversampled drive and a smoothstep trajectory between formant anchors. Test right-channel isolation and normalled symmetry during morphs in both modes. Delay the parallel dry feed to align it with the oversampled wet path.
+
+## DSP Audit (2026-11-28)
+
+Feeding a full-level 15 kHz tone at 48 kHz and measuring the reflected 3 kHz band gave 0.397 V in Classic and 0.00230 V in Studio. Drive and the dry mix share 24 samples of delay in Studio. Stereo isolation, the right jack normal, and repeated live mode changes are covered by regressions, including re-enabling Studio after silence. Sixty-second stereo sweeps at three sample rates settled to digital zero. [Focused assertions](../../tests/dsp/formant.test.js) · [One-minute fixtures](../experiments/performance-controls-stress.mjs)

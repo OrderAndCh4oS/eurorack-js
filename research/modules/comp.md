@@ -223,3 +223,35 @@ Use a clean digital feed-forward compressor with stereo-linked gain reduction:
   0 voltage flags, and a 10 V peak (from the documented unipolar CV outputs).
 - **Status**: complete for the clean utility-adaptation contract. Analog color
   and lookahead remain explicitly out of scope rather than unresolved defects.
+
+## Implementation Plan for 2026-11-28
+
+**Detector trim and Vari-Mu.** A 4.895 V kick into the default detector produced 5.44 dB peak reduction, versus 22.19 dB at a −30 dB threshold and 10:1. A detector-only trim with a unity default can address either use case. Record a continuous pad under that kick, trace its minimum level and recovery before the next beat, and compare the sidechain-patched and unpatched paths. Keep the saved Comp/Limit knee, stereo link and gain-reduction output as controls. Use *Obsidian 168* r3 to hear the result in context. [Measured detector response](../topics/dsp-upgrade-review.md#6-bus-compression-and-sidechain-depth)
+
+For optional Vari-Mu, trace the static input/output curve with settled 1 kHz steps, then independently measure 10–90% attack/recovery and overshoot following a level jump. Document the time convention. Compare progressive compression alone against the same gain envelope plus tube color at matched output. Listen to the first snare transient, mono bass and recovery of a sustained stereo pad. Check makeup, detector filtering, dry path and neutral trim separately before choosing the ratio curve. [Giannoulis, Massberg & Reiss, compressor design (2012)](https://eecs.qmul.ac.uk/~josh/documents/2012/GiannoulisMassbergReiss-dynamicrangecompression-JAES2012.pdf) · [Manley Variable Mu operating manual](https://static1.squarespace.com/static/582f5ce4e4fcb562b921bdc3/t/606b47fdfadd0b24f0d2b045/1617643525935/VARIABLE%2BMU%2BMANUAL%2BWEB%2BREV%2B5.2.1.pdf)
+
+### Implementation results, 2026-11-28
+
+The 10 ms smoothed detector trim covers −18 to +18 dB before the detector filter. On a default KICK at two beats per second, 48 kHz/128 frames, the peak gain reduction after the first second was 5.437 dB at unity and 4.048 dB with −1.94 dB detector trim. Vari-Mu gave 1.773 and 1.064 dB on the same kicks. Its static gain curve integrates an increasing slope with a 9 dB transition scale. A small cubic color stage changes full-scale peaks by about 5%, and shares gain timing between L and R. The existing attack/release time constants are exponential 63.2% times. The 162 strict-voltage scenarios and six 60-second stress runs passed. [Detector trim and Vari-Mu tests](../../tests/dsp/comp.test.js) · [Long-duration stress fixture](../experiments/effect-bus-stress.mjs)
+
+A flat cubic produced a folded third at −40.2 dBc with a 4 V peak 10 kHz sine. Restricting its nonlinear residual to a two-pole low/mid band reduced the 18 kHz spur to −101.6 dBc at 48 kHz. A 400 Hz sine still produced a −40.7 dBc third harmonic. The direct high band passes at the original latency. With a 5 V detector step, 10 ms Attack and 100 ms Release, the 10–90% gain-reduction durations were within 0.04 ms of 21.97 and 219.72 ms.
+
+### Vari-Mu oversampling plan, 2026-11-28
+
+The low/mid-band cubic already attenuates folded partials. Put its excitation, two poles and transfer inside the 2× interpolation/decimation pair, then align the linear program and gain/mix contribution to the 24-sample resampler latency. Comp, Limit and Bypass retain direct timing. Slew entry and exit over 5 ms and verify the fully dry endpoint in every mode, bounded transitions, and the measured 10 kHz/400 Hz products. [Oversampling filter comparison and acceptance criteria](../topics/dsp-upgrade-review.md#acceptance-criteria-for-implementation)
+
+The 2× transformer measured −166.4 dBc at the previously folded 18 kHz bin and retained a −40.66 dBc third on 400 Hz. Settled Vari-Mu adds 24 samples of latency even at fully dry. Its 5 ms transition primes the delayed path on entry and blends to the live path on exit, including Bypass. A 1 kHz, 4 V peak signal crossed the bypass boundary without the 7.97 V instantaneous jump observed with an abrupt switch.
+
+## Desk color · Implementation Plan (2026-11-28)
+
+The dbx 160A offers an RMS detector and OverEasy compression. That supports a wider progressive knee in our VCA-inspired option. Its exact distortion spectrum is unspecified here. The Vari-Mu option reuses our existing transformer-band residual. Both are original voicings. Provide a Color switch on the existing 8 HP panel. Follow (0) respects every existing Comp, Limit and Vari-Mu setting. Clean, DBX and Vari-Mu explicitly select output color independently of gain law. DBX uses a smooth odd-harmonic VCA residual at 2×, with a modest low-level slope and soft rounding toward the rails. Only the residual gets oversampled. Preserve dry alignment, stereo linking, signed sidechain, GR/Env CV and bypass. Slew timbral transitions at 8 ms and use 1× gain reduction. Check isolated harmonic and knee differences, unchanged legacy captures, reset, rails, and 60 seconds of extreme input. [dbx 160A operator's manual](https://adn.harmanpro.com/product_documents/documents/721_1602283220/dbx160A_Manual_18-2040V-E_original.pdf)
+
+### Independent desk-path verification plan, 2026-11-28
+
+Exercise the four explicit Color positions against Follow, including raised makeup, asymmetric waveforms, stereo-independent bias, zero/partial Mix, switching Bypass on and off, and a long interval of digital silence. Measure both colored outputs and their subnormal tails. Keep the legacy gain law and Follow transfer intact. Probe bypass at ±5 V against its declared direct transfer; verify the first returning colored block after silence.
+
+## DSP Audit (2026-11-28)
+
+A +3 V DC input built a normal DBX color correction. After 1.6 seconds of bypassed silence, reopening that path replayed its old estimate as a 2.924 V spike. Reopening the parallel Mix produced a 0.158 V spike, and reselecting Color carried 0.110 mV. The idle estimator now releases during bypass and whenever its wet contribution is inactive. Re-engagement stays below 1 µV in all three cases. Fully engaged stereo bypass matched both input arrays, including DC. The 60-second 48 kHz test exercises positive and negative DC, hard compression, changing gain-law and color, bypass and reactivation. It checks actual stereo outputs for ±5 V rails, settled silence, finite values and subnormals. Follow under the legacy Vari-Mu gain law matched 2,257,408 historical output samples across the audio and CV ports at three sample rates. [Stress and transfer measurements](../experiments/studio-bus-stress.mjs) · [Focused regression](../../tests/dsp/comp.test.js)
+
+At 1 kHz and 4.5 V peak with unity gain and full Mix, Clean/DBX/Vari-Mu put the third harmonic at −163.8, −31.8 and −40.9 dBc. Fundamental gain was 0.00, −0.49 and −0.13 dB respectively. At 12 and 18 kHz with a 1 V peak input, DBX gain was +0.13 dB and Vari-Mu stayed within +0.006 dB. Both stereo polarities in the sustained-DC test measured below 0.000001 mV after settling. [Measurement fixture](../experiments/studio-bus-stress.mjs)

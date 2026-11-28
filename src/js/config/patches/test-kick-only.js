@@ -41,6 +41,7 @@ export default {
                 "rate": 0.25
             },
             "kick": {
+                "model": 1,
                 "pitch": 0.3,
                 "decay": 0.5,
                 "tone": 0.3,

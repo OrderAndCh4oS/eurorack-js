@@ -105,6 +105,7 @@ All tools take a JSON object. Use `{}` for tools with no arguments. Extra or unk
 | `describe_modules` | `{}` | `modules`: the catalogue of IDs, names, categories and widths in HP; `documentation`: development guide links |
 | `describe_modules` | `{ "types": ["vco", "out"] }` | `modules` with exact input/output ports and parameter contracts for 1–12 distinct known types; `documentation`: development guide links |
 | `validate_script` | `{ "source": "patch()…", "expectedRevision": 1 }` | `draftId`, compiled `patch`, `diagnostics`, `revision`, and `expiresAt` |
+| `edit_gate_velocity` | `expectedRevision`, `moduleId` of a Gate Seq, `track` (A–D), `step` (1–64) and `volts` (0–10) | Edited accent and rack revision. Applies in place during playback. |
 | `edit_spacer` | `expectedRevision`, `action` and either `row` to add or `moduleId` to update or remove. Add and update accept `hp` and `style`. | Spacer ID, row, used and free HP, current revision and installed panel settings |
 | `apply_draft` | `{ "draftId": "…" }` with optional boolean `discardUnsavedChanges` (default `false`) | `applied: true` on success. A rack with unsaved edits returns the `unsaved-changes` error unless the flag is true. |
 | `map_midi_cc` | `expectedRevision`, `channel` (1–16), `cc` (0–127), `moduleId`, `paramId`, optional `min` and `max` | Patch mapping `key`, `mapping` and current `revision` |

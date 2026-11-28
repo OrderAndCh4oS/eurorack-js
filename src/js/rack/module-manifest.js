@@ -82,7 +82,17 @@ export const MODULE_MANIFEST = [
     { id: 'dj-filter', load: () => import('../modules/dj-filter/index.js') },
     { id: 'slice-sampler', load: () => import('../modules/slice-sampler/index.js') },
     { id: 'mutes', load: () => import('../modules/mutes/index.js') },
-    { id: 'spacer', load: () => import('../modules/spacer/index.js') }
+    { id: 'spacer', load: () => import('../modules/spacer/index.js') },
+    { id: 'analog-vcf', load: () => import('../modules/analog-vcf/index.js') },
+    { id: 'sat', load: () => import('../modules/sat/index.js') },
+    { id: 'drone-voice', load: () => import('../modules/drone-voice/index.js') },
+    { id: 'bd9', load: () => import('../modules/bd9/index.js') },
+    { id: 'clap', load: () => import('../modules/clap/index.js') },
+    { id: 'snare-pro', load: () => import('../modules/snare-pro/index.js') },
+    { id: 'anvil', load: () => import('../modules/anvil/index.js') },
+    { id: 'warm', load: () => import('../modules/warm/index.js') },
+    { id: 'tgate', load: () => import('../modules/tgate/index.js') },
+    { id: 'strip', load: () => import('../modules/strip/index.js') }
 ];
 
 export const MODULE_ORDER = MODULE_MANIFEST.map(mod => mod.id);

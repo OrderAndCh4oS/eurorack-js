@@ -183,6 +183,7 @@ export class RackState {
         index = null,
         id = null,
         params = null,
+        useInsertionDefaults = false,
         releaseTransientActions = false
     } = {}) {
         const definition = registry.get(type);
@@ -194,12 +195,18 @@ export class RackState {
         }
         Object.entries(params || {}).forEach(([param, value]) => assertModuleParam(definition, param, value));
 
-        const targetRow = row || this.findFirstFittingRow(definition, registry, params);
+        const insertionDefaults = useInsertionDefaults && definition.insertionDefaults;
+        const moduleParams = {
+            ...createDefaultParams(definition),
+            ...(insertionDefaults ? clone(insertionDefaults) : {}),
+            ...params
+        };
+        const targetRow = row || this.findFirstFittingRow(definition, registry, moduleParams);
         if (!targetRow || !this.rows[targetRow]) {
             throw new Error(`Invalid rack row: ${targetRow}`);
         }
 
-        if (this.getRowHP(targetRow, registry) + getPanelHP(definition, params) > this.maxHPPerRow) {
+        if (this.getRowHP(targetRow, registry) + getPanelHP(definition, moduleParams) > this.maxHPPerRow) {
             throw new Error(`Module "${type}" does not fit in row ${targetRow}`);
         }
 
@@ -217,7 +224,6 @@ export class RackState {
             ? rowModules.length
             : Math.max(0, Math.min(index, rowModules.length));
 
-        const moduleParams = { ...createDefaultParams(definition), ...(params || {}) };
         if (releaseTransientActions) {
             (definition.ui?.actions || []).forEach(action => {
                 if (action.mode === 'trigger' || action.mode === 'momentary') {

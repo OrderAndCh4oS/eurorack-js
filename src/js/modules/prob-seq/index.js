@@ -541,7 +541,6 @@ export default {
         .prob-seq-condition select {
             width: 100%;
             min-width: 0;
-            font-size: 7px;
         }
         .prob-seq-status-row {
             display: grid;

@@ -459,3 +459,188 @@ describe('COMP Module', () => {
         });
     });
 });
+
+describe('detector trim and progressive Vari-Mu', () => {
+    function settle({ mode, over, detectorTrim = 0 }) {
+        const dsp = compModule.createDSP({ sampleRate: 16000, bufferSize: 256 });
+        Object.assign(dsp.params, { mode, threshold: 12 / 36, ratio: 1, attack: 0, release: 0, detector: 1, detectorTrim });
+        dsp.onInputConnected('sidechain');
+        dsp.inputs.sidechain.fill(5 * 10 ** ((-24 + over) / 20));
+        dsp.inputs.inL.fill(0.5);
+        for (let n = 0; n < 25; n++) dsp.process();
+        return dsp;
+    }
+    it('trims the detector in dB independently of the audio and behaves identically to an upstream attenuator', () => {
+        const reduced = settle({ mode: 0, over: 12, detectorTrim: -6 });
+        const attenuated = settle({ mode: 0, over: 6 });
+        expect(reduced.outputs.gr[255]).toBeCloseTo(attenuated.outputs.gr[255], 5);
+        expect(reduced.outputs.outL[255]).toBeCloseTo(attenuated.outputs.outL[255], 6);
+        expect(reduced.params.detectorTrim).toBe(-6);
+    });
+    it('increases effective ratio with level and recovers after the sidechain kick', () => {
+        const reduction = over => settle({ mode: 2, over }).outputs.gr[255] * 3;
+        expect(reduction(18) - reduction(12)).toBeGreaterThan(reduction(6) - reduction(0) + 1);
+        expect(reduction(6)).toBeGreaterThan(0);
+        const dsp = settle({ mode: 2, over: 18 });
+        const compressed = dsp.outputs.outL[255];
+        dsp.inputs.sidechain.fill(0);
+        for (let n = 0; n < 20; n++) dsp.process();
+        expect(dsp.outputs.outL[255]).toBeGreaterThan(compressed);
+        expect(dsp.outputs.gr[255]).toBeLessThan(0.001);
+    });
+});
+
+it('keeps high-note folded thirds below −60 dBc in Vari-Mu while coloring a low sustained tone', () => {
+    function measure(hz, partial) {
+        const rate = 48000, frames = 960;
+        const dsp = compModule.createDSP({ sampleRate: rate, bufferSize: frames });
+        Object.assign(dsp.params, { threshold: 1, ratio: 0, mode: 2 });
+        for (let n = 0; n < 30; n++) {
+            for (let i = 0; i < frames; i++) dsp.inputs.inL[i] = 4 * Math.sin(2*Math.PI*hz*(n*frames+i)/rate);
+            dsp.process();
+        }
+        let x = 0, y = 0;
+        for (let i = 0; i < frames; i++) {
+            x += dsp.outputs.outL[i] * Math.cos(2*Math.PI*partial*i/rate);
+            y += dsp.outputs.outL[i] * Math.sin(2*Math.PI*partial*i/rate);
+        }
+        return 2 * Math.hypot(x,y) / frames;
+    }
+    expect(measure(10000, 18000) / measure(10000, 10000)).toBeLessThan(0.001);
+    expect(measure(400, 1200) / measure(400, 400)).toBeGreaterThan(0.004);
+});
+
+it('tracks the 10–90% rise and recovery times of Vari-Mu gain reduction', () => {
+    const rate = 48000, size = 480;
+    const dsp = compModule.createDSP({ sampleRate: rate, bufferSize: size });
+    Object.assign(dsp.params, { mode: 2, threshold: 1/3, ratio: 1, detector: 1,
+        attack: 2/3, release: Math.log(10) / Math.log(400) });
+    dsp.onInputConnected('sidechain');
+    const trace = new Float32Array(rate);
+    for (let block = 0; block < 100; block++) {
+        dsp.inputs.sidechain.fill(block < 50 ? 5 : 0);
+        for (let i = 0; i < size; i++) dsp.inputs.inL[i] = 2 * Math.sin(2*Math.PI*1000*i/rate);
+        dsp.process();
+        trace.set(dsp.outputs.gr, block * size);
+    }
+    const plateau = trace[rate/2-1];
+    const fall = trace.subarray(rate/2);
+    const riseMs = 1000 * (trace.findIndex(v => v >= 0.9*plateau) - trace.findIndex(v => v >= 0.1*plateau)) / rate;
+    const fallMs = 1000 * (fall.findIndex(v => v <= 0.1*plateau) - fall.findIndex(v => v <= 0.9*plateau)) / rate;
+    expect(Math.abs(riseMs - 10*Math.log(9))).toBeLessThan(0.04);
+    expect(Math.abs(fallMs - 100*Math.log(9))).toBeLessThan(0.04);
+});
+
+it('aligns the Vari-Mu dry signal to its 2× transformer path and preserves direct timing in Comp, Limit and Bypass', () => {
+    for (const [mode, bypass, latency] of [[0,0,0],[1,0,0],[2,0,24],[2,1,0]]) {
+        const dsp = compModule.createDSP({sampleRate:48000, bufferSize:128});
+        Object.assign(dsp.params, { mode, bypass, mix: 0 });
+        dsp.inputs.inL[0] = 2.5;
+        dsp.process();
+        expect(dsp.outputs.outL.findIndex(v => v !== 0)).toBe(latency);
+        expect(dsp.outputs.outL[latency]).toBe(2.5);
+    }
+});
+
+it('enters and leaves Vari-Mu on a held note without interrupting the linear program', () => {
+    const dsp = compModule.createDSP({sampleRate:48000, bufferSize:128});
+    Object.assign(dsp.params, { ratio: 0, mix: 1 });
+    dsp.inputs.inL.fill(1);
+    for (let b = 0; b < 20; b++) dsp.process();
+    let previous = dsp.outputs.outL[127];
+    for (const mode of [2, 0, 2, 1]) {
+        dsp.params.mode = mode;
+        for (let b = 0; b < 8; b++) {
+            dsp.process();
+            for (const v of dsp.outputs.outL) {
+                expect(Math.abs(v - previous)).toBeLessThan(0.05);
+                previous = v;
+            }
+        }
+    }
+});
+
+it('crossfades the delayed Vari-Mu program to direct bypass without a phase-flip click', () => {
+    const dsp = compModule.createDSP({sampleRate:48000, bufferSize:128});
+    Object.assign(dsp.params, {mode:2, ratio:0, mix:0});
+    const fill = b => {
+        for (let i=0; i<128; i++) dsp.inputs.inL[i] = 4 * Math.cos(2*Math.PI*1000*((b-10)*128+i)/48000);
+    };
+    for (let b=0; b<10; b++) { fill(b); dsp.process(); }
+    let last = dsp.outputs.outL[127];
+    dsp.params.bypass = 1;
+    for (let b=10; b<14; b++) {
+        fill(b); dsp.process();
+        for (const v of dsp.outputs.outL) {
+            expect(Math.abs(v-last)).toBeLessThan(0.65);
+            last = v;
+        }
+    }
+    expect(dsp.outputs.outL).toEqual(dsp.inputs.inL);
+});
+
+describe('Desk compressor color', () => {
+    function render(color, mode, frequency = 1000) {
+        const dsp = compModule.createDSP({sampleRate: 48000, bufferSize: 480});
+        Object.assign(dsp.params, {color, mode, ratio: 0, makeup: 0.4, threshold: 1, mix: 1});
+        for (let i = 0; i < 480; i++) dsp.inputs.inL[i] = 4.5 * Math.sin(2 * Math.PI * frequency * i / 48000);
+        runBlocks(dsp, 40);
+        return dsp.outputs.outL;
+    }
+    function amplitude(a, harmonic) {
+        let re = 0, im = 0;
+        for (let i = 0; i < a.length; i++) {
+            const angle = 2 * Math.PI * harmonic * i / 48;
+            re += a[i] * Math.cos(angle);
+            im += a[i] * Math.sin(angle);
+        }
+        return 2 * Math.hypot(re, im) / a.length;
+    }
+    it('retains both historical transfers via Follow and allows explicit clean/valve voicing', () => {
+        expect(render(0, 0)).toEqual(render(1, 0));
+        expect(amplitude(render(0, 2), 3)).toBeCloseTo(amplitude(render(3, 2), 3), 3);
+        expect(render(1, 2)).toEqual(render(1, 0));
+    });
+    it('adds a distinct VCA-like third harmonic at comparable fundamental level', () => {
+        const clean = render(1, 0), dbx = render(2, 0), valve = render(3, 0);
+        expect(amplitude(dbx, 3)).toBeGreaterThan(0.03);
+        expect(amplitude(dbx, 3)).toBeGreaterThan(amplitude(valve, 3) * 1.25);
+        expect(amplitude(dbx, 1) / amplitude(clean, 1)).toBeGreaterThan(0.85);
+    });
+});
+
+it('slews a live parallel-mix change while retaining the first-block setting', () => {
+    const dsp = compModule.createDSP({sampleRate:48000, bufferSize:128});
+    Object.assign(dsp.params, {mix:0, ratio:0, makeup:0, color:1});
+    dsp.inputs.inL.fill(2);
+    dsp.process();
+    dsp.params.mix = 1;
+    dsp.process();
+    expect(dsp.outputs.outL[0]).toBeGreaterThan(1.98);
+    expect(dsp.outputs.outL[127]).toBeLessThan(1.98);
+});
+
+it.each([2,3])('rejects sustained asymmetric bus bias in explicit color %i', color => {
+    const dsp = compModule.createDSP({sampleRate:48000, bufferSize:480});
+    Object.assign(dsp.params, {color, threshold:1, ratio:0, mix:1, makeup:0.4});
+    for (let i = 0; i < 480; i++) dsp.inputs.inL[i] = 1 + 3 * Math.sin(2*Math.PI*i/48);
+    runBlocks(dsp, 200);
+    expect(Math.abs(dsp.outputs.outL.reduce((s,x) => s+x,0) / 480)).toBeLessThan(0.002);
+});
+
+it.each(['bypass', 'mix', 'color'])('does not recall a previous bus offset after silence with %s disabled', control => {
+    const dsp = compModule.createDSP({sampleRate:48000, bufferSize:128});
+    Object.assign(dsp.params, {color:2, ratio:0, makeup:.4, threshold:1, mix:1});
+    dsp.inputs.inL.fill(3);
+    runBlocks(dsp, 400);
+    dsp.params[control] = control === 'bypass' ? 1 : 0;
+    dsp.inputs.inL.fill(0);
+    runBlocks(dsp, 600);
+    dsp.params[control] = {bypass:0, mix:1, color:2}[control];
+    let peak = 0;
+    for (let b = 0; b < 64; b++) {
+        dsp.process();
+        for (const sample of dsp.outputs.outL) peak = Math.max(peak, Math.abs(sample));
+    }
+    expect(peak).toBeLessThan(1e-6);
+});

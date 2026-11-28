@@ -36,7 +36,7 @@ describe('four-track gate sequencer', () => {
         expect(dsp.params.pattern).toHaveLength(4);
         for (const track of dsp.params.pattern) {
             expect(track).toEqual({ length: 16, ratio: 1, gateLength: 25, swing: 50, delay: 0, probability: 100,
-                rotation: 0, mute: 0, cells: all(-1) });
+                rotation: 0, mute: 0, cells: all(-1), velocities: all(10) });
         }
         expect(dsp.params.presets).toEqual(Array(8).fill(null));
         expect(dsp.positions).toEqual([-1, -1, -1, -1]);
@@ -219,4 +219,24 @@ describe('four-track gate sequencer', () => {
         invalid.params.pattern = 'damaged';
         expect(rises(render(invalid, 128, [0, 60]).a)).toEqual([]);
     });
+});
+
+it('holds velocity until a real rising gate, including ties, missing levels, delayed ratchets and mutes', () => {
+    const dsp = sequencer([
+        { cells: [1, 1, -1, 1], velocities: [2.5, 9, 7, 5], gateLength: 100 },
+        { cells: [1, 3, 1], velocities: [10, 3, 4], delay: 25 }, { cells: [1] }
+    ]);
+    const changes = [[], [], []];
+    const prior = [0, 0, 0];
+    for (let i = 0; i < 450; i++) {
+        dsp.inputs.clock[0] = i % 120 === 0 ? 10 : 0;
+        if (i === 220) changeTrack(dsp, 1, { mute: 1 });
+        dsp.process();
+        for (const [lane, key] of ['velA', 'velB', 'velC'].entries()) {
+            const v = dsp.outputs[key][0];
+            if (v !== prior[lane]) changes[lane].push([i, v]);
+            prior[lane] = v;
+        }
+    }
+    expect(changes).toEqual([[[0, 2.5], [360, 5]], [[31, 10], [150, 3]], [[0, 10]]]);
 });

@@ -130,7 +130,7 @@ function exerciseChoices(rack, control, values) {
     }
     const element = panel.querySelector(`.switch${selector}, button${selector}`) ?? panel.querySelector(selector);
     expect(element, control.param).toBeTruthy();
-    const start = values.indexOf(control.default ?? values[0]);
+    const start = values.indexOf(rack.host.state.getParam(rack.module.id, control.param) ?? control.default ?? values[0]);
     for (let i = 1; i <= values.length; i++) {
         element.click();
         check(control.param, values[(start + i) % values.length]);

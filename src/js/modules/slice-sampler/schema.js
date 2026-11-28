@@ -3,7 +3,7 @@ export const choices = {
     source: ['Factory', 'Local'],
     playMode: ['Forward', 'Reverse', 'Fwd loop', 'Rev loop'],
     order: ['Forward', 'Backward', 'Random', 'Address'],
-    method: ['Grid', 'Zero', 'Manual'],
+    method: ['Grid', 'Zero', 'Manual', 'Kit cuts'],
     assign1: ['Off', 'Pitch', 'Slice', 'Level', 'Reverse'],
     assign2: ['Off', 'Pitch', 'Slice', 'Level', 'Reverse'],
     assign3: ['Off', 'Pitch', 'Slice', 'Level', 'Reverse']
@@ -30,9 +30,9 @@ export const ui = {
         ['slice', 'Slice', { min: 1, max: 32, step: 1, default: 1 }],
         ['count', 'Count', { min: 1, max: 32, step: 1, default: 4 }]
     ]),
-    buttons: perChannel(Object.entries(choices).map(([key,options]) => [key,labels[key],{
+    buttons: [{ id: 'kit', param: 'kit', label: 'Factory kit', values: [0,1,2,3,4], default: 0 }, ...perChannel(Object.entries(choices).map(([key,options]) => [key,labels[key],{
         values: options.map((_,i) => i), default: key === 'assign1' ? 1 : key === 'assign2' ? 2 : 0
-    }])),
+    }]))],
     actions: perChannel(['audition','stop','record'].map((id,i) => [id,['Audition','Stop','Record'][i],{mode:'trigger',default:0}])),
     state: channels.map(ch => ({param:'markers'+ch,default:[]})),
     leds: channels.flatMap(ch => ['playing'+ch,'recording'+ch]),

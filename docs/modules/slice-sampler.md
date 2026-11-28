@@ -4,9 +4,9 @@
 
 [Open in rack](https://eurorackjs.orderandchaos.xyz/?test=Test+-+Slice+Sampler)
 
-1. Start audio. The clock triggers a four-hit drum phrase on the left. On the right, Euclid picks three of every eight clock pulses to play a bell phrase backward. Move Hits on Euclid to bring the bells closer together. The factory bells use slightly detuned pitches and an inharmonic partial for a metallic attack.
-2. Select Player B and change Playback from Reverse to Forward. The bell attacks return to the beginning of each hit. Change Order to Forward as well and hear the four pitches walk in the opposite order.
-3. Choose Address on Player A and turn Slice to 3. Each clock now repeats the closed hat. Connect a stepped 0–5 V signal to CV 2 A to choose a different hit on the next trigger. Stop the clock to audition single hits with the Audition button.
+1. Start audio. The clock walks through the authored cuts of Dust break on the left. Euclid triggers the same break less often on the right, stepping backward through the cuts and playing each one in reverse.
+2. Select Player B. Change Playback to Forward to bring the drum attacks back to the front. Turn Hits on Euclid to hear how the right-hand accents sit against the left.
+3. Select Address on Player A and turn Slice to repeat a favorite hit. Patch a stepped 0–5 V signal into CV 2 A to choose the next slice by voltage. Try Foundry from the Factory kit menu to hear the same pattern on pitched metal.
 
 ## In a composition
 
@@ -24,6 +24,7 @@ To edit a cut, click the waveform or type a cursor percentage. Add makes a new s
 
 | Panel | What it does |
 | --- | --- |
+| Kit (`kit`) | Select Classic, the two-bar 168 BPM Dust break, Foundry hits in F minor, Room and wire, or the F oxide texture. Both Factory lanes use the selected recording. Local lanes keep their own media. |
 | Source A / B (`sourceA`, `sourceB`) | Selects the factory phrase or the player’s local WAV or recording. |
 | Tune A / B (`tuneA`, `tuneB`) | Transposes playback continuously from −24 to +24 semitones. Zero preserves the recorded pitch. |
 | Level A / B (`levelA`, `levelB`) | Scales amplitude from silence to unity. |
@@ -31,7 +32,7 @@ To edit a cut, click the waveform or type a cursor percentage. Add makes a new s
 | Order A / B (`orderA`, `orderB`) | Advances, walks backward, chooses a random region or uses Address on each hit. |
 | Slice A / B (`sliceA`, `sliceB`) | Selects the base region in Address mode, numbered from 1. Values above the region count select the last one. |
 | Count A / B (`countA`, `countB`) | Sets 1–32 equal-length regions for Grid and Zero. |
-| Slice method A / B (`methodA`, `methodB`) | Grid spaces cuts evenly, Zero seeks nearby sign changes and Manual uses your saved positions. |
+| Slice method A / B (`methodA`, `methodB`) | Grid spaces cuts evenly, Zero seeks nearby sign changes Manual uses your saved positions, and Kit cuts selects the authored attacks in a factory recording. |
 | CV 1 A / B (`assign1A`, `assign1B`) | Assigns CV 1 to Pitch (default), Slice, Level, Reverse or Off. |
 | CV 2 A / B (`assign2A`, `assign2B`) | Assigns CV 2. The default is Slice. |
 | CV 3 A / B (`assign3A`, `assign3B`) | Assigns CV 3. The default is Off. |

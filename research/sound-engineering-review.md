@@ -1,8 +1,24 @@
 # DSP And Sound Engineering Audit
 
-Last rack-wide audit 2026-11-27.
+Last rack-wide audit 2026-11-28.
 
-The rack now has 84 core definitions, including Spacer. The July baseline below covered the first 62. [Module research](modules/)
+The rack now has 94 core definitions, including four flagship drum voices and three desk processors. The July baseline below covered the first 62. [Module research](modules/)
+
+The November 28 follow-up contains measurements for HAT, VERB and TAPE, exposure across 34 published patches, and validation of three new instruments and seventeen upgrades. [Upgrade priorities and public listening fixtures](topics/dsp-upgrade-review.md#research-order-and-listening-comparisons) · [Evaluation method for future changes](topics/evaluating-module-sound.md)
+
+## November 28 flagship drums and desk processors
+
+BD9, CLAP, SNARE PRO and ANVIL take a 0–10 V velocity sample on the trigger edge. An open jack yields 10 V and a patched zero yields a silent fresh strike. On identical patterns the move from 2 to 10 V raised BD9, CLAP and SNARE PRO RMS by 11.3, 14.4 and 12.3 dB. The attack spectra also brightened. In ANVIL a single clock can repeatedly reset a low note before its negative half-cycle. Its DC servo now follows the delivered output continuously through those retriggers. The three compact drum definitions match their pre-suite versions byte for byte. [BD9 tests](../tests/dsp/bd9.test.js) · [CLAP tests](../tests/dsp/clap.test.js) · [SNARE PRO tests](../tests/dsp/snare-pro.test.js) · [ANVIL tests](../tests/dsp/anvil.test.js)
+
+WARM's stereo dry and wet signals share 36 samples of delay. Its four colors run at 4×, and the compressor, gate and EQ run at host rate. A partial wet mix under sustained DC exposed a recovery problem at the rails. Both channels now recover after disconnection, including a patched silent right channel. STRIP uses a 2× preamp followed by host-rate EQ. Modulating its mid frequency by ±5 V at 700–2,400 Hz exposed an unstable direct-form bell. The replacement preserves static EQ and continues to decay under audio-rate CV. TGATE's logic opens on the key sample. Its audio path preserves open-hat treble, and only its soft-knee residual uses antiderivative integration and oversampling. [WARM](modules/warm.md) · [STRIP](modules/strip.md) · [TGATE](modules/tgate.md)
+
+VERB's Small Room and Dirty Room measured 0.110–0.128 s and 0.514–0.556 s at the two Time endpoints across channels and damping settings at 1 kHz. Dirty's center is down 3.01 dB at 8 kHz. COMP adds independent color selection with a default that recalls the existing transfer. TAPE opens in Studio when inserted and recalls Classic for saved patches without a record-mode field. The 60-second full-feedback Studio probe measured 0.423 mV settled DC with either polarity of excitation. [Room impulse responses](experiments/studio-bus-rooms.mjs) · [Bus stress and transfer fixtures](experiments/studio-bus-stress.mjs)
+
+The completed suite passed 7,824 strict DSP scenarios across 94 modules, three sample rates and two block sizes. The 34 published rack snapshots loaded and produced sample-identical eight-second stereo renders against the pre-suite engine. Chromium 149 rendered and automated all seven new demos and three upgraded modules. On an Apple M2 Max, a 15-module drum rack combining all ten engines used 2 ms at p99 at 48 kHz and 1 ms at p99 at 96 kHz, with 128-frame deadlines of 2.667 and 1.333 ms. The worklet timer resolves to 1 ms. These are local measurements. [Public render comparison](experiments/public-rack-comparison.mjs) · [Drum fixtures](experiments/flagship-drum-measurements.mjs) · [Industrial voice and transient gate stress](experiments/anvil-tgate-audit.mjs)
+
+## November 28 studio and performance upgrades
+
+The three new instruments ship with playable rack demos. The updated modules cover velocity-sensitive percussion, stereo processing, filtered feedback, bowed and drifting voices, sample playback and clocked chord holds. All 34 public rack snapshots loaded. Eight-second seeded before/after renders stayed within 0.10 dB of their original RMS. Per-module investigations measured DC, aliases and envelopes separately, including an approximately 4.39 V steady-input offset in the previous VERB. [Results, public patch method and listening fixtures](topics/dsp-upgrade-review.md#implemented-instruments-and-listening-checks)
 
 ## Scope And Method
 

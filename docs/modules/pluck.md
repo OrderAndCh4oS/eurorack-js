@@ -17,6 +17,8 @@ For a picked bass ostinato, keep the decay short enough to leave space between n
 
 | Panel | What it does |
 | --- | --- |
+| Excite (`mode`) | Pluck strikes on the gate edge. Bow maintains contact for as long as the Trig jack is high. |
+| Press (`pressure`) | Sets bow pressure. Raise pressure during a held note to change the friction and attack. |
 | Pitch (`pitch`) | Sets the string’s base pitch before a note voltage is applied. |
 | Decay (`decay`) | Sets how long a struck string rings. |
 | Damp (`damp`) | Changes how quickly high frequencies die away from the vibrating string. |
@@ -26,6 +28,7 @@ For a picked bass ostinato, keep the decay short enough to leave space between n
 
 | Jack | Signal | What it does |
 | --- | --- | --- |
+| Press (`pressureCV`) | CV · ±5 V | Changes bow pressure continuously. +5 V adds one full knob span. |
 | Trig (`trigger`) | Trigger · 0 to 10 V | Plucks a new string voice on a rising edge. Successive notes can overlap. |
 | V/O (`vOct`) | Control voltage · ±8 V | Tunes each note at one volt per octave. |
 | Dcy (`decayCV`) | Control voltage · ±5 V | Varies ringing time from strike to strike. |

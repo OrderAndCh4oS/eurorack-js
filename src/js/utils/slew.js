@@ -59,3 +59,36 @@ export function createSlew({ sampleRate = 44100, timeMs = 5 } = {}) {
         }
     };
 }
+
+/** One-pole panel automation. Static settings and first-block recalls are exact. */
+export function createControlSmoother(sampleRate, names, timeMs = 8) {
+    const coefficient = 1 - Math.exp(-1000 / (timeMs * sampleRate));
+    const values = Object.create(null);
+    const targets = Object.create(null);
+    const moving = Array(names.length);
+    let count = 0, first = true;
+    return {
+        values,
+        prepare(params) {
+            count = 0;
+            for (const name of names) {
+                const target = params[name];
+                targets[name] = target;
+                if (first) values[name] = target;
+                else if (target !== values[name]) moving[count++] = name;
+            }
+            first = false;
+        },
+        advance() {
+            for (let i = count - 1; i >= 0; i--) {
+                const key = moving[i];
+                const delta = targets[key] - values[key];
+                if (Math.abs(delta) < 1e-9) {
+                    values[key] = targets[key];
+                    moving[i] = moving[--count];
+                } else values[key] += coefficient * delta;
+            }
+        },
+        reset() { first = true; count = 0; }
+    };
+}

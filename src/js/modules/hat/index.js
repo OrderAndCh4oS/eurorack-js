@@ -11,6 +11,7 @@
  * Synthesis: Multiple square wave oscillators at non-harmonic ratios + filtered noise
  */
 
+import { polyBlep } from '../../utils/oscillator.js';
 import { clamp } from '../../utils/math.js';
 
 const finiteOr = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
@@ -22,6 +23,7 @@ export default {
     hp: 3,
     color: 'module-color-five',
     category: 'voice',
+    insertionDefaults: { model: 1 },
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const out = new Float32Array(bufferSize);
@@ -35,7 +37,13 @@ export default {
 
         // Envelope state
         let ampEnv = 0;
-        let isOpen = false;
+        let attackEnvelope = 0;
+        let airState = 0;
+        const airTracking = 1 - Math.exp(-2 * Math.PI * 7500 / sampleRate);
+        let attackRate = 0;
+
+        let velocity = 1;
+        let hitModel = null;
 
         // Trigger detection
         let lastTrigOpen = 0;
@@ -58,11 +66,13 @@ export default {
 
         return {
             params: {
+                model: 0,
                 decay: 0.5,   // Overall decay time (0-1)
                 sizzle: 0.5,  // Affects oscillator/filter frequencies (0-1)
                 blend: 0.5    // Mix between metallic and noise (0-1)
             },
             inputs: {
+                vel: new Float32Array(bufferSize).fill(10),
                 trigOpen: new Float32Array(bufferSize),
                 trigClosed: new Float32Array(bufferSize)
             },
@@ -70,6 +80,8 @@ export default {
             leds,
 
             process() {
+                const selectedModel = this.params.model === 1;
+                let modeled = hitModel ?? selectedModel;
                 const decayParam = clamp(finiteOr(this.params.decay, 0.5), 0, 1);
                 const sizzleParam = clamp(finiteOr(this.params.sizzle, 0.5), 0, 1);
                 const blendParam = clamp(finiteOr(this.params.blend, 0.5), 0, 1);
@@ -98,10 +110,13 @@ export default {
                     // This matches 808 behavior where slight variation per hit is desirable
                     if (trigOpen >= 1 && lastTrigOpen < 1) {
                         ampEnv = 1;
-                        isOpen = true;
+                        modeled = hitModel = selectedModel;
+                        velocity = clamp(finiteOr(this.inputs.vel[i]) / 10);
+                        attackEnvelope = 1;
+                        attackRate = Math.exp(-4.5 / (sampleRate * .035));
 
                         // Open hat: longer decay (100ms to 800ms)
-                        const decayMs = 100 + decayParam * 700;
+                        const decayMs = (100 + decayParam * 700) * (modeled ? .55 + .45 * velocity : 1);
                         const decaySamples = (decayMs / 1000) * sampleRate;
                         decayRate = Math.exp(-4.5 / decaySamples);
                     }
@@ -110,10 +125,13 @@ export default {
                     // Closed hat trigger (also chokes open hat)
                     if (trigClosed >= 1 && lastTrigClosed < 1) {
                         ampEnv = 1;
-                        isOpen = false;
+                        modeled = hitModel = selectedModel;
+                        velocity = clamp(finiteOr(this.inputs.vel[i]) / 10);
+                        attackEnvelope = 1;
+                        attackRate = Math.exp(-4.5 / (sampleRate * .009));
 
                         // Closed hat: short decay (10ms to 80ms)
-                        const decayMs = 10 + decayParam * 70;
+                        const decayMs = (10 + decayParam * 70) * (modeled ? .55 + .45 * velocity : 1);
                         const decaySamples = (decayMs / 1000) * sampleRate;
                         decayRate = Math.exp(-4.5 / decaySamples);
                     }
@@ -128,7 +146,10 @@ export default {
                         if (oscPhases[o] > 1) oscPhases[o] -= 1;
 
                         // Square wave
-                        metallic += oscPhases[o] < 0.5 ? 1 : -1;
+                        const p = oscPhases[o];
+                        let square = p < .5 ? 1 : -1;
+                        if (modeled) square += polyBlep(p, phaseInc) - polyBlep(p < .5 ? p + .5 : p - .5, phaseInc);
+                        metallic += square;
                     }
                     metallic /= 6; // Normalize
 
@@ -148,12 +169,19 @@ export default {
 
                     // Apply envelope
                     let sample = filtered * ampEnv;
+                    if (modeled) {
+                        airState += airTracking * (noise - airState);
+                        const air = (noise - airState) * blendParam * .2 * velocity;
+                        sample = (filtered + air) * (.35 * ampEnv + (.35 + .3 * velocity) * attackEnvelope);
+                        attackEnvelope *= attackRate;
+                        if (attackEnvelope < 1e-7) attackEnvelope = 0;
+                    }
 
                     // Soft clip
                     sample = Math.tanh(sample * 2);
 
                     // Scale to audio range
-                    out[i] = sample * 5;
+                    out[i] = sample * 5 * velocity;
 
                     peak = Math.max(peak, Math.abs(out[i]));
 
@@ -168,9 +196,11 @@ export default {
 
             reset() {
                 out.fill(0);
+                velocity = 1;
+                hitModel = null;
                 for (let i = 0; i < 6; i++) oscPhases[i] = 0;
                 ampEnv = 0;
-                isOpen = false;
+                attackEnvelope = airState = 0;
                 lastTrigOpen = 0;
                 lastTrigClosed = 0;
                 noiseState = INITIAL_NOISE_STATE;
@@ -190,10 +220,13 @@ export default {
             { id: 'sizzle', label: 'Sizzle', param: 'sizzle', min: 0, max: 1, default: 0.5 },
             { id: 'blend', label: 'Blend', param: 'blend', min: 0, max: 1, default: 0.5 }
         ],
+        switches: [{ id: 'model', label: 'Metal', param: 'model', positions: ['Classic', 'Metal'], default: 0 }],
         inputs: [
             { id: 'trigOpen', label: 'Open', port: 'trigOpen', signal: 'trigger' },
-            { id: 'trigClosed', label: 'Clsd', port: 'trigClosed', signal: 'trigger' }
+            { id: 'trigClosed', label: 'Clsd', port: 'trigClosed', signal: 'trigger' },
+            { id: 'vel', label: 'Vel', port: 'vel', signal: 'cv', voltage: { min: 0, max: 10, normal: 10 } }
         ],
+        socketLayout: { columns: [{ columns: 2, ports: ['trigOpen', 'trigClosed', 'vel', 'out'] }] },
         outputs: [
             { id: 'out', label: 'Out', port: 'out', signal: 'audio' }
         ]

@@ -12,6 +12,7 @@ const DEFAULTS = Object.freeze({
     diffusion: 0.75,
     preDelay: 0.15,
     damp: 0.35,
+    lowCut: 80,
     modDepth: 0.25,
     interval: 12,
     shimmer: 0.35,
@@ -267,7 +268,8 @@ export default {
 
         const freezeRampSamples = Math.max(1, Math.round(sampleRate * 0.01));
         const clearFadeSamples = Math.max(1, Math.round(sampleRate * 0.005));
-        const dcPole = Math.exp(-2 * Math.PI * 80 / sampleRate);
+        const highpassPoleSlew = createSlew({ sampleRate, timeMs: 20 });
+        const poleAt = hz => Math.exp(-2 * Math.PI * hz / sampleRate);
         const ledCoefficient = 1 - Math.exp(-1 / (sampleRate * 0.05));
 
         let rightInputConnected = false;
@@ -303,6 +305,7 @@ export default {
             dsp.params.size = normalizedParam(dsp.params.size, DEFAULTS.size);
             dsp.params.diffusion = normalizedParam(dsp.params.diffusion, DEFAULTS.diffusion);
             dsp.params.preDelay = normalizedParam(dsp.params.preDelay, DEFAULTS.preDelay);
+            dsp.params.lowCut = clamp(finite(dsp.params.lowCut, DEFAULTS.lowCut), 40, 400);
             dsp.params.damp = normalizedParam(dsp.params.damp, DEFAULTS.damp);
             dsp.params.modDepth = normalizedParam(dsp.params.modDepth, DEFAULTS.modDepth);
             dsp.params.interval = semitoneParam(dsp.params.interval, DEFAULTS.interval);
@@ -334,6 +337,7 @@ export default {
             diffusionSlew.reset(dsp.params.diffusion);
             preDelaySlew.reset(dsp.params.preDelay);
             dampSlew.reset(dsp.params.damp);
+            highpassPoleSlew.reset(poleAt(dsp.params.lowCut));
             modDepthSlew.reset(dsp.params.modDepth);
             const ratio = SHIMMER_INTERVAL_RATIOS[dsp.params.interval + 12];
             intervalRatioSlew.reset(ratio);
@@ -555,6 +559,7 @@ export default {
 
                 const panelClearHigh = this.params.clear >= 1;
                 const panelFreeze = this.params.freeze >= 1;
+                const poleTarget = poleAt(this.params.lowCut);
 
                 for (let sample = 0; sample < bufferSize; sample++) {
                     const dryL = finiteAudio(inL[sample]);
@@ -585,6 +590,7 @@ export default {
                     const diffusion = diffusionSlew.process(this.params.diffusion);
                     const preDelay = preDelaySlew.process(this.params.preDelay);
                     const damp = dampSlew.process(dampTarget);
+                    const dcPole = highpassPoleSlew.process(poleTarget);
                     const modDepth = modDepthSlew.process(this.params.modDepth);
                     const ratio = intervalRatioSlew.process(ratioTarget);
                     const shiftMorph = pitchShiftMorphSlew.process(semitones === 0 ? 0 : 1);
@@ -838,6 +844,7 @@ export default {
             { id: 'diffusion', label: 'DIFF', param: 'diffusion', min: 0, max: 1, default: 0.75 },
             { id: 'preDelay', label: 'PRE', param: 'preDelay', min: 0, max: 1, default: 0.15 },
             { id: 'damp', label: 'DAMP', param: 'damp', min: 0, max: 1, default: 0.35 },
+            { id: 'lowCut', label: 'LOW CUT', param: 'lowCut', min: 40, max: 400, default: 80 },
             { id: 'modDepth', label: 'MOD', param: 'modDepth', min: 0, max: 1, default: 0.25 },
             { id: 'interval', label: 'INT', param: 'interval', min: -12, max: 12, step: 1, default: 12 },
             { id: 'shimmer', label: 'SHIM', param: 'shimmer', min: 0, max: 1, default: 0.35 },

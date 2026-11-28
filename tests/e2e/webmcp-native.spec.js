@@ -19,7 +19,7 @@ async function connectTools(page) {
         waiting.get(event.invocationId)?.(event);
     });
     await cdp.send('WebMCP.enable');
-    await expect.poll(() => tools.size).toBe(10);
+    await expect.poll(() => tools.size).toBe(11);
     const start = async (name,input = {}) => {
         const tool = tools.get(name);
         const {invocationId} = await cdp.send('WebMCP.invokeTool',{frameId:tool.frameId,toolName:name,input});
@@ -42,7 +42,7 @@ test('native Chrome discovers all tools, catches wiring issues and applies the e
     testInfo.annotations.push({type:'browser',description:browser.version()});
     const {tools,cdp,invoke,start} = await connectTools(page);
     try {
-        expect([...tools.keys()].sort()).toEqual(['apply_draft','debug_rack','describe_modules','edit_spacer','get_rack','map_midi_cc','measure_audio','perform_controls','present_step','validate_script']);
+        expect([...tools.keys()].sort()).toEqual(['apply_draft','debug_rack','describe_modules','edit_gate_velocity','edit_spacer','get_rack','map_midi_cc','measure_audio','perform_controls','present_step','validate_script']);
         const navigations = [];
         page.on('framenavigated',frame => navigations.push(frame.url()));
         const before = await invoke('get_rack');
@@ -170,4 +170,38 @@ test('native WebMCP captions the moving knobs and clears their highlights on can
         expect(await invoke('perform_controls', {expectedRevision: held.revision,
             controls: [{moduleId: 'main', paramId: 'volume', value: 0.3}]})).toMatchObject({ok: true, controls: [{paramValue: 0.3}]});
     } finally { await cdp.detach(); }
+});
+
+
+test('native WebMCP changes one Gate Seq accent on the playing rack', async ({page}) => {
+    const {cdp, invoke} = await connectTools(page);
+    try {
+        const initial = await invoke('get_rack');
+        const draft = await invoke('validate_script', {expectedRevision: initial.revision, source: `patch()
+            .module('clk','clock')
+            .module('gate-seq','rhythm',{pattern:[{cells:[1],velocities:[8]},{cells:[1,3],velocities:[9,5]}]})
+            .module('snare','snare').module('out','main')
+            .connect('clock.clock','rhythm.clock').connect('rhythm.b','snare.trigger')
+            .connect('rhythm.velB','snare.vel').connect('snare.out','main.L')`});
+        expect(draft.ok).toBe(true);
+        expect(await invoke('apply_draft', {draftId: draft.draftId})).toMatchObject({ok:true, applied:true});
+        await page.getByRole('button', {name:'Close Code', exact:true}).click();
+        await page.locator('#startButton').click();
+        await page.waitForFunction(() => window.eurorackApp.host.engine?.activeRevision);
+        const before = await invoke('get_rack');
+        const graph = await page.evaluate(() => window.eurorackApp.host.engine.activeRevision);
+        const edit = {expectedRevision: before.revision, moduleId:'rhythm', track:'B', step:2, volts:3.5};
+        const result = await invoke('edit_gate_velocity', edit);
+        expect(result).toMatchObject({ok:true, moduleId:'rhythm', track:'B', step:2, volts:3.5});
+        const after = await invoke('get_rack');
+        expect(after.revision).toBe(result.revision);
+        expect(after.revision).toBeGreaterThan(before.revision);
+        expect(after.audioRunning).toBe(true);
+        expect(after.patch.cables).toEqual(before.patch.cables);
+        expect(after.patch.params.rhythm.pattern[0]).toEqual(before.patch.params.rhythm.pattern[0]);
+        expect(after.patch.params.rhythm.pattern[1].cells).toEqual([1,3]);
+        expect(after.patch.params.rhythm.pattern[1].velocities.slice(0,3)).toEqual([9,3.5,10]);
+        expect(await page.evaluate(() => window.eurorackApp.host.engine.activeRevision)).toBe(graph);
+        expect(await invoke('edit_gate_velocity', {...edit, volts:1})).toMatchObject({ok:false,error:{code:'rack-changed'}});
+    } finally {await cdp.detach();}
 });

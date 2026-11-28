@@ -50,6 +50,27 @@ describe('Eurorack WebMCP tools', () => {
         expect(workbench.applyDraft).toHaveBeenCalledOnce();
     });
 
+    it('edits only the addressed accent in a legacy pattern and keeps the rack running', async () => {
+        const { rack, tools, workbench } = fixture();
+        const pattern = [{cells:[1], velocities:[7]}, {cells:[3]}, {}, {}];
+        rack.patch.modules = [{id:'rhythm', type:'gate-seq', params:{pattern}}];
+        workbench.drafts.exclusive = fn => fn();
+        workbench.drafts.requireCurrentEditor = vi.fn();
+        workbench.drafts.observe = () => ({revision:4});
+        workbench.app.setParam = vi.fn();
+        const input = {expectedRevision:3, moduleId:'rhythm', track:'B', step:3, volts:4.7};
+        expect(await tools.edit_gate_velocity.execute(input)).toMatchObject({ok:true, revision:4, volts:4.7});
+        expect(workbench.drafts.requireCurrentEditor).toHaveBeenCalledWith(3);
+        const [id, param, next] = workbench.app.setParam.mock.calls[0];
+        expect([id,param]).toEqual(['rhythm','pattern']);
+        expect(next[0]).toBe(pattern[0]);
+        expect(next[1].cells).toEqual([3]);
+        expect(next[1].velocities.slice(0,3)).toEqual([10,10,4.7]);
+        expect(pattern[1].velocities).toBeUndefined();
+        expect(await tools.edit_gate_velocity.execute({...input, step:65})).toMatchObject({ok:false});
+        expect(workbench.app.setParam).toHaveBeenCalledOnce();
+    });
+
     it('requires a boolean to explicitly replace unsaved edits', async () => {
         const {tools, workbench} = fixture();
         for (const value of ['true', 1, null]) {
@@ -161,7 +182,7 @@ describe('Eurorack WebMCP tools', () => {
         const adapter = await registerRackTools({document: {modelContext:{registerTool}}, workbench, registry:pluginRegistry, prepareEvaluator});
         expect(prepareEvaluator).toHaveBeenCalledOnce();
         expect(adapter.supported).toBe(true);
-        expect(registerTool.mock.calls.map(([tool]) => tool.name)).toEqual(['get_rack','describe_modules','validate_script','apply_draft','edit_spacer','map_midi_cc','perform_controls','debug_rack','measure_audio','present_step']);
+        expect(registerTool.mock.calls.map(([tool]) => tool.name)).toEqual(['get_rack','describe_modules','validate_script','apply_draft','edit_spacer','edit_gate_velocity','map_midi_cc','perform_controls','debug_rack','measure_audio','present_step']);
         const signal = registerTool.mock.calls[0][1].signal;
         expect(signal.aborted).toBe(false);
         expect(registerTool.mock.calls.every(([,options]) => options.signal === signal)).toBe(true);

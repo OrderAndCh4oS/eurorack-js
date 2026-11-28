@@ -27,7 +27,7 @@ For tuned percussion, use a sparse gate pattern and leave space for each resonat
 | D CV (`dampingAmt`) | Sets the depth and polarity of Damp CV. |
 | Pos (`position`) | Moves the excitation or pickup position in the model to alter the harmonic balance. |
 | P CV (`positionAmt`) | Sets the depth and polarity of Pos CV. |
-| Model (`model`) | Chooses a modal body, sympathetically coupled strings, or a string model. Compare them with the same pitch and strike. |
+| Model (`model`) | Chooses a modal body, sympathetically coupled strings, or a string model. Changing model discards the previous resonator state. Strike again to excite the new body. |
 | Poly (`polyphony`) | Chooses one, two or four available voices for overlapping strikes. |
 
 ### Inputs
@@ -41,7 +41,7 @@ For tuned percussion, use a sparse gate pattern and leave space for each resonat
 | Damp (`dampingCv`) | Control voltage · ±5 V | Changes ringing time under voltage control. |
 | Pos (`positionCv`) | Control voltage · ±5 V | Moves the excitation or pickup position under voltage control. |
 | Strum (`strum`) | Trigger | Strikes the resonator and advances the voice allocation. |
-| In (`audio`) | Audio | Excites the body with an external sound. |
+| In (`audio`) | Audio | Excites the body with an external sound. The string models reject steady input bias before the feedback loop. |
 
 ### Outputs
 

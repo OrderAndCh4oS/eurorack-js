@@ -310,3 +310,29 @@ describe('CRUSH Module', () => {
         });
     });
 });
+
+it('filters the quantized stereo return and keeps the fully open codes exact', () => {
+    const dsp = crushModule.createDSP({ sampleRate: 48000, bufferSize: 128 });
+    Object.assign(dsp.params, { mix: 1, bits: 1, tone: 0 });
+    dsp.onInputConnected('inR');
+    dsp.inputs.inL.set(Float32Array.from({length: 128}, (_, i) => i % 2 ? -2 : 2));
+    for (let i = 0; i < 40; i++) dsp.process();
+    expect(Math.max(...dsp.outputs.outL)).toBeLessThan(0.01);
+    expect(dsp.outputs.outR.every(v => v === 0)).toBe(true);
+    dsp.params.tone = 1;
+    for (let i = 0; i < 80; i++) dsp.process();
+    expect(dsp.outputs.outL[0]).toBeCloseTo(Math.round(2 / 5 * 32768) / 32768 * 5, 7);
+});
+
+it('ramps live wet changes from the current mix while a held crushed code is audible', () => {
+    const dsp = crushModule.createDSP({ sampleRate: 48000, bufferSize: 128 });
+    Object.assign(dsp.params, { bits: 0, rate: 0, mix: 0 });
+    dsp.inputs.inL.fill(1);
+    dsp.process();
+    dsp.params.mix = 1;
+    dsp.process();
+    expect(dsp.outputs.outL[0]).toBeGreaterThan(0.99);
+    expect(dsp.outputs.outL[127]).toBeLessThan(0.8);
+    for (let i = 0; i < 50; i++) dsp.process();
+    expect(dsp.outputs.outL[127]).toBeCloseTo(0, 5);
+});

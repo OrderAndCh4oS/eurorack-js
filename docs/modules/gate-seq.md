@@ -19,6 +19,8 @@ For contrasting sections, save a sparse pattern and a busy variation into differ
 
 Choose A–D under **Track**. In **Steps**, choose one of four pages and click a numbered pad to toggle it. A solid dot marks a hit and an open circle marks a rest. A dashed border marks a step outside the track length. An underline follows the playhead. In Ratchets mode a box marks the edit target. Choose a pad and set Hits to 1, 2, 3, 4, 6, 8 or 12. An inactive pad retains its hit count.
 
+In **Velocity** edit mode, select a pad and enter 0–10 V, or press Soft (3 V), Normal (7 V) or Accent (10 V). Each track has a matching VA–VD jack. Patch B to SNARE Trig and VB to SNARE Vel to put a ghost note beside a full kick on the same clock edge. Rotate, save and recall carry each velocity with its cell. Old patterns start at 10 V per cell. To change one accent during playback an agent can call `edit_gate_velocity` with the module ID, track letter, one-based step, voltage and current rack revision.
+
 **Settings** edits the selected track. Length sets its repeat from 1 to 64 steps. Clock rate divides by 2, 3, 4, 8, 16, 32 or 64, follows the clock at ×1, or multiplies by 2, 3 or 4. Gate sets the percentage of the step held high. At 100%, single hits with consecutive onsets tie across clock jitter. If the clock pauses on a tie, the output holds its level. A rest, track mute or RST releases it. Swing sets the first half of each two-step pair to 50–78% of the pair. Delay adds 0–58% of a step to every onset. Chance sets a 0–100% probability per enabled cell. Rotation moves hits and ratchets up to 63 steps in either direction within the active length. Positive values move them later.
 
 The four **Mute** buttons silence tracks independently while their playheads continue. **Memory** provides eight whole-pattern slots. Save includes all steps, settings and mutes. Each slot shows Empty or Saved. Loading creates an editable copy and keeps the transport running. The working pattern and memory slots travel with the rack patch.
@@ -46,9 +48,10 @@ The four **Mute** buttons silence tracks independently while their playheads con
 | B (`b`) | Gate · 0 or 10 V | Track B, patched to the snare trigger. |
 | C (`c`) | Gate · 0 or 10 V | Track C, patched to the closed hat. |
 | D (`d`) | Gate · 0 or 10 V | Track D, patched to the open hat. |
+| VA–VD (`velA`, `velB`, `velC`, `velD`) | CV · 0–10 V | Each jack holds its last triggered velocity, starting at 0 V. Ties, rests, mutes and skipped hits retain the previous voltage. |
 
 ## Design background
 
-Intellijel Steppy inspired the four independent gate tracks, pattern memories and performance loops. The rack version adds multiplication and exposes both fill endpoints so one hand can play a fill. Each jack has its own activity light.
+Intellijel Steppy inspired the four independent gate tracks, pattern memories and performance loops. The rack version adds multiplication and exposes both fill endpoints so one hand can play a fill. The two clock inputs and four gate outputs have activity lights.
 
 [Research and implementation notes](../../research/modules/gate-seq.md)

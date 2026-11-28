@@ -52,8 +52,9 @@ describe('ensemble-vco', () => {
         expectExhaustivePanelCoverage(ensembleModule, {
             knobs: [
                 'root', 'pitch', 'fine', 'spread', 'scale', 'detune', 'oscillatorCount',
-                'balance', 'crossfade', 'crossFm', 'twist', 'warp', 'learnNote'
+                'balance', 'crossfade', 'crossFm', 'twist', 'warp', 'learnNote', 'drift'
             ],
+            switches: ['wave'],
             buttons: ['scaleGroup', 'crossFmMode', 'twistMode', 'warpMode', 'stereoMode', 'freezeMode'],
             actions: ['freeze', 'learnMode', 'addNote', 'deleteNote', 'resetScale'],
             inputs: [
@@ -439,4 +440,49 @@ describe('ensemble-vco', () => {
         dsp.process();
         expect(dsp.getVoiceFrequencies().slice(4).every(value => value === 0)).toBe(true);
     });
+});
+
+describe('brass source and drift', () => {
+    it('changes the waveform while keeping the held scale and voice pitches', () => {
+        const sine = create(), brass = create();
+        brass.params.wave = 1;
+        sine.process(); brass.process();
+        expect(brass.outputs.mono).not.toEqual(sine.outputs.mono);
+        expect(brass.getVoiceFrequencies()).toEqual(sine.getVoiceFrequencies());
+    });
+    it('replays independent bounded drift after reset and freezes the instantaneous pitch', () => {
+        const dsp = create({ sampleRate: 8000, bufferSize: 128 });
+        Object.assign(dsp.params, { wave: 1, drift: 1, spread: 0, detune: 0, oscillatorCount: 4 });
+        const base = frequenciesWith({ spread: 0, detune: 0 })[0];
+        const run = () => {
+            for (let i = 0; i < 150; i++) dsp.process();
+            return dsp.getVoiceFrequencies().slice(0, 4);
+        };
+        const notes = run();
+        expect(new Set(notes).size).toBe(4);
+        expect(notes.every(f => Math.abs(1200 * Math.log2(f / base)) <= 6.001)).toBe(true);
+        dsp.params.freeze = 1;
+        const frozen = run();
+        expect(frozen[0]).toBe(notes[0]);
+        expect(frozen[1]).not.toBe(notes[1]);
+        dsp.reset(); expect(run()).toEqual(notes);
+    });
+});
+
+it('keeps a coherent high brass note free of folded partials', async () => {
+    const { createRealFft } = await import('../../src/js/utils/fft.js');
+    const size = 8192, bin = 1103, sampleRate = 48000;
+    const dsp = create({ sampleRate, bufferSize: size });
+    Object.assign(dsp.params, {
+        wave: 1, oscillatorCount: 1, pitch: 2,
+        root: Math.log2((bin * sampleRate / size) / (16 * 27.5)) / 4
+    });
+    for (let b = 0; b < 5; b++) dsp.process();
+    const bins = new Float32Array(size / 2);
+    createRealFft({ size, floorDb: -140 }).analyzeCircular(dsp.outputs.mono, 0, bins);
+    let spur = -Infinity;
+    for (let k = 4; k < bins.length; k++) {
+        if (Math.abs(k - Math.round(k / bin) * bin) > 3) spur = Math.max(spur, bins[k]);
+    }
+    expect(spur - bins[bin]).toBeLessThan(-68);
 });

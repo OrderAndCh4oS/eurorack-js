@@ -1,5 +1,5 @@
 // Keep this revision aligned with worklet-engine.js and processor.js.
-import { CORE_MODULE_DEFINITIONS } from '../../rack/core-definitions.js?core=20261126-1-3353af70';
+import { CORE_MODULE_DEFINITIONS } from '../../rack/core-definitions.js?core=20261128-2-b5e62045';
 import { registerWorkletPlugin } from './plugin-registry.js';
 
 registerWorkletPlugin({

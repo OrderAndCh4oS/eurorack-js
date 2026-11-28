@@ -46,6 +46,7 @@ const DEFAULT_KEY = 0;
 const DEFAULT_SCALE = 0;
 const DEFAULT_CHANGES = 1;
 const DEFAULT_MOTION = 0;
+const CHORD_DIVISIONS = [1, 2, 4, 8];
 const CLOCK_THRESHOLD = 2.5;
 const RESET_THRESHOLD = 1;
 
@@ -79,6 +80,7 @@ export default {
 
         const changePulseSamples = Math.max(1, Math.round(sampleRate * 0.008));
         let step = -1;
+        let chordDiv = 1;
         let lastClockHigh = false;
         let lastResetHigh = false;
         let lastResetActionHigh = false;
@@ -101,6 +103,7 @@ export default {
                 scale: DEFAULT_SCALE,
                 changes: DEFAULT_CHANGES,
                 motion: DEFAULT_MOTION,
+                chordDiv: 1,
                 resetAction: 0
             },
 
@@ -121,6 +124,7 @@ export default {
                     ? clamp(this.params.changes, 0, 7)
                     : DEFAULT_CHANGES;
                 const requestedMotion = finiteRounded(this.params.motion, DEFAULT_MOTION, 0, 7);
+                const requestedDiv = CHORD_DIVISIONS.includes(this.params.chordDiv) ? this.params.chordDiv : 1;
                 const resetActionHigh = Number.isFinite(this.params.resetAction) &&
                     this.params.resetAction >= 0.5;
 
@@ -145,7 +149,7 @@ export default {
                         if (restartPending) {
                             step = 0;
                         } else {
-                            step = (step + 1) & 15;
+                            step = (step + 1) % (16 * chordDiv);
                         }
 
                         sampledRequestedChangesCV = Number.isFinite(changesCV[sample])
@@ -157,6 +161,7 @@ export default {
                         );
 
                         if (step === 0) {
+                            chordDiv = requestedDiv;
                             activeKey = requestedKey;
                             activeScale = requestedScale;
                             activeChanges = sampledRequestedChanges;
@@ -169,13 +174,13 @@ export default {
                         const transpose = Number.isFinite(keyCV[sample])
                             ? clamp(keyCV[sample], -5, 5)
                             : 0;
+                        const chordSlot = Math.floor(step / (4 * chordDiv));
                         const relativePitch = getGeneratedPlanValue(getPlanTableIndex(
                             activeScale,
                             activeChanges,
                             activeMotion,
-                            step
+                            chordSlot * 4 + (step % 4)
                         ));
-                        const chordSlot = step >> 2;
                         const degree = PROGRESSION_DEGREES[activeChanges][chordSlot];
                         heldPitch = transpose + (activeKey + relativePitch) / 12;
                         heldRoot = transpose + (activeKey + SCALE_INTERVALS[activeScale][degree]) / 12;
@@ -184,7 +189,7 @@ export default {
                         this.leds.chord2 = chordSlot === 1 ? 1 : 0;
                         this.leds.chord3 = chordSlot === 2 ? 1 : 0;
                         this.leds.chord4 = chordSlot === 3 ? 1 : 0;
-                        if ((step & 3) === 0) changeCounter = changePulseSamples;
+                        if (step % (4 * chordDiv) === 0) changeCounter = changePulseSamples;
                     }
 
                     pitch[sample] = heldPitch;
@@ -202,6 +207,7 @@ export default {
                     requestedScale !== activeScale ||
                     requestedChanges !== activeChangesControl ||
                     sampledRequestedChangesCV !== activeChangesCV ||
+                    requestedDiv !== chordDiv ||
                     requestedMotion !== activeMotion
                 );
                 this.leds.pending = restartPending || structuralChangePending ? 1 : 0;
@@ -216,6 +222,7 @@ export default {
                 root.fill(0);
                 change.fill(0);
                 step = -1;
+                chordDiv = 1;
                 lastClockHigh = false;
                 lastResetHigh = false;
                 lastResetActionHigh = false;
@@ -249,6 +256,7 @@ export default {
             { id: 'changes', label: 'Changes', param: 'changes', min: 0, max: 7, default: 1, step: 1 },
             { id: 'motion', label: 'Motion', param: 'motion', min: 0, max: 7, default: 0, step: 1 }
         ],
+        switches: [{ id: 'chordDiv', param: 'chordDiv', label: 'Hold', values: CHORD_DIVISIONS, positions: ['1×', '2×', '4×', '8×'], default: 1 }],
         actions: [
             { id: 'resetAction', label: 'Reset', param: 'resetAction', mode: 'trigger', default: 0 }
         ],

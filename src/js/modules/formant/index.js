@@ -1,3 +1,4 @@
+import { createOversampler2x, OVERSAMPLE_LATENCY } from '../../utils/oversampling.js';
 import { clamp } from '../../utils/math.js';
 import { createSlew } from '../../utils/slew.js';
 
@@ -6,7 +7,8 @@ const DEFAULT_PARAMS = {
     resonance: 0.55,
     shift: 0.5,
     drive: 0.25,
-    mix: 1
+    mix: 1,
+    quality: 0
 };
 
 const VOWEL_TARGETS = [
@@ -49,6 +51,9 @@ export default {
     hp: 6,
     color: 'module-color-ten',
     category: 'filter',
+    css: `
+        body:not(.skin-factory) .module-type-formant .module-content { gap: 2px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const out = new Float32Array(bufferSize);
@@ -56,8 +61,16 @@ export default {
         const ownVowelCV = new Float32Array(bufferSize);
         const ownShiftCV = new Float32Array(bufferSize);
         const ownResCV = new Float32Array(bufferSize);
-        const z1 = new Float32Array(4);
-        const z2 = new Float32Array(4);
+        const inR = new Float32Array(bufferSize);
+        const outR = new Float32Array(bufferSize);
+        const channels = Array.from({ length: 2 }, () => ({
+            z1: new Float32Array(4), z2: new Float32Array(4),
+            driveFilter: createOversampler2x(), dryDelay: new Float32Array(OVERSAMPLE_LATENCY)
+        }));
+        let rightConnected = false;
+        let dryIndex = 0;
+        let studio = 0;
+        const qualitySlew = -Math.expm1(-1 / (sampleRate * 0.008));
         const vowelSlew = createSlew({ sampleRate, timeMs: CONTROL_SLEW_MS });
         const shiftSlew = createSlew({ sampleRate, timeMs: CONTROL_SLEW_MS });
         const resonanceSlew = createSlew({ sampleRate, timeMs: CONTROL_SLEW_MS });
@@ -72,22 +85,13 @@ export default {
         driveSlew.reset(DEFAULT_PARAMS.drive);
         mixSlew.reset(DEFAULT_PARAMS.mix);
 
-        function processBand(input, band, frequency, q) {
-            const omega = 2 * Math.PI * frequency / sampleRate;
-            const sin = Math.sin(omega);
-            const cos = Math.cos(omega);
-            const alpha = sin / (2 * q);
-            const invA0 = 1 / (1 + alpha);
-            const b0 = alpha * invA0;
-            const b2 = -b0;
-            const a1 = -2 * cos * invA0;
-            const a2 = (1 - alpha) * invA0;
-
+        function processBand({ z1, z2 }, input, band, b0, a1, a2) {
             const y = b0 * input + z1[band];
             z1[band] = -a1 * y + z2[band];
-            z2[band] = b2 * input - a2 * y;
+            z2[band] = -b0 * input - a2 * y;
 
-            if (!Number.isFinite(y) || !Number.isFinite(z1[band]) || !Number.isFinite(z2[band])) {
+            if ((!input && Math.abs(y) < 1e-22 && Math.abs(z1[band]) < 1e-22 && Math.abs(z2[band]) < 1e-22)
+                || !Number.isFinite(y) || !Number.isFinite(z1[band]) || !Number.isFinite(z2[band])) {
                 z1[band] = 0;
                 z2[band] = 0;
                 return 0;
@@ -96,15 +100,31 @@ export default {
             return y;
         }
 
+        function drivenInput(channel, dry, gain) {
+            const classic = Math.tanh(dry * gain);
+            if (studio === 0) return classic;
+            const filter = channel.driveFilter;
+            const even = filter.up(dry);
+            const shaped = filter.down(Math.tanh(even * gain), Math.tanh(filter.odd * gain));
+            return classic + studio * (shaped - classic);
+        }
+
+        function mixOutput(channel, dry, wet, mix) {
+            const delayed = channel.dryDelay[dryIndex];
+            channel.dryDelay[dryIndex] = dry;
+            const aligned = dry + studio * (delayed - dry);
+            return softLimitVolts(5 * (aligned * (1 - mix) + wet * mix));
+        }
+
         return {
             params: { ...DEFAULT_PARAMS },
             inputs: {
-                audio: ownAudio,
+                audio: ownAudio, inR,
                 vowelCV: ownVowelCV,
                 shiftCV: ownShiftCV,
                 resCV: ownResCV
             },
-            outputs: { out },
+            outputs: { out, outR },
             leds: { level: 0 },
 
             process() {
@@ -120,21 +140,32 @@ export default {
                 const maxFormantHz = Math.max(MIN_FORMANT_HZ, Math.min(MAX_FORMANT_HZ, sampleRate * 0.45));
                 let peak = 0;
 
+                const qualityTarget = Number(this.params.quality === 1);
                 // Respect params restored before the first render without an
                 // artificial startup ramp, then slew subsequent live changes.
                 if (!driveAndMixInitialized) {
+                    studio = qualityTarget;
                     driveSlew.reset(driveKnob);
                     mixSlew.reset(mixKnob);
                     driveAndMixInitialized = true;
                 }
 
                 for (let i = 0; i < bufferSize; i++) {
-                    const dryVolts = finite(audio[i]);
-                    const dry = dryVolts / 5;
+                    studio += qualitySlew * (qualityTarget - studio);
+                    if (studio !== qualityTarget && Math.abs(studio - qualityTarget) < 1e-7) {
+                        studio = qualityTarget;
+                        if (studio === 0) {
+                            channels[0].driveFilter.reset();
+                            channels[1].driveFilter.reset();
+                        }
+                    }
+                    const left = finite(audio[i]) / 5;
+                    const right = rightConnected ? finite(inR[i]) / 5 : left;
                     const smoothedDrive = clamp(driveSlew.process(driveKnob));
                     const mix = clamp(mixSlew.process(mixKnob));
                     const driveGain = 0.75 + smoothedDrive * 2.25;
-                    const driven = Math.tanh(dry * driveGain);
+                    const drivenL = drivenInput(channels[0], left, driveGain);
+                    const drivenR = drivenInput(channels[1], right, driveGain);
                     const targetVowel = clamp(vowelKnob + finite(vowelCV[i]) / 5);
                     const targetShift = clamp((shiftKnob * 24 - 12) + finite(shiftCV[i]) / 5 * 12, -24, 24);
                     const targetResonance = clamp(resonanceKnob + finite(resCV[i]) / 5);
@@ -144,31 +175,50 @@ export default {
                     const q = 2 * Math.pow(9, smoothedResonance);
                     const vowelPosition = smoothedVowel * (VOWEL_TARGETS.length - 1);
                     const vowelIndex = Math.min(VOWEL_TARGETS.length - 2, Math.floor(vowelPosition));
-                    const vowelFraction = vowelPosition - vowelIndex;
+                    const linear = vowelPosition - vowelIndex;
+                    const vowelFraction = linear + studio * (linear * linear * (3 - 2 * linear) - linear);
                     const lower = VOWEL_TARGETS[vowelIndex];
                     const upper = VOWEL_TARGETS[vowelIndex + 1];
                     const shiftRatio = 2 ** (smoothedShift / 12);
-                    let wet = 0;
+                    let wetL = 0;
+                    let wetR = 0;
 
                     for (let band = 0; band < 4; band++) {
                         const baseFrequency = interpolateLogFrequency(lower[band], upper[band], vowelFraction);
                         const frequency = clamp(baseFrequency * shiftRatio, MIN_FORMANT_HZ, maxFormantHz);
-                        wet += processBand(driven, band, frequency, q) * BAND_GAINS[band];
+                        const omega = 2 * Math.PI * frequency / sampleRate;
+                        const alpha = Math.sin(omega) / (2 * q);
+                        const inv = 1 / (1 + alpha);
+                        const b0 = alpha * inv;
+                        const a1 = -2 * Math.cos(omega) * inv;
+                        const a2 = (1 - alpha) * inv;
+                        wetL += processBand(channels[0], drivenL, band, b0, a1, a2) * BAND_GAINS[band];
+                        wetR += processBand(channels[1], drivenR, band, b0, a1, a2) * BAND_GAINS[band];
                     }
 
-                    const compensatedWet = wet * WET_GAIN * (1 - smoothedResonance * 0.12);
-                    const mixed = dry * (1 - mix) + compensatedWet * mix;
-                    const sample = softLimitVolts(mixed * 5);
-                    out[i] = sample;
-                    peak = Math.max(peak, Math.abs(sample));
+                    const gain = WET_GAIN * (1 - smoothedResonance * 0.12);
+                    out[i] = mixOutput(channels[0], left, wetL * gain, mix);
+                    outR[i] = mixOutput(channels[1], right, wetR * gain, mix);
+                    dryIndex = (dryIndex + 1) % OVERSAMPLE_LATENCY;
+                    peak = Math.max(peak, Math.abs(out[i]), Math.abs(outR[i]));
                 }
 
                 this.leds.level = Math.max(clamp(peak / 5), this.leds.level * ledDecay);
             },
 
+            onInputConnected(port) { if (port === 'inR') rightConnected = true; },
+            onInputDisconnected(port) { if (port === 'inR') rightConnected = false; },
             reset() {
-                z1.fill(0);
-                z2.fill(0);
+                for (const channel of channels) {
+                    channel.z1.fill(0);
+                    channel.z2.fill(0);
+                    channel.driveFilter.reset();
+                    channel.dryDelay.fill(0);
+                }
+                dryIndex = 0;
+                studio = Number(this.params.quality === 1);
+                outR.fill(0);
+                inR.fill(0);
                 out.fill(0);
                 ownAudio.fill(0);
                 ownVowelCV.fill(0);
@@ -194,14 +244,17 @@ export default {
             { id: 'drive', label: 'Drive', param: 'drive', min: 0, max: 1, default: 0.25 },
             { id: 'mix', label: 'Mix', param: 'mix', min: 0, max: 1, default: 1 }
         ],
+        switches: [{ id: 'quality', param: 'quality', label: 'Studio', default: 0 }],
         inputs: [
             { id: 'audio', label: 'In', port: 'audio', signal: 'audio' },
+            { id: 'inR', label: 'In R', port: 'inR', signal: 'audio' },
             { id: 'vowelCV', label: 'Vowel', port: 'vowelCV', signal: 'cv', voltage: { min: -5, max: 5, normal: 0 } },
             { id: 'shiftCV', label: 'Shift', port: 'shiftCV', signal: 'cv', voltage: { min: -5, max: 5, normal: 0 } },
             { id: 'resCV', label: 'Res', port: 'resCV', signal: 'cv', voltage: { min: -5, max: 5, normal: 0 } }
         ],
         outputs: [
-            { id: 'out', label: 'Out', port: 'out', signal: 'audio' }
+            { id: 'out', label: 'Out L', port: 'out', signal: 'audio' },
+            { id: 'outR', label: 'Out R', port: 'outR', signal: 'audio' }
         ]
     }
 };

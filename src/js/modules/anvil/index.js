@@ -53,11 +53,10 @@ const cv = (id, label, signal = 'cv', min = -5, max = 5, normal = 0) => ({
 export default {
     id: 'anvil',
     name: 'ANVIL',
-    hp: 12,
+    hp: 8,
     category: 'voice',
     color: 'module-color-eight',
-    css: `.module-type-anvil .jack-row:has(.knob) {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:94%;row-gap:5px;}
-        .module-type-anvil .jack-label,.module-type-anvil .knob-label {font-size:8px;}`,
+    css: `.module-type-anvil .jack-label {font-size:8px;}`,
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const out = new Float32Array(bufferSize);
         const ports = Object.fromEntries(
@@ -247,6 +246,14 @@ export default {
             cv('foldCV', 'Fold'),
             cv('decayCV', 'Decay')
         ],
-        outputs: [cv('out', 'Out', 'audio')]
+        outputs: [cv('out', 'Out', 'audio')],
+        socketLayout: {
+            className: 'socket-rows',
+            columns: [
+                { columns: 3, ports: ['trig', 'vel', 'vOct'] },
+                { label: 'CV', columns: 4, ports: ['morphCV', 'harmCV', 'foldCV', 'decayCV'] },
+                { columns: 1, ports: ['out'] }
+            ]
+        }
     }
 };

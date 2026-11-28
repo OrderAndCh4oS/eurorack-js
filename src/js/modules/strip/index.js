@@ -90,7 +90,7 @@ const finite = (value) => (Number.isFinite(value) ? value : 0);
 export default {
     id: 'strip',
     name: 'STRIP',
-    hp: 6,
+    hp: 4,
     category: 'effect',
     color: 'module-color-eight',
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
@@ -246,6 +246,13 @@ export default {
             port: id,
             voltage: { min: -5, max: 5, normal: 0 }
         })),
-        outputs: [{ id: 'out', label: 'Out', port: 'out', signal: 'audio' }]
+        outputs: [{ id: 'out', label: 'Out', port: 'out', signal: 'audio' }],
+        socketLayout: {
+            className: 'socket-rows',
+            columns: [
+                { columns: 2, ports: ['in', 'out'] },
+                { label: 'CV', columns: 2, ports: ['gainCV', 'midFreqCV'] }
+            ]
+        }
     }
 };

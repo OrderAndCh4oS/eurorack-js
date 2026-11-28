@@ -1710,12 +1710,39 @@
             background: linear-gradient(to bottom, var(--hw-face-hover), var(--hw-face-bottom));
         }
 
-        body .module.module-type-clap .switch-positions {
-            max-width: calc(6 * var(--hp-unit) - 18px);
-            padding-left: 3px;
-        }
         .module-type-comp .socket-split { gap: 2px; justify-content: space-evenly; }
         .module-type-comp .socket-grid { gap: 3px 1px; }
+
+        .module-type-anvil { --knob-columns: 4; }
+        :is(.module-type-clap, .module-type-strip) { --knob-columns: 2; }
+        :is(.module-type-bd9, .module-type-snare-pro, .module-type-warm) { --knob-columns: 3; }
+        :is(.module-type-bd9, .module-type-snare-pro, .module-type-anvil,
+            .module-type-warm, .module-type-clap, .module-type-strip) .jack-row:has(.knob) {
+            display: grid;
+            grid-template-columns: repeat(var(--knob-columns), minmax(0, 1fr));
+            width: 100%;
+            row-gap: 6px;
+        }
+        :is(.module-type-bd9, .module-type-snare-pro) .knob-sm {
+            width: 28px;
+            height: 28px;
+        }
+        .module-type-anvil .knob-sm { width: var(--knob-sm); height: var(--knob-sm); }
+        :is(.module-type-bd9, .module-type-clap) .jack-row:has(.knob) > :last-child,
+        .module-type-snare-pro .socket-grid > :last-child {
+            grid-column: 1 / -1;
+            justify-self: center;
+        }
+        :is(.module-type-bd9, .module-type-snare-pro, .module-type-clap) .socket-split {
+            justify-content: center;
+        }
+        .socket-split.socket-rows {
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+        .socket-rows .socket-grid,
+        :is(.module-type-bd9, .module-type-snare-pro, .module-type-clap) .socket-grid { column-gap: 4px; }
 
         body .module .hardware-button:focus-visible,
         body .module .hardware-select:focus-visible,

@@ -161,7 +161,7 @@ function createChannel(sampleRate, color) {
 export default {
     id: 'warm',
     name: 'WARM',
-    hp: 12,
+    hp: 6,
     category: 'effect',
     color: 'module-color-three',
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
@@ -324,10 +324,11 @@ export default {
             signal: 'audio'
         })),
         socketLayout: {
+            className: 'socket-rows',
             columns: [
-                { label: 'In', ports: ['inL', 'inR', 'sidechain'] },
-                { label: 'CV', ports: ['driveCV', 'hiCutCV', 'mixCV'] },
-                { label: 'Out', ports: ['outL', 'outR'] }
+                { label: 'In', columns: 3, ports: ['inL', 'inR', 'sidechain'] },
+                { label: 'CV', columns: 3, ports: ['driveCV', 'hiCutCV', 'mixCV'] },
+                { label: 'Out', columns: 2, ports: ['outL', 'outR'] }
             ]
         }
     }

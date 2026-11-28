@@ -30,13 +30,14 @@ const ui = drumPanel(
         ['outL', 'L'],
         ['outR', 'R'],
     ],
-    ['909 Tight', '808 Snappy', 'Wide/Slap'],
+    ['909', '808', 'Slap'],
+    2,
 );
 
 export default {
     id: 'clap',
     name: 'CLAP',
-    hp: 6,
+    hp: 4,
     category: 'voice',
     color: 'module-color-six',
     ui,

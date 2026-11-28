@@ -41,7 +41,7 @@ export default {
     category: 'effect',
     color: 'module-color-four',
     css: `.module-type-tgate .jack-row:has(.knob) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:94%;row-gap:4px;}
-        .module-type-tgate .jack-label,.module-type-tgate .knob-label {font-size:8px;}`,
+        .module-type-tgate .jack-label {font-size:8px;}`,
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const params = Object.fromEntries(settings.map((entry) => [entry[0], entry[4]]));
         const input = new Float32Array(bufferSize),

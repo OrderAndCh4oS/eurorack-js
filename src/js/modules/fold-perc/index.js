@@ -97,7 +97,6 @@ export default {
         .module-type-fold-perc .knob-container:has([data-param="morph"]) {
             grid-column: 1;
         }
-        .module-type-fold-perc .knob-label,
         .module-type-fold-perc .jack-label,
         .module-type-fold-perc .socket-column-label {
             font-size: 8px;

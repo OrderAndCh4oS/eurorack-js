@@ -2,13 +2,15 @@
 
 ## 2026-11-28 research and implementation plan
 
-A drum bus needs parallel weight, an external kick can duck both sides, and the roughest color should sustain a recognizable square-edged note. The current SAT has three colors and COMP supplies a dedicated dynamics processor. Neither owns this compressor-before-distortion signal path or an independently keyed stereo detector. WARM is a new 12 HP effect with a new patch ID.
+A drum bus needs parallel weight, an external kick can duck both sides, and the roughest color should sustain a recognizable square-edged note. The current SAT has three colors and COMP supplies a dedicated dynamics processor. Neither owns this compressor-before-distortion signal path or an independently keyed stereo detector. WARM is a 6 HP effect.
 
 OTO's manual describes a gentle soft amplifier, a MOSFET circuit with an asymmetric transfer, a symmetrical clipper and a comparator. It also shows a mono-normalled audio input, linked dynamics, an external key, a one-control compressor and 12 dB/oct high cut. Listen to the manufacturer's 808 Square and lightly compressed 808 examples for the difference between flattening a transient and changing its waveform. We use these as behavior references. OTO lists Flat/75/150/300 Hz low cuts, selectable timing and reverse ratios. This instrument places Off/40/80/150/300 Hz before the detector and uses fixed musical timing and positive ratios. Comparator transitions are rounded to control digital foldback. The manual gives a 20 Hz lower high-cut limit and the current product page gives 10 Hz. Our useful range starts at 70 Hz. [OTO Machines, BOUM User Manual, 2017, pp. 2–4, 8–15](https://www.otomachines.com/wp-content/uploads/2017/04/BOUM_USER_MANUAL.pdf) · [OTO Machines, BOUM product description and four audio examples, accessed 2026-11-28](https://www.otomachines.com/product/boum/)
 
 Use squared, exponentially averaged voltage for true RMS sensing on a steady sine. One linked gain controls both channels and a soft knee introduces gain reduction gradually. An external silent key must disable internal detection. RMS sensing and a logarithmic knee follow the design alternatives discussed by Giannoulis et al. A peak-only detector was rejected because it would suppress short percussion differently. [Giannoulis, Massberg and Reiss, Digital Dynamic Range Compressor Design, JAES, 2012](https://eecs.qmul.ac.uk/~josh/documents/2012/GiannoulisMassbergReiss-dynamicrangecompression-JAES2012.pdf)
 
 ### Panel and voltage contract
+
+The compact panel places Drive, Comp and Hi Cut above Gate, Mix and Level. Three labeled jack rows keep the stereo inputs and Key together, the three CV inputs together, and the stereo outputs together. Check both skins at the standard knob and jack sizes, with all color options visible at the rack's 9 px menu size. Saved patches address each port by ID.
 
 | Stored control | Range and default | Effect |
 | --- | --- | --- |

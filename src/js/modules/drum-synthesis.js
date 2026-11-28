@@ -7,7 +7,7 @@ export const clean = (x) => (Math.abs(x) < 1e-14 ? 0 : x);
 export const envelope = (level, rate) => (level < 1e-8 ? 0 : level * rate);
 export const releaseRate = (seconds, sampleRate) => Math.exp(-6.90775527898 / (sampleRate * seconds));
 
-export function drumPanel(knobs, ports, outputs, modes) {
+export function drumPanel(knobs, ports, outputs, modes, jackColumns = 3) {
     const inputs = ports.map(([id, label]) => {
         const gate = id === 'trig' || id === 'rimTrig';
         const velocity = id === 'vel';
@@ -38,7 +38,7 @@ export function drumPanel(knobs, ports, outputs, modes) {
         inputs,
         outputs: outputs.map(([id, label]) => ({ id, port: id, label, signal: 'audio' })),
         socketLayout: {
-            columns: [{ columns: 3, ports: [...inputs.map((p) => p.id), ...outputs.map((p) => p[0])] }],
+            columns: [{ columns: jackColumns, ports: [...inputs.map((p) => p.id), ...outputs.map((p) => p[0])] }],
         },
     };
 }

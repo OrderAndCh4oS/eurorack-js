@@ -21,6 +21,8 @@ function previewKey(state, options) {
     let version = state.modules.some(module => module.type === 'spacer')
         ? PATCH_PREVIEW_RENDERER_VERSION + '/spacer-prints-2' : PATCH_PREVIEW_RENDERER_VERSION;
     if (state.modules.some(module => module.type === 'verb' || module.type === 'comp')) version += '/desk-color';
+    if (state.modules.some(module => ['warm', 'bd9', 'snare-pro', 'anvil', 'clap', 'strip'].includes(module.type))) version += '/compact-panels';
+    if (state.modules.some(module => ['anvil', 'fold-perc', 'tgate'].includes(module.type))) version += '/knob-labels';
     return JSON.stringify([version, options.mode || 'light', options.maxWidth, options.maxHeight, options.maxPixels, state]);
 }
 

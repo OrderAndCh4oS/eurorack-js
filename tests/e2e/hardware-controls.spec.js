@@ -29,6 +29,168 @@ test('module menus share the compact panel type size and the gate has a short he
     }
 });
 
+test('ANVIL, T-GATE and FOLD PERC use the standard COMP knob label size', async ({ page }) => {
+    const types = ['comp', 'anvil', 'tgate', 'fold-perc'];
+    await page.goto('/');
+    await page.waitForFunction(() => window.eurorackApp?.host);
+    await page.evaluate(types => window.eurorackApp.loadPatchState({
+        version: 3, plugins: { core: 1 }, midiMappings: {}, params: {}, cables: [],
+        modules: types.map((type, index) => ({ id: type, type, row: 1, index }))
+    }, { managed: true }), types);
+    for (const factory of [false, true]) {
+        await page.evaluate(factory => document.body.classList.toggle('skin-factory', factory), factory);
+        for (const type of types) {
+            const labels = page.locator(`#module-${type} .knob + .knob-label`);
+            const sizes = await labels.evaluateAll(items => items.map(label => getComputedStyle(label).fontSize));
+            expect([...new Set(sizes)], type).toEqual(['7px']);
+        }
+    }
+});
+
+async function measurePanelGeometry(panel) {
+    await document.fonts.ready;
+    const bounds = panel.getBoundingClientRect();
+    const controls = [...panel.querySelectorAll('.knob, select, .jack')];
+    const labels = [...panel.querySelectorAll('.module-label, .knob-label, .jack-label, .socket-column-label')];
+    const boxes = controls.map(control => {
+        let box = control.getBoundingClientRect();
+        // The pointer rotates with the knob. Its circular face keeps its diameter
+        // while getBoundingClientRect includes the rotated square's transparent corners.
+        if (control.matches('.knob')) {
+            const size = control.offsetWidth * bounds.width / panel.offsetWidth;
+            box = new DOMRect(box.x + (box.width - size) / 2, box.y + (box.height - size) / 2, size, size);
+        }
+        return { name: control.dataset.param ?? control.dataset.port, box };
+    });
+    for (const label of labels) {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        boxes.push({ name: label.textContent, box: range.getBoundingClientRect() });
+    }
+    const context = document.createElement('canvas').getContext('2d');
+    const clippedOptions = [];
+    for (const menu of panel.querySelectorAll('select')) {
+        const style = getComputedStyle(menu);
+        context.font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(' ');
+        const available = menu.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        for (const option of menu.options) {
+            if (context.measureText(option.text).width > available + 1) clippedOptions.push(option.text);
+        }
+    }
+    const outside = boxes.filter(({ box }) => !box.width || !box.height ||
+        box.left < bounds.left || box.right > bounds.right ||
+        box.top < bounds.top || box.bottom > bounds.bottom);
+    const overlaps = [];
+    for (const [i, first] of boxes.entries()) {
+        for (const second of boxes.slice(i + 1)) {
+            const width = Math.min(first.box.right, second.box.right) - Math.max(first.box.left, second.box.left);
+            const height = Math.min(first.box.bottom, second.box.bottom) - Math.max(first.box.top, second.box.top);
+            if (width > 1 && height > 1) overlaps.push([first.name, second.name]);
+        }
+    }
+    const obstructed = controls.filter(control => {
+        const { x, y, width, height } = control.getBoundingClientRect();
+        return !control.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    });
+    const offCenter = [];
+    function rows(selector) {
+        const grouped = new Map();
+        for (const control of panel.querySelectorAll(selector)) {
+            const { top, height, left } = control.getBoundingClientRect();
+            const y = Math.round(top + height / 2);
+            if (!grouped.has(y)) grouped.set(y, []);
+            grouped.get(y).push({ left, name: control.dataset.param ?? control.dataset.port });
+        }
+        return [...grouped].sort(([y1], [y2]) => y1 - y2)
+            .map(([, row]) => {
+                if (row.length === 1) {
+                    const { name } = row[0];
+                    const box = boxes.find(control => control.name === name).box;
+                    if (Math.abs(box.x + box.width / 2 - bounds.x - bounds.width / 2) > 3) offCenter.push(name);
+                }
+                return row.sort((a, b) => a.left - b.left).map(item => item.name);
+            });
+    }
+    return {
+        overlaps, clippedOptions, offCenter,
+        outside: outside.map(item => item.name),
+        obstructed: obstructed.map(control => control.id),
+        knobs: rows('.knob'),
+        jacks: rows('.jack'),
+        menus: controls.filter(control => control.matches('select')).map(control => control.dataset.param)
+    };
+}
+
+const compactPanelLayouts = [
+    {
+        type: 'warm',
+        hp: 6,
+        knobs: [['drive', 'comp', 'hiCut'], ['gate', 'mix', 'outLvl']],
+        jacks: [['inL', 'inR', 'sidechain'], ['driveCV', 'hiCutCV', 'mixCV'], ['outL', 'outR']],
+        menus: ['distType', 'loCut']
+    },
+    {
+        type: 'bd9', hp: 6,
+        knobs: [['pitch', 'decay', 'sweepAmt'], ['sweepDecay', 'click', 'scoop'], ['drive']],
+        jacks: [['trig', 'vel', 'vOct'], ['decayCV', 'driveCV', 'out']],
+        menus: []
+    },
+    {
+        type: 'snare-pro', hp: 6,
+        knobs: [['tune', 'body', 'snappy'], ['wireDecay', 'tone', 'drive']],
+        jacks: [['trig', 'rimTrig', 'vel'], ['tuneCV', 'snappyCV', 'wireDecayCV'], ['out']],
+        menus: []
+    },
+    {
+        type: 'anvil', hp: 8,
+        knobs: [['pitch', 'morph', 'harm', 'fold'], ['attack', 'decay', 'noise']],
+        jacks: [['trig', 'vel', 'vOct'], ['morphCV', 'harmCV', 'foldCV', 'decayCV'], ['out']],
+        menus: ['mode']
+    },
+    {
+        type: 'clap', hp: 4,
+        knobs: [['tone', 'spread'], ['decay', 'res'], ['drive']],
+        jacks: [['trig', 'vel'], ['toneCV', 'decayCV'], ['outL', 'outR']],
+        menus: ['mode']
+    },
+    {
+        type: 'strip', hp: 4,
+        knobs: [['gain', 'hpf'], ['low', 'midFreq'], ['midGain', 'high']],
+        jacks: [['in', 'out'], ['gainCV', 'midFreqCV']],
+        menus: []
+    }
+];
+
+test('compact drum and bus panels keep their controls and patch rows accessible', async ({ page }) => {
+    const types = compactPanelLayouts.map(layout => layout.type);
+    await page.goto('/');
+    await page.waitForFunction(() => window.eurorackApp?.host);
+    await page.evaluate(types => window.eurorackApp.loadPatchState({
+        version: 3, plugins: { core: 1 }, midiMappings: {}, params: {}, cables: [],
+        modules: types.map((type, index) => ({ id: type, type, row: 1, index }))
+    }, { managed: true }), types);
+
+    for (const factory of [false, true]) {
+        await page.evaluate(factory => document.body.classList.toggle('skin-factory', factory), factory);
+        for (const layout of compactPanelLayouts) {
+            await test.step(`${layout.type} in the ${factory ? 'factory' : 'plain'} skin`, async () => {
+                const panel = page.locator(`#module-${layout.type}`);
+                await expect(panel).toHaveClass(new RegExp(`\\bmodule-${layout.hp}hp\\b`));
+                await panel.scrollIntoViewIfNeeded();
+                const geometry = await panel.evaluate(measurePanelGeometry);
+                expect.soft(geometry.outside).toEqual([]);
+                expect.soft(geometry.overlaps).toEqual([]);
+                expect.soft(geometry.clippedOptions).toEqual([]);
+                expect.soft(geometry.obstructed).toEqual([]);
+                expect.soft(geometry.offCenter).toEqual([]);
+                expect.soft(geometry.knobs).toEqual(layout.knobs);
+                expect.soft(geometry.jacks).toEqual(layout.jacks);
+                expect.soft(geometry.menus).toEqual(layout.menus);
+            });
+        }
+    }
+});
+
 test('the Oct switch changes the pitches captured at the running worklet output', async ({ page }) => {
     await page.goto('/');
     await page.waitForFunction(() => window.eurorackApp?.host);

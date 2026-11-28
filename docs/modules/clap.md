@@ -4,13 +4,13 @@
 
 [Open in rack](https://eurorackjs.orderandchaos.xyz/?test=Test+-+Clap)
 
-1. Start playback. Listen to the accented backbeats and quieter pickups in Wide/Slap. Use both outputs for stereo or L for mono.
-2. Set Spread near maximum and shorten Decay to hear individual hand strikes. Select 909 Tight, then 808 Snappy, with the same pattern.
+1. Start playback. Listen to the accented backbeats and quieter pickups in Slap. Use both outputs for stereo or L for mono.
+2. Set Spread near maximum and shorten Decay to hear individual hand strikes. Select 909, then 808, with the same pattern.
 3. Raise Res and sweep Tone. Add Drive for a denser center while the quieter pickups keep their softer attack.
 
 ## In a composition
 
-Layer a narrow 909 Tight clap over the snare on beats two and four. For a chorus, select Wide/Slap and let the stereo tail extend beyond the snare. Turning up Spread makes the individual strikes audible on a sparse backbeat.
+Layer a narrow 909 clap over the snare on beats two and four. For a chorus, select Slap and let the stereo tail extend beyond the snare. Turning up Spread makes the individual strikes audible on a sparse backbeat.
 
 ## Panel reference
 
@@ -23,7 +23,7 @@ Layer a narrow 909 Tight clap over the snare on beats two and four. For a chorus
 | Decay (`decay`) | Sets the noise tail length after the last short strike. |
 | Res (`res`) | Narrows the noise band around Tone. |
 | Drive (`drive`) | Saturates the assembled clap with compensated output gain. |
-| Mode (`mode`) | 909 Tight uses three short strikes, 808 Snappy uses three broader strikes, and Wide/Slap adds a fourth and a stereo tail. The next trigger selects the new mode. |
+| Mode (`mode`) | 909 uses three short strikes, 808 uses three broader strikes, and Slap adds a fourth and a stereo tail. The next trigger selects the new mode. |
 
 ### Inputs
 
@@ -39,8 +39,8 @@ Layer a narrow 909 Tight clap over the snare on beats two and four. For a chorus
 | Jack | Signal and operation |
 | --- | --- |
 | L (`outL`) | Left ±5 V audio. Use alone for a mono patch. |
-| R (`outR`) | Right ±5 V audio. Wide/Slap adds a decorrelated side component to a common center. The LED follows the louder channel. |
+| R (`outR`) | Right ±5 V audio. Slap adds a decorrelated side component to a common center. The LED follows the louder channel. |
 
 ## Design background
 
-Filtered noise and a train of short bursts follow the documented 808 clap circuit. A separate noise envelope makes the diffuse tail, with an independent side component in Wide/Slap. [Circuit references and measurements](../../research/modules/clap.md)
+Filtered noise and a train of short bursts follow the documented 808 clap circuit. A separate noise envelope makes the diffuse tail, with an independent side component in Slap. [Circuit references and measurements](../../research/modules/clap.md)

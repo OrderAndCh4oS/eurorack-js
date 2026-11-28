@@ -34,7 +34,7 @@ const ui = drumPanel(
 export default {
     id: 'bd9',
     name: 'BD9',
-    hp: 8,
+    hp: 6,
     category: 'voice',
     color: 'module-color-six',
     ui,

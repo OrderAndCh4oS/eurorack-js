@@ -336,4 +336,14 @@ export const MODULE_DEMOS = [
         id: "spacer", title: "Spacer prints", patch: "Test - Spacer Prints",
         intro: "Fill open rail space with a printed panel from 1 to 84 HP wide. Give each panel its own artwork and switch the rack theme to see its other palette."
     },
+    { id: "analog-vcf", title: "Stereo analog filter", patch: "Test - Stereo Analog Filter", intro: "Sweep an acid bass or stereo brass patch through diode, ladder and SEM responses." },
+    { id: "sat", title: "Stereo saturation", patch: "Test - Stereo Saturation", intro: "Color a drum bus with tube, tape and overdrive, with independent stereo paths and parallel mixing." },
+    { id: "drone-voice", title: "Stereo drone voice", patch: "Test - Drone Voice", intro: "Sustain a beating sine swarm or excite a bank of metallic resonators and sweep its stereo tail." },
+    { id: "bd9", title: "Tuned bass drum", patch: "Test - BD9", intro: "Compare ghost and accented kicks, then sweep between a short beater and a sustained tuned sub." },
+    { id: "clap", title: "Multi-burst handclap", patch: "Test - Clap", intro: "Space the noise bursts across a backbeat and switch to Wide for a stereo slap." },
+    { id: "snare-pro", title: "Dual-shell snare and rim", patch: "Test - Snare Pro", intro: "Set the shell and wire tails separately and fire the metallic rim with its own trigger." },
+    { id: "anvil", title: "Industrial percussion", patch: "Test - Anvil", intro: "Move from a pitched drum to inharmonic metal and fold the sound on accented hits." },
+    { id: "warm", title: "Stereo warming unit", patch: "Test - Stereo Warming Unit", intro: "Compress a stereo bus and blend four drive colors against the original drums." },
+    { id: "tgate", title: "Transient gate", patch: "Test - Transient Gate", intro: "Key a gate from a separate trigger, sharpen the attack and set how far the tail falls." },
+    { id: "strip", title: "Console channel strip", patch: "Test - Console Strip", intro: "Drive the mic preamp and sweep the bell EQ to remove boxiness or bring the attack forward." },
 ];

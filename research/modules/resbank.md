@@ -145,3 +145,17 @@ All arrays and delay lines are allocated in `createDSP()`. Per-sample coefficien
   completed all 25 scenarios with no errors or voltage flags, stable buffers, a
   5 V peak, and a worst observed advisory runtime of 489.9 microseconds/block.
 - **Status**: complete for the documented Rings-inspired adaptation.
+
+## Implementation Plan for 2026-11-28
+
+**Verify the Modal repair under realistic excitation.** The repaired default strum reached 2.50 V. Sweep Structure, Brightness, Damping and Position in each actual model, then strum repeatedly at low pitch and maximum decay with 1/2/4 voices. Compare internal excitation with a short external impulse and a sustained input containing small DC. Record modal frequency, decay by band, signed mean, rail occupancy and recovery following silence at Odd/Even separately and in mono. Switch model and polyphony while the prior tail is loud. [Measured repair](../sound-engineering-review.md) · [Mutable Instruments Rings manual, excitation, models and output splitting](https://pichenettes.github.io/mutable-instruments-documentation/modules/rings/manual/)
+
+Use *Salt Horizon* r3 and *Night Freight* r3 at original settings. With level-matched strikes, compare a short wood-like body and a slowly decaying metal body to identify which existing control or model lacks range. Only propose a gain law or further damping if a reproducible rail, runaway tail, tuning error or musical limitation survives those comparisons. Record the settings producing the issue so the repair can be narrow. [Current resonator normalization](../../src/js/modules/resbank/index.js)
+
+On f9ef573, a connected +0.02 V external signal at 48 kHz with a single Strum, minimum pitch and maximum Damping left +0.004970 V (Sympathetic) and +0.006816 V (String) on Mix over seconds 2–3. Modal measured +0.00000006 V. Reject DC on external excitation to the two string models only. Internal strikes retain their original gain. Also test suspended polyphony voices when changing models with a ringing tail.
+
+### External DC and model changes, 28 November 2026
+
+The external input to the two string models now rejects DC at 7 Hz. Both passed the ±2 mV target at all three outputs on the 20 mV bias fixture. Changing model during a loud tail previously let suspended modal states reappear at 2.44 V after 10.7 seconds in String. Reducing four voices to one left all four marked active. Changing models now clears their resonator histories, dropping voices clears those states, and retained voices discard modes outside the new resolution. Internal strikes retain the existing gain law. [Regression tests](../../tests/dsp/resbank.test.js)
+
+At 48 kHz/128, a 60 s four-voice run at 20 Hz with maximum decay, repeated external impulses and +20 mV input returned to a final mean below 1 µV in all three models. DSP-only p99 was 51/150/95 µs for Modal/Sympathetic/String on an Apple M2 Max, Node 22.22.2. With the internal exciter, 5.28 strikes/s through 40 s, maximum Damping and a slow Structure/Brightness/Position sweep, all nine model/polyphony combinations stayed finite. Modal Mix reached 4.99 V on 7.87%, 4.90% and 2.25% of samples in 1/2/4 voices. Its last-second mean after 19 s of release stayed within 0.00006 V. String modes had zero near-rail samples. The long-decay Modal bank can still compress dense repeated strikes at its output rail. [60-second external impulse fixture](../experiments/drone-strings-measurements.mjs)

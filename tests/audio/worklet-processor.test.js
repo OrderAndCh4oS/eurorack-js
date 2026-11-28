@@ -339,6 +339,33 @@ describe('Eurorack AudioWorkletProcessor', () => {
         expect(processor.modules.vca_1.instance.inputs.ch1CV.every(value => value === 5)).toBe(true);
     });
 
+    it.each(['kick', 'snare', 'hat'])('restores the 10 V normal on a disconnected %s velocity cable for the next strike', type => {
+        const processor = new Processor();
+        const modules = [
+            { id: 'seq', type: 'gate-seq', params: {}, order: 0, rackOrder: 0, pluginId: 'core' },
+            { id: 'voice', type, params: {model: 1}, order: 1, rackOrder: 1, pluginId: 'core' }
+        ];
+        const cable = {fromModule: 'seq', fromPort: 'velA', toModule: 'voice', toPort: 'vel'};
+        const topology = {revision: 1, plugins: {core: 1}, modules, cables: [cable]};
+        processor.activateTopology(topology);
+        const dsp = processor.modules.voice.instance;
+        const trigger = dsp.inputs.trigger ?? dsp.inputs.trigClosed;
+        const velocity = dsp.inputs.vel;
+        const bus = [[new Float32Array(128), new Float32Array(128)]];
+        trigger[0] = 10;
+        processor.process([],bus);
+        expect(dsp.outputs.out.every(v => v === 0)).toBe(true);
+        trigger.fill(0);
+        processor.activateTopology({...topology, revision: 2, cables: []});
+        processor.process([],bus);
+        expect(dsp.inputs.vel).toBe(velocity);
+        expect(velocity.every(v => v === 10)).toBe(true);
+        expect(dsp.outputs.out.every(v => v === 0)).toBe(true);
+        trigger[0] = 10;
+        processor.process([],bus);
+        expect(dsp.outputs.out.some(v => Math.abs(v) > .01)).toBe(true);
+    });
+
     it('notifies modules when an input cable is connected or disconnected', () => {
         const processor = new Processor();
         const modules = [

@@ -86,7 +86,7 @@ export class RackHost {
     }
 
     addModule(type, options = {}) {
-        const moduleState = this.state.addModule(type, this.registry, options);
+        const moduleState = this.state.addModule(type, this.registry, { ...options, useInsertionDefaults: true });
         this.createDSP(moduleState);
         if (this.registry.get(type).role !== 'spacer') this.syncTopology();
         this.emit({ type: 'module-added', moduleId: moduleState.id });

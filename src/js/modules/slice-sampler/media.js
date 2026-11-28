@@ -1,3 +1,5 @@
+import recordings from './factory-kits.js';
+
 // Limits apply to decoded mono frames and complete input files independently.
 export const MAX_FRAMES = 8 * 1024 * 1024;
 export const MAX_FILE_BYTES = 33 * 1024 * 1024;
@@ -137,8 +139,35 @@ export function snapshot(media) {
     return { pcm, sampleRate: media.sampleRate, name: media.name };
 }
 
+// AudioWorkletGlobalScope does not expose Window.atob on every supported browser.
+const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const symbols = new Uint8Array(128);
+for (let i = 0; i < alphabet.length; i++) symbols[alphabet.charCodeAt(i)] = i;
+const prepared = recordings.map(({ name, sampleRate, starts, pcm }) => {
+    const end = pcm.indexOf('=');
+    const length = end < 0 ? pcm.length : end;
+    const frames = Math.floor(length * 6 / 16);
+    const samples = new Int16Array(frames);
+    let bits = 0, count = 0, offset = 0, low = 0;
+    for (let i = 0; i < length; i++) {
+        bits = (bits << 6) | symbols[pcm.charCodeAt(i)];
+        count += 6;
+        if (count >= 8) {
+            count -= 8;
+            const byte = (bits >>> count) & 255;
+            if (offset % 2 === 0) low = byte;
+            else samples[offset >> 1] = low | (byte << 8);
+            offset++;
+        }
+    }
+    const media = { name, sampleRate, frames, pcm: samples, starts };
+    media.overview = makeOverview(media);
+    return media;
+});
+
 const factory = {};
-export function factoryMedia(channel) {
+export function factoryMedia(channel, kit = 0) {
+    if (Number.isInteger(kit) && kit >= 1 && kit <= prepared.length) return prepared[kit - 1];
     if (factory[channel]) return factory[channel];
     const sampleRate = 24000;
     const slot = sampleRate / 5;
@@ -179,6 +208,7 @@ export function sliceStarts(media, count, method, markers) {
     if (!media?.frames) return [];
     const frames = media.frames;
     const starts = [0];
+    if (method === 3 && media.starts) return media.starts;
     if (method === 2) {
         // State can arrive through a saved patch. Accept only the first 31
         // interior cuts and never sort, traverse or clone an unbounded array.

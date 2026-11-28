@@ -405,3 +405,15 @@ Accessed 2026-07-30 unless noted.
     — independent observation of quick live chord/progression selection.
 15. MusicRadar, [Tetrachords review](https://www.musicradar.com/reviews/a-joy-to-use-offers-a-vast-array-of-features-and-works-on-just-about-any-genre-cycle-instruments-tetrachords-review)
     — independent melodic/harmonic performance workflow.
+
+## Implementation Plan for 2026-11-28
+
+**Chord rate while the melody keeps moving.** Record sample-accurate Pitch, Root and Change outputs for the existing 16-edge phrase. Compare the proposed 1/2/4/8 multiplier against dividing the external clock on a copy of the rack. Using quarter-note clock, a setting of 4 should hold a chord for 16 edges while Pitch still moves every edge. Using sixteenths, that same hold lasts one 4/4 bar. A clock divider on the whole module slows both events and gives a player a different phrase. [ACL Sinfonion manual, chord progression and clocking](https://acl-synth.com/manuals-eng/sinfonion-manual-1.0c.pdf) · [Current clock and reset ordering](../../src/js/modules/changes/index.js)
+
+At each setting test all four chord boundaries, the corresponding `change` pulse lengths and display, a multiplier request in mid-chord, reset coincident with clock, and key/scale/motion edits pending at the phrase boundary. Specify the latch boundary for the multiplier before coding. Compare setting 1 sample for sample with *Night Run* r6. Listen to a four-bar drone with quicker melodic movement and verify both rates independently. [Proposed timing examples](../topics/dsp-upgrade-review.md#7-slower-harmony-on-changes)
+
+The division change latches at the next phrase start or reset. Measure gate indices at all four settings against the same clock and preserve the existing 8 ms change pulse.
+
+## DSP Audit (2026-11-28)
+
+Clocked the four division settings at 44.1, 48 and 96 kHz. Pitch continues at each step and the dedicated Change trigger occurs every 4, 8, 16 or 32 clock edges. The setting latches at the next phrase or reset. The one-minute sweep stayed within declared CV and gate ranges, with the last pitch held after the clock stopped. [Focused assertions](../../tests/dsp/changes.test.js) · [One-minute fixtures](../experiments/performance-controls-stress.mjs)

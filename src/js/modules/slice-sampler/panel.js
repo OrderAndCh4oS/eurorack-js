@@ -25,7 +25,7 @@ function label(text, control) {
 function choose(control, options, context) {
     const { instance, onParamChange, toolkit } = context;
     const select = element('select', 'hardware-select');
-    select.setAttribute('aria-label',control.label + ' ' + control.param.slice(-1));
+    select.setAttribute('aria-label',control.param === 'kit' ? control.label : control.label + ' ' + control.param.slice(-1));
     options.forEach((name,index) => select.add(new Option(name,index)));
     select.value = String(instance.dsp.params[control.param]);
     toolkit.registerParamControl(control.param, select, value => { select.value = String(value); });
@@ -231,6 +231,9 @@ export function render(container, context) {
         buttons[ch] = tab;
         tabs.append(tab,context.toolkit.createLED({id:'playing'+ch,color:'green'}),context.toolkit.createLED({id:'recording'+ch,color:'red'}));
     }
+    const kit = choose(ui.buttons.find(control => control.param === 'kit'),
+        ['Classic', 'Dust break', 'Foundry', 'Room and wire', 'Oxide loop'], context);
+    tabs.append(label('Kit', kit));
     root.append(tabs);
     for (const ch of channels) editors[ch] = addEditor(root,ch,context);
     for (const ch of channels) {
@@ -256,7 +259,8 @@ export const css = `
 .slice-tabs button { flex:1; }
 .slice-panel button,.slice-panel select,.slice-position,.slice-field { font:inherit; }
 .slice-panel { font-size:9px; }
-.slice-panel .hardware-button,.slice-panel .hardware-select,.slice-panel .slice-position { height:20px; min-height:18px; font-size:9px; padding:1px 5px; line-height:1.1; }
+.slice-panel .hardware-button,.slice-panel .hardware-select,.slice-panel .slice-position { height:20px; min-height:18px; padding:1px 5px; line-height:1.1; }
+.slice-panel .hardware-button,.slice-panel .slice-position { font-size:9px; }
 .slice-panel .hardware-select { min-width:0; padding-right:10px; }
 .slice-source { min-width:0; }
 .slice-status { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

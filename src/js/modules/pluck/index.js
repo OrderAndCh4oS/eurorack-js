@@ -7,6 +7,8 @@
  * extended Karplus-Strong / Rings-style pick-position controls.
  */
 
+import { createOversampler2x } from '../../utils/oversampling.js';
+import { createSlew } from '../../utils/slew.js';
 import { clamp } from '../../utils/math.js';
 import { createLinearCircularReader } from '../../utils/interpolation.js';
 
@@ -50,10 +52,16 @@ function coefficientAtSampleRate(referenceCoefficient, sampleRate) {
 
 function createVoice(delayBufferSize) {
     const buffer = new Float32Array(delayBufferSize);
+    const readBuffer = createLinearCircularReader(buffer);
+    const bridge = new Float32Array(delayBufferSize);
     return {
+        bowed: false,
+        bridge,
+        readBridge: createLinearCircularReader(bridge),
+        bridgeLoss: 0, bowWrite: 0, bowSpeed: 0,
         active: false,
         buffer,
-        readBuffer: createLinearCircularReader(buffer),
+        readBuffer,
         writeIndex: 0,
         delaySamples: 0,
         frequency: 0,
@@ -76,11 +84,23 @@ export default {
     hp: 6,
     color: 'module-color-eight',
     category: 'voice',
+    css: `
+        .module-type-pluck .module-content { gap: 4px; }
+        .module-type-pluck .jack-row:has(.knob-container) {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            width: 100%;
+        }
+        .module-type-pluck .knob { width: 24px; height: 24px; }
+        .module-type-pluck .socket-split { justify-content: center; }
+        .module-type-pluck .socket-grid { gap: 3px; }
+        .module-type-pluck .socket-grid .jack { width: 21px; height: 21px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const out = new Float32Array(bufferSize);
         const leds = { active: 0 };
-        const delayBufferSize = nextPowerOfTwo(Math.ceil(sampleRate / MIN_FREQ_HZ) + 8);
+        const delayBufferSize = nextPowerOfTwo(Math.ceil(2 * sampleRate / MIN_FREQ_HZ) + 8);
         const voices = Array.from({ length: VOICE_COUNT }, () => createVoice(delayBufferSize));
         const ownTrigger = new Float32Array(bufferSize);
         const ownVOct = new Float32Array(bufferSize);
@@ -88,10 +108,17 @@ export default {
         const ownDampCV = new Float32Array(bufferSize);
         const ownPositionCV = new Float32Array(bufferSize);
 
+        const pressureCV = new Float32Array(bufferSize);
+        const bowOutput = createOversampler2x();
+        const pressureSlew = createSlew({ sampleRate, timeMs: 8 });
+        const bowAttack = 1 - Math.exp(-1 / (2 * sampleRate * 0.012));
         let lastTrigger = 0;
         let nextVoiceIndex = 0;
         let latestVoiceIndex = -1;
         let noiseSeed = 0x1234abcd;
+        let bowDC = 0;
+        let bowFilterSamples = 0;
+        const bowDCStep = 1 - Math.exp(-2 * Math.PI * 7 / sampleRate);
         let dcX1 = 0;
         let dcY1 = 0;
 
@@ -131,10 +158,15 @@ export default {
             voice.dampingState = 0;
         }
 
-        function triggerVoice(params, vOct, decayCV, dampCV, positionCV) {
+        function triggerVoice(params, vOct, decayCV, dampCV, positionCV, bowed) {
             const voice = voices[nextVoiceIndex];
 
             voice.buffer.fill(0);
+            voice.bowed = bowed;
+            if (bowed) {
+                voice.bridge.fill(0);
+                voice.bridgeLoss = voice.bowWrite = voice.bowSpeed = 0;
+            }
             voice.active = true;
             voice.decay = paramWithBipolarCv(params.decay, decayCV);
             voice.decaySeconds = decayToSeconds(voice.decay);
@@ -156,7 +188,7 @@ export default {
             const amplitude = 0.42 + voice.damp * 0.16;
             let excitationState = 0;
 
-            for (let i = 0; i < excitationLength; i++) {
+            for (let i = 0; !bowed && i < excitationLength; i++) {
                 excitationState += excitationCoeff * (randomBipolar() - excitationState);
                 const pickTap = i >= pickOffset ? voice.buffer[i - pickOffset] : 0;
                 const envelope = Math.sin(Math.PI * (i + 0.5) / excitationLength);
@@ -166,6 +198,29 @@ export default {
             voice.writeIndex = excitationLength & (delayBufferSize - 1);
             latestVoiceIndex = nextVoiceIndex;
             nextVoiceIndex = (nextVoiceIndex + 1) % VOICE_COUNT;
+        }
+
+        // Two inverted reflections give one period per round trip. The stick/slip
+        // term uses relative junction velocity (Smith/STK bowed-string model).
+        function bowSample(voice, pressure, touching) {
+            const bridgeLength = voice.delaySamples * voice.position;
+            const loss = 0.33 + voice.damp * 0.55;
+            const filterDelay = (1 - loss) / loss;
+            const bridgeWave = voice.readBridge(voice.bowWrite - Math.max(1, bridgeLength * 2 - filterDelay));
+            voice.bridgeLoss += loss * (bridgeWave - voice.bridgeLoss);
+            const fromBridge = -voice.bridgeLoss;
+            const fromNut = -voice.readBuffer(voice.bowWrite - Math.max(1, (voice.delaySamples - bridgeLength) * 2));
+            voice.bowSpeed += bowAttack * ((touching ? 0.05 + pressure * 0.28 : 0) - voice.bowSpeed);
+            const relative = voice.bowSpeed - (fromNut + fromBridge);
+            const slope = 14 - 10 * pressure;
+            const scaled = 0.75 + Math.abs(relative) * slope;
+            const friction = touching && pressure > 0 ? Math.min(1, 1 / (scaled ** 4)) : 0;
+            const force = relative * friction;
+            const lossPerLeg = touching ? 0.996 : Math.sqrt(voice.loopGain);
+            voice.buffer[voice.bowWrite] = (fromBridge + force) * lossPerLeg;
+            voice.bridge[voice.bowWrite] = (fromNut + force) * lossPerLeg;
+            voice.bowWrite = (voice.bowWrite + 1) & (delayBufferSize - 1);
+            return voice.bridgeLoss * 1.6;
         }
 
         function processVoice(voice, voiceIndex, params, vOct) {
@@ -205,7 +260,7 @@ export default {
                 pitch: 0.4,
                 decay: 0.65,
                 damp: 0.65,
-                position: 0.35
+                position: 0.35, mode: 0, pressure: 0.55
             },
 
             inputs: {
@@ -213,7 +268,7 @@ export default {
                 vOct: ownVOct,
                 decayCV: ownDecayCV,
                 dampCV: ownDampCV,
-                positionCV: ownPositionCV
+                positionCV: ownPositionCV, pressureCV
             },
 
             outputs: { out },
@@ -226,25 +281,48 @@ export default {
                 const dampCV = this.inputs.dampCV;
                 const positionCV = this.inputs.positionCV;
                 const params = this.params;
+                const bowMode = params.mode >= 0.5;
                 let peak = 0;
 
                 for (let i = 0; i < bufferSize; i++) {
                     const trig = safeFinite(trigger[i]);
                     if (trig >= 1 && lastTrigger < 1) {
-                        triggerVoice(params, vOct[i], decayCV[i], dampCV[i], positionCV[i]);
+                        triggerVoice(params, vOct[i], decayCV[i], dampCV[i], positionCV[i], bowMode);
                     }
                     lastTrigger = trig;
 
-                    let mix = 0;
+                    const pressure = pressureSlew.process(paramWithBipolarCv(params.pressure, pressureCV[i]));
+                    let even = 0, odd = 0, mix = 0;
                     for (let voiceIndex = 0; voiceIndex < VOICE_COUNT; voiceIndex++) {
-                        mix += processVoice(voices[voiceIndex], voiceIndex, params, vOct[i]);
+                        const voice = voices[voiceIndex];
+                        if (!voice.active) continue;
+                        if (!voice.bowed) {
+                            mix += processVoice(voice, voiceIndex, params, vOct[i]);
+                            continue;
+                        }
+                        const newest = voiceIndex === latestVoiceIndex;
+                        const touching = newest && bowMode && trig >= 1 && pressure > 0.00001;
+                        if (newest) setVoicePitch(voice, pitchToFrequency(params.pitch, vOct[i], sampleRate));
+                        even += bowSample(voice, pressure, touching);
+                        const sample = bowSample(voice, pressure, touching);
+                        odd += sample;
+                        voice.energy = Math.max(Math.abs(sample), voice.energy * energyRelease);
+                        voice.quietSamples = !touching && voice.energy < QUIET_THRESHOLD ? voice.quietSamples + 1 : 0;
+                        if (voice.quietSamples > quietSamplesRequired) deactivateVoice(voice);
                     }
+                    let bow = 0;
+                    if (even !== 0 || odd !== 0) bowFilterSamples = 32;
+                    if (bowFilterSamples > 0) {
+                        bow = bowOutput.down(4.75 * Math.tanh(0.72 * even), 4.75 * Math.tanh(0.72 * odd));
+                        bowFilterSamples--;
+                    }
+                    bowDC += bowDCStep * (bow - bowDC);
 
                     const dcBlocked = mix - dcX1 + dcBlockPole * dcY1;
                     dcX1 = mix;
                     dcY1 = dcBlocked;
 
-                    const sample = 5 * Math.tanh(dcBlocked * 0.72);
+                    const sample = clamp(5 * Math.tanh(dcBlocked * 0.72) + bow - bowDC, -5, 5);
                     out[i] = safeFinite(sample);
                     peak = Math.max(peak, Math.abs(out[i]));
                 }
@@ -255,10 +333,12 @@ export default {
             reset() {
                 out.fill(0);
                 voices.forEach(deactivateVoice);
+                bowOutput.reset(); pressureSlew.reset(); pressureCV.fill(0);
                 lastTrigger = 0;
                 nextVoiceIndex = 0;
                 latestVoiceIndex = -1;
                 noiseSeed = 0x1234abcd;
+                bowDC = bowFilterSamples = 0;
                 dcX1 = 0;
                 dcY1 = 0;
                 ownTrigger.fill(0);
@@ -290,19 +370,26 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            label: 'I/O',
+            columns: [{ columns: 3, ports: ['vOct', 'decayCV', 'dampCV', 'positionCV', 'pressureCV', 'trigger', 'out'] }]
+        },
         leds: ['active'],
         knobs: [
             { id: 'pitch', label: 'Pitch', param: 'pitch', min: 0, max: 1, default: 0.4 },
             { id: 'decay', label: 'Decay', param: 'decay', min: 0, max: 1, default: 0.65 },
             { id: 'damp', label: 'Damp', param: 'damp', min: 0, max: 1, default: 0.65 },
-            { id: 'position', label: 'Pos', param: 'position', min: 0, max: 1, default: 0.35 }
+            { id: 'position', label: 'Pos', param: 'position', min: 0, max: 1, default: 0.35 },
+            { id: 'pressure', label: 'Press', param: 'pressure', min: 0, max: 1, default: 0.55 }
         ],
+        switches: [{ id: 'mode', label: 'Excite', param: 'mode', positions: ['Pluck', 'Bow'], default: 0 }],
         inputs: [
             { id: 'trigger', label: 'Trig', port: 'trigger', signal: 'trigger', voltage: { min: 0, max: 10, normal: 0 } },
             { id: 'vOct', label: 'V/O', port: 'vOct', signal: 'cv', voltage: { min: -8, max: 8, normal: 0 } },
             { id: 'decayCV', label: 'Dcy', port: 'decayCV', signal: 'cv', voltage: { min: -5, max: 5, normal: 0 } },
             { id: 'dampCV', label: 'Dmp', port: 'dampCV', signal: 'cv', voltage: { min: -5, max: 5, normal: 0 } },
-            { id: 'positionCV', label: 'Pos', port: 'positionCV', signal: 'cv', voltage: { min: -5, max: 5, normal: 0 } }
+            { id: 'positionCV', label: 'Pos', port: 'positionCV', signal: 'cv', voltage: { min: -5, max: 5, normal: 0 } },
+            { id: 'pressureCV', label: 'Press', port: 'pressureCV', signal: 'cv', voltage: { min: -5, max: 5, normal: 0 } }
         ],
         outputs: [
             { id: 'out', label: 'Out', port: 'out', signal: 'audio' }

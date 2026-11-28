@@ -12,6 +12,10 @@
  * - Stereo I/O with mono normalization
  */
 
+import { createLinearCircularReader } from '../../utils/interpolation.js';
+import { createControlSmoother } from '../../utils/slew.js';
+import { addRoomModes } from './rooms.js';
+import { clamp } from '../../utils/math.js';
 import { softLimitVoltage } from '../../utils/voltage.js';
 
 // Freeverb-style comb filter delay times (in samples at 44100Hz)
@@ -43,17 +47,12 @@ export default {
         const rateScale = sampleRate / 44100;
 
         // Create comb filters for left and right channels
-        const combsL = COMB_DELAYS.map(delay => ({
-            buffer: new Float32Array(Math.floor(delay * rateScale) + 1),
-            index: 0,
-            filterStore: 0
-        }));
-
-        const combsR = COMB_DELAYS.map(delay => ({
-            buffer: new Float32Array(Math.floor((delay + STEREO_SPREAD) * rateScale) + 1),
-            index: 0,
-            filterStore: 0
-        }));
+        function makeComb(delay) {
+            const buffer = new Float32Array(Math.floor(delay * rateScale) + 1);
+            return { buffer, read: createLinearCircularReader(buffer), index: 0, filterStore: 0 };
+        }
+        const combsL = COMB_DELAYS.map(makeComb);
+        const combsR = COMB_DELAYS.map(delay => makeComb(delay + STEREO_SPREAD));
 
         // Create allpass filters for left and right channels
         const allpassL = ALLPASS_DELAYS.map(delay => ({
@@ -81,11 +80,24 @@ export default {
         const ownAudioL = new Float32Array(bufferSize);
         const ownAudioR = new Float32Array(bufferSize);
         let rightInputConnected = false;
+        const preL = new Float32Array(Math.ceil(sampleRate * 0.12) + 2);
+        const preR = new Float32Array(preL.length);
+        const readPreL = createLinearCircularReader(preL);
+        const readPreR = createLinearCircularReader(preR);
+        const smooth = 1 - Math.exp(-1 / (0.015 * sampleRate));
+        const phaseStep = 2 * Math.PI * 0.31 / sampleRate;
+        let preIndex = 0, dcL = 0, dcR = 0;
+        let preSamples = 0, lowCoeff = 0, depth = 0, phase = 0;
+        let firstBlock = true;
 
-        return {
+        const controls = createControlSmoother(sampleRate, ['time', 'damp', 'mix']);
+        const hall = {
             params: {
                 time: 0.5,   // 0-1 (reverb decay time)
                 damp: 0.5,   // 0-1 (high frequency damping)
+                lowCut: 0,   // Hz, with an 8 Hz protection floor
+                preDelay: 0, // ms
+                modDepth: 0,
                 mix: 0.5     // 0-1 (0 = dry, 1 = wet)
             },
 
@@ -105,33 +117,52 @@ export default {
             },
 
             process() {
-                const { time, damp, mix } = this.params;
+                controls.prepare(this.params);
                 const audioL = this.inputs.audioL;
                 const audioR = this.inputs.audioR;
                 const mixCV = this.inputs.mixCV;
 
-                // Convert time (0-1) to feedback coefficient (0.7 - 0.99)
-                const feedback = 0.7 + time * 0.28;
-
-                // Convert damp (0-1) to damping coefficient
-                const damp1 = damp * 0.4;
-                const damp2 = 1 - damp1;
-
+                const cutoff = Math.max(8, clamp(this.params.lowCut, 0, 400));
+                const targetLowCoeff = 1 - Math.exp(-2 * Math.PI * cutoff / sampleRate);
+                const targetPre = clamp(this.params.preDelay, 0, 120) * sampleRate / 1000;
+                const targetDepth = clamp(this.params.modDepth) * sampleRate * 0.0006;
+                if (firstBlock) {
+                    lowCoeff = targetLowCoeff;
+                    preSamples = targetPre;
+                    depth = targetDepth;
+                    firstBlock = false;
+                }
                 let peakLevel = 0;
 
                 for (let i = 0; i < bufferSize; i++) {
-                    const inputL = audioL[i];
+                    const inputL = Number.isFinite(audioL[i]) ? audioL[i] : 0;
                     // Physical jack normalization depends on cable presence, not
                     // whether the right-channel waveform is crossing zero.
-                    const inputR = rightInputConnected ? audioR[i] : inputL;
+                    const right = rightInputConnected ? audioR[i] : inputL;
+                    const inputR = Number.isFinite(right) ? right : 0;
 
+                    controls.advance();
+                    const { time, damp, mix } = controls.values;
+                    const feedback = 0.7 + time * 0.28;
+                    const damp1 = damp * 0.4;
+                    const damp2 = 1 - damp1;
                     // Mix modulation
-                    const modulatedMix = Math.max(0, Math.min(1, mix + (mixCV[i] / 10)));
+                    const modulatedMix = Math.max(0, Math.min(1, mix + (Number.isFinite(mixCV[i]) ? mixCV[i] / 10 : 0)));
 
                     // --- Early Reflections (multi-tap delay) ---
                     // Write current input to early reflection buffers
-                    earlyBufferL[earlyWriteIndex] = inputL;
-                    earlyBufferR[earlyWriteIndex] = inputR;
+                    lowCoeff += smooth * (targetLowCoeff - lowCoeff);
+                    preSamples += smooth * (targetPre - preSamples);
+                    depth += smooth * (targetDepth - depth);
+                    dcL += lowCoeff * (inputL - dcL);
+                    dcR += lowCoeff * (inputR - dcR);
+                    preL[preIndex] = inputL - dcL;
+                    preR[preIndex] = inputR - dcR;
+                    const sendL = readPreL(preIndex - preSamples);
+                    const sendR = readPreR(preIndex - preSamples);
+                    preIndex = (preIndex + 1) % preL.length;
+                    earlyBufferL[earlyWriteIndex] = sendL;
+                    earlyBufferR[earlyWriteIndex] = sendR;
 
                     // Read from multiple tap positions for early reflections
                     let earlyL = 0;
@@ -146,17 +177,22 @@ export default {
 
                     // Scale input for late reverb (prevent clipping in feedback)
                     // Mix dry input with early reflections for late reverb input
-                    const inputScaled = ((inputL + inputR) * 0.5 + (earlyL + earlyR) * 0.3) * 0.015;
+                    const inputScaled = ((sendL + sendR) * 0.5 + (earlyL + earlyR) * 0.3) * 0.015;
 
                     // Process through parallel comb filters (late reverb)
                     let wetL = 0;
                     let wetR = 0;
 
+                    const moving = depth > 1e-5;
+                    const offsetL = moving ? depth * (1 + Math.sin(phase)) : 0;
+                    const offsetR = moving ? depth * (1 + Math.cos(phase)) : 0;
+                    phase += phaseStep;
+                    if (phase >= 2 * Math.PI) phase -= 2 * Math.PI;
                     for (let c = 0; c < combsL.length; c++) {
                         // Left channel comb
                         const combL = combsL[c];
                         const bufLenL = combL.buffer.length;
-                        const outputL = combL.buffer[combL.index];
+                        const outputL = moving ? combL.read(combL.index + offsetL) : combL.buffer[combL.index];
 
                         // Apply damping (lowpass filter on feedback)
                         combL.filterStore = (outputL * damp2) + (combL.filterStore * damp1);
@@ -169,7 +205,7 @@ export default {
                         // Right channel comb
                         const combR = combsR[c];
                         const bufLenR = combR.buffer.length;
-                        const outputR = combR.buffer[combR.index];
+                        const outputR = moving ? combR.read(combR.index + offsetR) : combR.buffer[combR.index];
 
                         combR.filterStore = (outputR * damp2) + (combR.filterStore * damp1);
                         combR.buffer[combR.index] = inputScaled + (combR.filterStore * feedback);
@@ -233,6 +269,7 @@ export default {
             },
 
             reset() {
+                controls.reset();
                 // Clear all comb filter buffers
                 for (const comb of combsL) {
                     comb.buffer.fill(0);
@@ -259,22 +296,30 @@ export default {
                 earlyBufferL.fill(0);
                 earlyBufferR.fill(0);
                 earlyWriteIndex = 0;
+                preL.fill(0);
+                preR.fill(0);
+                preIndex = dcL = dcR = phase = 0;
+                firstBlock = true;
 
                 outL.fill(0);
                 outR.fill(0);
                 this.leds.active = 0;
             }
         };
+        return addRoomModes(hall, sampleRate, () => rightInputConnected);
     },
 
     ui: {
         leds: ['active'],
         knobs: [
-            { id: 'time', label: 'Time', param: 'time', min: 0, max: 1, default: 0.5 },
-            { id: 'damp', label: 'Damp', param: 'damp', min: 0, max: 1, default: 0.5 },
-            { id: 'mix', label: 'Mix', param: 'mix', min: 0, max: 1, default: 0.5 }
+            { id: 'time', label: 'Time', small: true, param: 'time', min: 0, max: 1, default: 0.5 },
+            { id: 'damp', label: 'Damp', small: true, param: 'damp', min: 0, max: 1, default: 0.5 },
+            { id: 'lowCut', label: 'Low Hz', small: true, param: 'lowCut', min: 0, max: 400, default: 0 },
+            { id: 'preDelay', label: 'Pre ms', small: true, param: 'preDelay', min: 0, max: 120, default: 0 },
+            { id: 'modDepth', label: 'Mod', small: true, param: 'modDepth', min: 0, max: 1, default: 0 },
+            { id: 'mix', label: 'Mix', small: true, param: 'mix', min: 0, max: 1, default: 0.5 }
         ],
-        switches: [],
+        switches: [{ id: 'mode', label: 'Mode', param: 'mode', positions: ['Hall', 'Small', 'Dirty'], default: 0 }],
         inputs: [
             { id: 'audioL', label: 'L', port: 'audioL', signal: 'audio' },
             { id: 'audioR', label: 'R', port: 'audioR', signal: 'audio' },

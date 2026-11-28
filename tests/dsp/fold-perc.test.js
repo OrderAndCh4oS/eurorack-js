@@ -6,7 +6,7 @@ const dry = { harmonic: 0, morph: 0, fold: 0, attack: 0.5, decay: 1 };
 const timbre = ['attack', 'decay', 'morph', 'harmonic', 'spread', 'fold'];
 const defaults = {
     pitch: 0.25, attack: 0.5, decay: 0.45, morph: 0, harmonic: 0.35,
-    spread: 0, fold: 0.15, mode: 0, range: 0, hit: 0
+    spread: 0, damp: 0, studio: 0, fold: 0.15, mode: 0, range: 0, hit: 0
 };
 
 function render(params = {}, ports = {}, length = 8192, block = 128, sampleRate = rate) {
@@ -64,15 +64,17 @@ function difference(a, b) {
 }
 
 describe('Fold Percussion', () => {
-    it('declares the seven controls, two selectors, Hit and ten zero-normalled inputs', () => {
+    it('declares eight knobs, two selectors, Studio, Hit and ten zero-normalled inputs', () => {
         const dsp = definition.createDSP({ bufferSize: 67 });
         expect(definition).toMatchObject({ id: 'fold-perc', name: 'FOLD PERC', hp: 16, category: 'voice' });
         expect(dsp.params).toEqual(defaults);
-        expect(definition.ui.knobs.map(k => k.param).sort()).toEqual(['pitch', ...timbre].sort());
+        expect(definition.ui.knobs.map(k => k.param).sort()).toEqual(['pitch', 'damp', ...timbre].sort());
         for (const knob of definition.ui.knobs) {
             expect(knob).toMatchObject({ min: 0, max: 1, default: defaults[knob.param] });
         }
-        expect(definition.ui.switches.map(s => s.positions)).toEqual([['Skin', 'Liquid', 'Metal'], ['Bass', 'Alto', 'Treble']]);
+        expect(definition.ui.switches.map(s => [s.param, s.positions])).toEqual([
+            ['mode', ['Skin', 'Liquid', 'Metal']], ['studio', undefined], ['range', ['Bass', 'Alto', 'Treble']]
+        ]);
         expect(definition.ui.actions).toMatchObject([{ param: 'hit', default: 0, mode: 'trigger' }]);
         expect(definition.ui.leds).toEqual(['active']);
         const range = { trigger: 10, pitchCV: 8, modeCV: 5, rangeCV: 5 };
@@ -287,4 +289,22 @@ describe('Fold Percussion', () => {
             expect(difference(a, b)).toBe(0);
         }
     });
+});
+
+it.each([1, 2])('damps upper operators in mode %i', mode => {
+    const params = { mode, range: 2, morph: 0.4, harmonic: 1, spread: 0.7, fold: 0.25 };
+    const full = render(params);
+    const dark = render({...params, damp: 1});
+    const edgePower = a => a.slice(1).reduce((sum, v, i) => sum + (v - a[i]) ** 2, 0);
+    expect(edgePower(dark)).toBeLessThan(edgePower(full) * 0.9);
+    expect(rms(dark)).toBeGreaterThan(0.01);
+});
+
+it('attenuates the aliased fifth of a folded 5.6 kHz sine in Studio', () => {
+    const params = {...dry, pitch: 0, fold: 0.5};
+    const cv = {pitchCV: Math.log2(5600 / 27.5)};
+    const original = render(params, cv, 14400);
+    const studio = render({...params, studio: 1}, cv, 14400);
+    expect(magnitude(studio, 20000)).toBeLessThan(magnitude(original, 20000) * 0.4);
+    expect(rms(studio)).toBeGreaterThan(0.5);
 });

@@ -19,6 +19,7 @@ For a slow pad, use a gentle position sweep and a long envelope. A step sequence
 | --- | --- |
 | Coarse (`coarse`) | Sets the oscillator’s base pitch. |
 | Fine (`fine`) | Makes small tuning adjustments around the base pitch. |
+| Set (`collection`) | Factory recalls the original five banks. Studio offers Classic PWM, Brass/Strings/Cello, Vocal Choir, Glass Bells and Industrial at Bank 0–4. |
 | Bank (`bank`) | Selects a family of wave shapes. |
 | Pos (`position`) | Chooses a position within the current bank. |
 | Scan (`scanAmt`) | Sets how much the Position input moves the table position. |
@@ -34,7 +35,7 @@ For a slow pad, use a gentle position sweep and a long envelope. A step sequence
 | FM (`fm`) | Control voltage · ±5 V | Supplies frequency modulation for changing pitch or adding overtones. |
 | Pos (`position`) | Control voltage · ±5 V | Scans through the waves in the bank, with depth set by Scan. |
 | Bank (`bankCv`) | Control voltage · ±5 V | Moves the bank selection under voltage control. |
-| Sync (`sync`) | Trigger · 0 to 10 V | Resets oscillator phase from an external pulse. |
+| Sync (`sync`) | Trigger · 0 to 10 V | Resets oscillator phase from an external pulse. Studio smooths the fractional reset over 16 samples, adding eight samples of output delay (0.17 ms at 48 kHz). |
 
 ### Outputs
 

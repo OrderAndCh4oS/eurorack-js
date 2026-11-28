@@ -1,6 +1,9 @@
 import { createPcg32 } from '../../utils/pcg32.js';
 
+import { setStepVelocity, velocityAt } from './velocity.js';
+
 const PORTS = ['a', 'b', 'c', 'd'];
+const VELOCITY_PORTS = ['velA', 'velB', 'velC', 'velD'];
 const RATIOS = [-64, -32, -16, -8, -4, -3, -2, 1, 2, 3, 4];
 const HITS = [1, 2, 3, 4, 6, 8, 12];
 const STEPS = Array.from({ length: 64 }, (_, i) => i + 1);
@@ -15,7 +18,7 @@ function integer(value, fallback, min, max) {
 }
 
 function blankPattern() {
-    return PORTS.map(() => ({ ...DEFAULTS, cells: Array(64).fill(-1) }));
+    return PORTS.map(() => ({ ...DEFAULTS, cells: Array(64).fill(-1), velocities: Array(64).fill(10) }));
 }
 
 // Cell magnitude is its ratchet count. The sign preserves that count while a step is off.
@@ -29,6 +32,7 @@ function copyPattern(source, target = blankPattern()) {
         }
         record.ratio = RATIOS.includes(src?.ratio) ? src.ratio : 1;
         for (let j = 0; j < 64; j++) {
+            record.velocities[j] = velocityAt(src?.velocities, j);
             const cell = src?.cells?.[j];
             record.cells[j] = Number.isInteger(cell) && HITS.includes(Math.abs(cell)) ? cell : -1;
         }
@@ -52,7 +56,10 @@ const UI = {
         { id: 'clock', label: 'CLK', port: 'clock', signal: 'trigger', voltage: { min: 0, max: 10, normal: 0 } },
         { id: 'reset', label: 'RST', port: 'reset', signal: 'trigger', voltage: { min: 0, max: 10, normal: 0 } }
     ],
-    outputs: PORTS.map(port => ({ id: port, label: port.toUpperCase(), port, signal: 'gate', voltage: { min: 0, max: 10 } }))
+    outputs: [
+        ...PORTS.map(port => ({ id: port, label: port.toUpperCase(), port, signal: 'gate', voltage: { min: 0, max: 10 } })),
+        ...VELOCITY_PORTS.map((port, i) => ({ id: port, label: 'V' + PORTS[i].toUpperCase(), port, signal: 'cv', voltage: { min: 0, max: 10 } }))
+    ]
 };
 
 function resetTransport(track, previousHigh = false) {
@@ -71,7 +78,7 @@ function resetTransport(track, previousHigh = false) {
 
 function createTrack(index) {
     const track = { random: createPcg32(index + 1), starts: new Float64Array(12), ends: new Float64Array(12),
-        ratio: 1, ledEnd: 0 };
+        ratio: 1, ledEnd: 0, velocity: 0, nextVelocity: 10 };
     resetTransport(track);
     return track;
 }
@@ -116,6 +123,7 @@ function visit(track, settings, frame, period, fill, first, last) {
         (settings.probability > 0 && track.random.bounded(100) < settings.probability))) {
         const swingOffset = track.offbeat ? 2 * settings.swing - 100 : 0;
         const delay = Math.min(period - 1, Math.round(period * (settings.delay + swingOffset) / 100));
+        track.nextVelocity = settings.velocities[position];
         scheduleGate(track, frame, period, delay, hits, settings.gateLength);
     } else {
         track.tie = false;
@@ -127,7 +135,7 @@ function visit(track, settings, frame, period, fill, first, last) {
 function createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
     const tracks = PORTS.map((_, index) => createTrack(index));
     const inputs = { clock: new Float32Array(bufferSize), reset: new Float32Array(bufferSize) };
-    const outputs = Object.fromEntries(PORTS.map(name => [name, new Float32Array(bufferSize)]));
+    const outputs = Object.fromEntries([...PORTS, ...VELOCITY_PORTS].map(name => [name, new Float32Array(bufferSize)]));
     const buffers = Object.values(outputs);
     const leds = Object.fromEntries(LEDS.map(name => [name, 0]));
     const positions = [-1, -1, -1, -1];
@@ -229,10 +237,12 @@ function createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
                         positions[i] = visit(track, decoded[i], frame, period, fill, first, last);
                     }
                     if (track.nextStart < track.startCount && track.starts[track.nextStart] === frame) {
+                        if (!track.high) track.velocity = track.nextVelocity;
                         track.end = track.ends[track.nextStart++];
                     }
                     track.high = frame < track.end;
                     buffers[i][sample] = track.high ? 10 : 0;
+                    buffers[i + 4][sample] = track.velocity;
                     if (track.high) track.ledEnd = frame + hold;
                 }
             }
@@ -250,6 +260,7 @@ function createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
             tracks.forEach((track, i) => {
                 resetTransport(track);
                 track.ledEnd = 0;
+                track.velocity = 0;
                 track.random.reseed(i + 1);
             });
             positions.fill(-1);
@@ -358,13 +369,25 @@ function render(container, { instance, toolkit, onParamChange, onCleanup }) {
         selectedCell = page * 16 + selectedCell % 16;
         refresh();
     });
-    const modeSelector = select('Edit mode', ['gates', 'ratchets'], value => value === 'gates' ? 'Gates' : 'Ratchets', value => {
+    const modeSelector = select('Edit mode', ['gates', 'ratchets', 'velocity'], value => ({gates: 'Gates', ratchets: 'Ratchets', velocity: 'Velocity'})[value], value => {
         mode = value;
         refresh();
     });
     const ratchets = select('Ratchet hits', HITS, value => '×' + value, value => {
         editCell(Math.sign(pattern[trackIndex].cells[selectedCell]) * Number(value));
     });
+    const velocityControls = row('velocity');
+    const volts = document.createElement('input');
+    Object.assign(volts, {type: 'number', min: 0, max: 10, step: .1});
+    volts.setAttribute('aria-label', 'Step velocity');
+    function setVelocity(value) {
+        if (Number.isFinite(value)) writePattern(setStepVelocity(pattern, trackIndex, selectedCell, Math.max(0, Math.min(10, value))));
+    }
+    volts.addEventListener('change', () => { setVelocity(volts.valueAsNumber); });
+    velocityControls.append(labeled('Volts', volts));
+    for (const [label, value] of [['Soft', 3], ['Normal', 7], ['Accent', 10]]) {
+        velocityControls.append(button(label + ' velocity', label, () => setVelocity(value)));
+    }
     const pageField = labeled('Page', pageSelector);
     const modeField = labeled('Edit', modeSelector);
     const ratchetField = labeled('Hits', ratchets);
@@ -379,7 +402,7 @@ function render(container, { instance, toolkit, onParamChange, onCleanup }) {
         grid.append(pad);
         stepButtons.push(pad);
     }
-    steps.append(grid);
+    steps.append(velocityControls, grid);
 
     const trackFields = {};
     for (const [key, name, caption] of [
@@ -464,9 +487,12 @@ function render(container, { instance, toolkit, onParamChange, onCleanup }) {
     const ledElements = [];
     for (const port of [...UI.inputs, ...UI.outputs]) {
         const column = row('socket');
-        const led = toolkit.createLED({ id: port.port, color: port.port === 'reset' ? 'red' : 'green' });
-        ledElements.push(led);
-        column.append(led, toolkit.createJack({ ...port, direction: port.signal === 'gate' ? 'output' : 'input' }));
+        if (LEDS.includes(port.port)) {
+            const led = toolkit.createLED({ id: port.port, color: port.port === 'reset' ? 'red' : 'green' });
+            ledElements.push(led);
+            column.append(led);
+        }
+        column.append(toolkit.createJack({ ...port, direction: UI.outputs.includes(port) ? 'output' : 'input' }));
         jacks.append(column);
     }
     function showPosition() {
@@ -492,7 +518,9 @@ function render(container, { instance, toolkit, onParamChange, onCleanup }) {
         nav.hidden = view === 'Memory';
         modeField.hidden = pageField.hidden = view !== 'Steps';
         ratchetField.hidden = view !== 'Steps' || mode !== 'ratchets';
+        velocityControls.hidden = mode !== 'velocity';
         const track = pattern[trackIndex];
+        volts.value = String(track.velocities[selectedCell]);
         for (const [key, field] of Object.entries(trackFields)) {
             if (field.value !== String(track[key]) && document.activeElement !== field) field.value = String(track[key]);
         }
@@ -502,12 +530,13 @@ function render(container, { instance, toolkit, onParamChange, onCleanup }) {
             const cell = track.cells[index];
             const name = 'Step ' + (index + 1);
             element.setAttribute('aria-label', name);
-            element.title = name + (cell > 0 ? ' on' : ' off') + ', ' + Math.abs(cell) + ' hit(s)' +
+            element.title = name + (cell > 0 ? ' on' : ' off') + ', ' + track.velocities[index] + ' V, ' + Math.abs(cell) + ' hit(s)' +
                 (index >= track.length ? ', beyond track length' : '');
-            element.textContent = (cell > 0 ? '● ' : '○ ') + (index + 1) + (Math.abs(cell) > 1 ? ' ×' + Math.abs(cell) : '');
+            element.textContent = (cell > 0 ? '● ' : '○ ') + (index + 1) +
+                (mode === 'velocity' ? ' ' + Number(track.velocities[index].toFixed(1)) + 'V' : Math.abs(cell) > 1 ? ' ×' + Math.abs(cell) : '');
             pressed(element, cell > 0);
             element.classList.toggle('outside', index >= track.length);
-            element.classList.toggle('selected', mode === 'ratchets' && index === selectedCell);
+            element.classList.toggle('selected', mode !== 'gates' && index === selectedCell);
         });
         muteButtons.forEach((element, i) => pressed(element, Boolean(pattern[i].mute)));
         load.disabled = !Array.isArray(observedBank?.[slot]);
@@ -529,7 +558,7 @@ function render(container, { instance, toolkit, onParamChange, onCleanup }) {
 }
 
 const css = `
-.gs-panel { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 5px;
+.gs-panel { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 3px;
     padding: 1px 4px; color: var(--hw-ink); font-size: 10px; line-height: 1.1; }
 .gs-panel [hidden] { display: none; }
 .gs-tabs, .gs-nav, .gs-fill, .gs-mutes, .gs-jacks { display: flex; align-items: center; gap: 4px; }
@@ -538,11 +567,12 @@ const css = `
 .gs-panel button { font-size: 10px; min-height: 23px; }
 .gs-panel label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .gs-panel label > span, .gs-mutes > span { font-size: 9px; font-weight: 700; }
-.gs-panel select, .gs-panel input { width: 100%; font-size: 10px; }
+.gs-panel select, .gs-panel input { width: 100%; }
+.gs-panel input { font-size: 10px; }
 .gs-panel input { min-height: 22px; background: var(--hw-face-top); color: var(--hw-ink); border: 1px solid var(--hw-edge);
     border-radius: var(--hw-radius); padding: 1px 4px; user-select: text; }
-.gs-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-.gs-grid button { position: relative; min-height: 25px; white-space: nowrap; }
+.gs-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+.gs-grid button { position: relative; min-height: 22px; white-space: nowrap; }
 .gs-panel .gs-grid button.outside { border-style: dashed; }
 .gs-grid .selected { outline: 2px solid currentColor; outline-offset: -3px; }
 .gs-grid .playing::after { content: ''; position: absolute; height: 3px; bottom: 2px; left: 15%; right: 15%;
@@ -553,7 +583,9 @@ const css = `
 .gs-mutes { margin-top: auto; padding-top: 4px; border-top: 1px solid var(--hw-edge); }
 .gs-fill { align-items: end; }
 .gs-fill button { white-space: nowrap; }
-.gs-jacks { justify-content: space-around; padding: 4px 0 0; border-top: 1px solid var(--hw-edge); }
+.gs-velocity { display: flex; align-items: end; gap: 3px; margin-bottom: 3px; }
+.gs-velocity > * { flex: 1; }
+.gs-jacks { display: grid; grid-template-columns: repeat(10, minmax(0,1fr)); gap: 1px; align-items: end; justify-items: center; padding: 4px 0 0; border-top: 1px solid var(--hw-edge); }
 .gs-socket { display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .gs-socket .led { width: 5px; height: 5px; }
 `;

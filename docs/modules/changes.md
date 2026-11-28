@@ -17,6 +17,7 @@ For a generative duet, keep the root on a sparse low instrument and give the mel
 
 | Panel | What it does |
 | --- | --- |
+| Hold (`chordDiv`) | Repeat the four-note figure 1, 2, 4 or 8 times before advancing chords. Changes latch at the next phrase start or reset. |
 | Key (`key`) | Chooses the tonic note for the progression and melody. |
 | Scale (`scale`) | Chooses the pool of scale notes from which pitch and root are built. |
 | Changes (`changes`) | Selects a progression of harmonic degrees within that scale. |

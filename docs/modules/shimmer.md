@@ -22,6 +22,7 @@ For a slow transition, set a rising interval and let a short chord fall silent w
 | DIFF (`diffusion`) | Changes how densely the reflections spread together. |
 | PRE (`preDelay`) | Sets the gap between the dry attack and the reverberation. |
 | DAMP (`damp`) | Removes high frequencies progressively from the tail. |
+| LOW CUT (`lowCut`) | Sets the low-frequency cutoff of all eight feedback paths, 40–400 Hz. The default is 80 Hz. Freeze bypasses the feedback filtering while held. |
 | MOD (`modDepth`) | Sets the internal delay modulation that animates the tail. |
 | INT (`interval`) | Selects the pitch-shift interval in semitones. |
 | SHIM (`shimmer`) | Sets how strongly the shifted signal contributes to the reverberation. |

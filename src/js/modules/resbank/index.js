@@ -201,11 +201,14 @@ export default {
         const odd = new Float32Array(bufferSize);
         const even = new Float32Array(bufferSize);
         const voices = Array.from({ length: MAX_VOICES }, () => createVoice(sampleRate));
+        let previousModel = 0, previousPolyphony = 1;
         let activeVoice = -1;
         let lastStrum = 0;
         let lastPitch = 0;
         let pitchInitialized = false;
         let lastAudio = 0;
+        let externalBias = 0;
+        const biasRate = 1 - Math.exp(-2 * Math.PI * 7 / sampleRate);
         let noiseState = 0x13579bdf;
         const excitationDuration = Math.max(1, Math.round(sampleRate * 0.004));
         let excitationSamples = 0;
@@ -252,6 +255,28 @@ export default {
                 const model = Math.round(clamp(finite(this.params.model), 0, 2));
                 const polyphony = voiceCount(this.params.polyphony);
                 const resolution = modeCount(polyphony);
+                if (model !== previousModel || polyphony !== previousPolyphony) {
+                    for (let index = 0; index < MAX_VOICES; index++) {
+                        const voice = voices[index];
+                        if (index >= polyphony) {
+                            if (voice.active) clearVoice(voice);
+                        } else if (model !== previousModel) {
+                            const frequency = voice.frequency;
+                            const active = voice.active;
+                            clearVoice(voice);
+                            voice.frequency = frequency;
+                            voice.active = active;
+                        } else if (resolution < modeCount(previousPolyphony)) {
+                            voice.modalY1.fill(0, resolution);
+                            voice.modalY2.fill(0, resolution);
+                        }
+                    }
+                    if (model !== previousModel || excitationVoice >= polyphony) excitationSamples = 0;
+                    activeVoice = Math.min(activeVoice, polyphony - 1);
+                    excitationVoice = Math.min(excitationVoice, polyphony - 1);
+                    previousModel = model;
+                    previousPolyphony = polyphony;
+                }
                 const structure = clamp(finite(this.params.structure, 0.35) +
                     finite(this.inputs.structureCv[0]) / 5 * clamp(finite(this.params.structureAmt), -1, 1));
                 const brightness = clamp(finite(this.params.brightness, 0.6) +
@@ -298,7 +323,10 @@ export default {
                     pitchInitialized = true;
                     lastAudio = input;
 
-                    let excitation = input;
+                    // The modal drive already differentiates its input. Reject steady external
+                    // bias before exciting a string so the delay cannot recirculate it.
+                    externalBias += biasRate * (input - externalBias);
+                    let excitation = model === 0 ? input : input - externalBias;
                     if (excitationSamples > 0) {
                         if (model !== 0 && !audioConnected) {
                             excitation = random() * (excitationSamples / excitationDuration) * 1.2;
@@ -355,11 +383,13 @@ export default {
 
             reset() {
                 voices.forEach(clearVoice);
+                previousModel = 0; previousPolyphony = 1;
                 activeVoice = -1;
                 lastStrum = 0;
                 lastPitch = 0;
                 pitchInitialized = false;
                 lastAudio = 0;
+                externalBias = 0;
                 noiseState = 0x13579bdf;
                 excitationSamples = 0;
                 excitationVoice = 0;

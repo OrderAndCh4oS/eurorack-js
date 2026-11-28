@@ -324,3 +324,149 @@ describe('VERB (Reverb)', () => {
         });
     });
 });
+
+describe('wet injection and room controls', () => {
+    it.each([-1, 1])('rejects constant excitation of sign %s after long decay', sign => {
+        const dsp = createVerb({ sampleRate: 12000, bufferSize: 240 });
+        Object.assign(dsp.params, { time: 1, mix: 1 });
+        dsp.inputs.audioL.fill(sign * 0.25);
+        let left = 0, right = 0;
+        for (let n = 0; n < 500; n++) {
+            dsp.process();
+            if (n < 400) continue;
+            for (let i = 0; i < 240; i++) {
+                left += dsp.outputs.outL[i];
+                right += dsp.outputs.outR[i];
+            }
+        }
+        expect(Math.abs(left / 24000)).toBeLessThan(0.002);
+        expect(Math.abs(right / 24000)).toBeLessThan(0.002);
+    });
+
+    function response(params) {
+        const dsp = createVerb({ sampleRate: 10000, bufferSize: 8000 });
+        Object.assign(dsp.params, { mix: 1, ...params });
+        dsp.inputs.audioL[0] = 1;
+        dsp.process();
+        return dsp.outputs.outL;
+    }
+
+    it('delays both early and late reflections together and leaves neutral arrivals intact', () => {
+        const dryRoom = response({});
+        const delayed = response({ preDelay: 40 });
+        expect(dryRoom.findIndex(v => v !== 0)).toBe(110);
+        expect(delayed.findIndex(v => v !== 0)).toBe(510);
+        for (let i = 0; i < 4000; i++) expect(delayed[i + 400]).toBeCloseTo(dryRoom[i], 6);
+    });
+
+    it('modulates the late tank while preserving first reflections and removes bass from injection', () => {
+        const staticRoom = response({});
+        const movingRoom = response({ modDepth: 1 });
+        expect(movingRoom.slice(0, 200)).toEqual(staticRoom.slice(0, 200));
+        expect(movingRoom.slice(2000, 4000)).not.toEqual(staticRoom.slice(2000, 4000));
+        const rms = lowCut => {
+            const dsp = createVerb({ sampleRate: 8000, bufferSize: 800 });
+            Object.assign(dsp.params, { mix: 1, lowCut });
+            for (let i = 0; i < 800; i++) dsp.inputs.audioL[i] = Math.sin(2 * Math.PI * 30 * i / 8000);
+            for (let block = 0; block < 60; block++) dsp.process();
+            return Math.sqrt(dsp.outputs.outL.reduce((s, v) => s + v*v, 0) / 800);
+        };
+        expect(rms(300)).toBeLessThan(rms(0) * 0.15);
+    });
+});
+
+it('accepts fresh excitation on both channels after non-finite input samples', () => {
+    const dsp = createVerb({ sampleRate: 12000, bufferSize: 1200 });
+    dsp.onInputConnected('audioR');
+    dsp.params.mix = 1;
+    dsp.inputs.audioL[0] = NaN;
+    dsp.inputs.audioR[0] = Infinity;
+    dsp.process();
+    dsp.inputs.audioL[0] = dsp.inputs.audioR[0] = 2;
+    dsp.process();
+    for (const buffer of Object.values(dsp.outputs)) {
+        expect(Math.max(...buffer.map(Math.abs))).toBeGreaterThan(0.3);
+        expect(buffer.every(Number.isFinite)).toBe(true);
+    }
+});
+
+describe('Drum room algorithms', () => {
+    function impulse(mode, preDelay, time = 0.5) {
+        const sampleRate = 48000;
+        const dsp = createVerb({ sampleRate, bufferSize: 128 });
+        Object.assign(dsp.params, { mode, time, preDelay, mix: 1, damp: 0 });
+        const left = new Float32Array(sampleRate), right = new Float32Array(sampleRate);
+        dsp.inputs.audioL[0] = 1;
+        for (let n = 0; n < sampleRate; n += 128) {
+            dsp.process();
+            left.set(dsp.outputs.outL, n);
+            right.set(dsp.outputs.outR, n);
+            dsp.inputs.audioL[0] = 0;
+        }
+        return [left, right];
+    }
+    function energy(a, start, stop) {
+        return a.subarray(start, stop).reduce((s, x) => s + x*x, 0);
+    }
+    it.each([1, 2])('mode %i has short stereo reflections, adjustable decay and a calibrated pre-delay', mode => {
+        const [l, r] = impulse(mode, 0, 0);
+        const first = a => a.findIndex(x => Math.abs(x) > 0.00001);
+        expect(first(l)).toBeGreaterThan(60);
+        expect(first(l)).toBeLessThan(460);
+        expect(l).not.toEqual(r);
+        expect(first(impulse(mode, 40)[0]) - first(l)).toBe(1920);
+        expect(energy(l, 19200, 28800)).toBeLessThan(energy(l, 0, 4800) * 0.00001);
+        expect(energy(impulse(mode, 0, 1)[0], 4800, 9600)).toBeGreaterThan(10 * energy(l, 4800, 9600));
+    });
+    it('rolls off the dirty return and preserves its mono center', () => {
+        const responses = [1, 2].map(mode => impulse(mode, 0)[0]);
+        function bandEnergy(a, lo, hi) {
+            let power = 0;
+            for (let f = lo; f <= hi; f += 173) {
+                let re = 0, im = 0;
+                for (let i = 0; i < 4096; i++) {
+                    const phase = 2 * Math.PI * f * i / 48000;
+                    re += a[i] * Math.cos(phase);
+                    im += a[i] * Math.sin(phase);
+                }
+                power += re*re + im*im;
+            }
+            return power;
+        }
+        const brightness = responses.map(a => bandEnergy(a, 13000, 16100) / bandEnergy(a, 900, 4000));
+        expect(brightness[1]).toBeLessThan(brightness[0] * 0.35);
+    });
+});
+
+it.each([1,2])('room %i returns full-scale dry audio transparently and finite wet output after a bad Mix CV sample', mode => {
+    const dsp=createVerb({sampleRate:48000,bufferSize:128});
+    Object.assign(dsp.params,{mode,mix:0});
+    dsp.inputs.audioL.fill(4.99);
+    dsp.process();
+    expect(dsp.outputs.outL).toEqual(dsp.inputs.audioL);
+    dsp.params.mix=1;
+    dsp.inputs.mixCV[32]=NaN;
+    dsp.process();
+    expect(dsp.outputs.outL.every(Number.isFinite)).toBe(true);
+});
+
+it('reaches exact room dry level when Mix is automated back to zero', () => {
+    const dsp=createVerb({sampleRate:48000,bufferSize:128});
+    Object.assign(dsp.params,{mode:2,mix:1});
+    dsp.inputs.audioL.fill(4.99); dsp.process();
+    dsp.params.mix=0;
+    for(let b=0;b<120;b++) dsp.process();
+    expect(dsp.outputs.outL).toEqual(dsp.inputs.audioL);
+});
+
+it('treats a nonfinite Mix CV sample as zero during a Hall-to-room fade', () => {
+    function transition(volts) {
+        const dsp=createVerb({sampleRate:48000,bufferSize:128});
+        dsp.inputs.audioL.fill(.5); dsp.process();
+        dsp.params.mode=2;
+        dsp.inputs.mixCV[32]=volts;
+        dsp.process();
+        return dsp.outputs.outL;
+    }
+    expect(transition(NaN)).toEqual(transition(0));
+});

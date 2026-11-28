@@ -215,3 +215,21 @@ out[i] = sample * 5;
 - The strict 44.1/48/96kHz by 128/512 matrix completes seven scenarios with
   finite output, zero voltage flags, stable buffers, and maximum Node
   diagnostic time below 0.184ms per block.
+
+## Implementation Plan for 2026-11-28
+
+**Shell, stick and wires.** Compare the repaired triangle/noise voice with two decaying shell modes, a 1–3 ms stick and band-shaped wire noise. Start near 180–260 Hz and audition a second mode near 1.55×. Record the actual pitch ratio chosen. The service notes describe separate tonal and noise paths. The proposed frequencies and air shelf are tunable voicing decisions. Save shell-only, wire-only and combined hits, with a fixed noise sequence for paired comparisons and several seeds for repeatability. [Roland TR-808 service notes, snare circuit (1981)](https://www.synfo.nl/servicemanuals/Roland/ROLAND_TR-808_SERVICE_NOTES.pdf#page=6)
+
+Use the ghost-to-backbeat run in *Fracture 168* r1. Inspect the first 3 ms, shell decay from 5–80 ms and wire energy around 1.8–5 kHz later in the hit. Sample 0/2.5/5/10 V velocity at the trigger and confirm a change mid-tail has no effect on that strike. Listen for a quiet wire that still reads against the hats and a full hit that retains a pitched body. Check long signed mean over complete repeated hits, PRNG recovery and saturation aliases. Keep a full unpatched hit in the legacy model as the compatibility reference. [Prior repair and public comparisons](../topics/dsp-upgrade-review.md#drum-dynamics)
+
+## DSP Audit (2026-11-28)
+
+Shell uses modes at 1× and 1.55× the body tuning, a 2.5 ms sinusoidal stick and filtered wire noise with separate high air. The tone/noise sum enters a 2× oversampled shaper. A full-hit prototype showed 8.7 mV DC across repeated hits. With the 8 Hz blocker, default four-hit-per-second output averaged under 0.001 mV in four seconds at 48 kHz. Peaks were 1.041/2.182/4.737 V at 2.5/5/10 V. RMS was 0.156/0.316/0.662 V. The first 5 ms relative to 25–80 ms rose from 9.35 to 10.05 dB. A model switch during a tail takes effect on the next strike.
+
+Every Classic SNARE stem in the November 28 public snapshot matched the previous implementation exactly for eight seconds at 48 kHz and 128 frames. The full-strength and seeded-noise compatibility checks include Fracture 168 r1, whose Shell render needed +1.56 dB for an RMS-matched stem. Across the full mix, changing all three drum models needed +0.14 dB. Human preference remains pending. [Reproduce the audition files](../experiments/drum-model-audition.mjs)
+
+### Sidebar insertion, 28 November 2026
+
+A freshly inserted SNARE should play Shell on the first trigger. Use a host insertion setting of `model: 1`. Changing the DSP or patch default would reinterpret old v3 shares and compact Patch Script sources. Verify the sidebar switch, saved parameters, explicit Classic insertion, copying and reloading an old patch, and formatted script round trips. Audio processing and gate timing use the existing model selector.
+
+The sidebar click regression verifies the rendered switch and live DSP mirror, and save, import, paste and Patch Script round trips retain the chosen model. See [drum insertion tests](../../tests/app/drum-insertion.test.js).

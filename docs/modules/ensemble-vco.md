@@ -23,6 +23,8 @@ For a string-like pad, use a small amount of detuning with a slow stereo swell. 
 | Spread (`spread`) | Opens the spacing between voices across the chosen scale. |
 | Scale (`scale`) | Chooses a scale slot from the current group. |
 | Detune (`detune`) | Offsets voices slightly from one another to create beating and thickness. |
+| Wave (`wave`) | Sine selects the original oscillator. Brass selects a band-limited saw that softens toward a sine on high notes. |
+| Drift (`drift`) | Gives voices independent pitch movement over two to six seconds, up to six cents either way. Freeze holds the current pitch including drift. |
 | Voices (`oscillatorCount`) | Selects how many oscillators participate, from one to sixteen. |
 | Balance (`balance`) | Changes which part of the oscillator bank dominates the mix. |
 | XFade (`crossfade`) | Adjusts how smoothly voices travel between neighbouring scale pitches. |

@@ -20,6 +20,7 @@ To play several drum sounds from one voice, use a stepped CV on the mode jack to
 
 | Panel | What it does |
 | --- | --- |
+| Damp (`damp`) | Attenuates the higher operators before folding and FM. Increase it for a heavier metallic body or a gentler high Liquid strike. Zero gives the original voicing. |
 | Pitch (`pitch`) | Tunes the body across four octaves. The Bass range starts at 27.5 Hz. |
 | Attack (`attack`) | Turn left from noon for a noise burst or right for a gentler onset. Noon gives a fast, pitched pop. |
 | Decay (`decay`) | Sets how quickly the body rings out, from about 60 ms to 2.4 s to fall by 60 dB on a dry sine. |
@@ -27,6 +28,7 @@ To play several drum sounds from one voice, use a stepped CV on the mode jack to
 | Harmonic (`harmonic`) | Starts with the fundamental, brings in the second partial, then adds and lengthens the higher partials. |
 | Spread (`spread`) | Moves the upper partials from the harmonic series towards odd prime multiples. Intermediate settings give inharmonic intervals. |
 | Fold (`fold`) | Reflects waveform peaks for extra harmonics. Above three quarters, a narrow pulse on each crest and trough adds buzz. |
+| Studio (`studio`) | Folds at twice the sample rate to reduce high metallic foldback. Engage it while listening to a sustained Treble strike. |
 | Mode (`mode`) | Skin adds the six oscillators. Liquid adds a downward pitch sweep. Metal lets each upper oscillator modulate the frequency of its neighbour. |
 | Range (`range`) | Bass uses the panel pitch. Alto raises it two octaves and Treble raises it four. |
 | Hit (`hit`) | Plays one strike. The green LED flashes for each strike from Hit or Trig. |

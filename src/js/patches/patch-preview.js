@@ -1,7 +1,7 @@
 import { createPersistentPreviewCache, hashPreviewKey } from './preview-cache.js';
 import { PATCH_LIMITS } from './limits.js';
 
-export const PATCH_PREVIEW_RENDERER_VERSION = 'rack-industrial-v3';
+export const PATCH_PREVIEW_RENDERER_VERSION = 'rack-industrial-v5';
 export const PATCH_PREVIEW_MODES = Object.freeze(['light', 'dark']);
 export const PATCH_THUMBNAIL_OPTIONS = Object.freeze({ maxWidth: 640, maxHeight: 480 });
 export const PATCH_PREVIEW_LIMITS = Object.freeze({
@@ -18,8 +18,9 @@ function aborted(signal) {
 }
 
 function previewKey(state, options) {
-    const version = state.modules.some(module => module.type === 'spacer')
+    let version = state.modules.some(module => module.type === 'spacer')
         ? PATCH_PREVIEW_RENDERER_VERSION + '/spacer-prints-2' : PATCH_PREVIEW_RENDERER_VERSION;
+    if (state.modules.some(module => module.type === 'verb' || module.type === 'comp')) version += '/desk-color';
     return JSON.stringify([version, options.mode || 'light', options.maxWidth, options.maxHeight, options.maxPixels, state]);
 }
 

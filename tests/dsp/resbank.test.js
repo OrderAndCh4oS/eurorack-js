@@ -354,3 +354,25 @@ describe('resbank', () => {
         expect(dsp.leds).toEqual({ model: 1, voice: 0 });
     });
 });
+
+it.each([1, 2])('rejects small external DC in string model %i after a low strike', model => {
+    const dsp = create({ sampleRate: 16000, bufferSize: 160 });
+    Object.assign(dsp.params, { model, damping: 1, frequency: 0 });
+    dsp.onInputConnected('strum'); dsp.onInputConnected('audio');
+    dsp.inputs.strum[0] = 10;
+    dsp.inputs.audio.fill(0.02);
+    for (let i = 0; i < 300; i++) { dsp.process(); dsp.inputs.strum[0] = 0; }
+    for (const channel of Object.values(dsp.outputs)) expect(maxAbs(channel)).toBeLessThan(0.002);
+});
+
+it('discards suspended model and polyphony tails when the player changes banks', () => {
+    const dsp = create({ sampleRate: 16000, bufferSize: 160 });
+    Object.assign(dsp.params, { polyphony: 2, damping: 1 });
+    for (let i = 0; i < 4; i++) { renderStrike(dsp, 2); }
+    dsp.params.polyphony = 0; dsp.process();
+    expect(dsp.getActiveVoiceCount()).toBe(1);
+    expect(dsp.leds.voice).toBeLessThanOrEqual(1);
+    dsp.params.model = 2; dsp.process();
+    dsp.params.polyphony = 2; dsp.params.model = 0; dsp.process();
+    expect(maxAbs(dsp.outputs.mix)).toBe(0);
+});

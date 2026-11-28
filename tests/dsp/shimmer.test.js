@@ -11,6 +11,7 @@ const DEFAULTS = {
     diffusion: 0.75,
     preDelay: 0.15,
     damp: 0.35,
+    lowCut: 80,
     modDepth: 0.25,
     interval: 12,
     shimmer: 0.35,
@@ -141,6 +142,7 @@ describe('shimmer', () => {
             { id: 'diffusion', label: 'DIFF', param: 'diffusion', min: 0, max: 1, default: 0.75 },
             { id: 'preDelay', label: 'PRE', param: 'preDelay', min: 0, max: 1, default: 0.15 },
             { id: 'damp', label: 'DAMP', param: 'damp', min: 0, max: 1, default: 0.35 },
+            { id: 'lowCut', label: 'LOW CUT', param: 'lowCut', min: 40, max: 400, default: 80 },
             { id: 'modDepth', label: 'MOD', param: 'modDepth', min: 0, max: 1, default: 0.25 },
             { id: 'interval', label: 'INT', param: 'interval', min: -12, max: 12, step: 1, default: 12 },
             { id: 'shimmer', label: 'SHIM', param: 'shimmer', min: 0, max: 1, default: 0.35 },
@@ -772,4 +774,62 @@ describe('shimmer', () => {
         expect(used.outputs.outL).toEqual(fresh.outputs.outL);
         expect(used.outputs.outR).toEqual(fresh.outputs.outR);
     });
+});
+
+it('clears sub-band energy more rapidly as the eight feedback high-passes are raised', () => {
+    const lateBass = lowCut => {
+        const sampleRate = 8000, frames = 24000, blockSize = 80;
+        const dsp = shimmerModule.createDSP({ sampleRate, bufferSize: blockSize });
+        Object.assign(dsp.params, { lowCut, decay: 1, shimmer: 0.8, interval: -12, route: 1, mix: 1, modDepth: 0 });
+        dsp.reset();
+        const response = new Float32Array(frames);
+        for (let n = 0; n < frames; n += blockSize) {
+            for (let i = 0; i < blockSize; i++) {
+                const t = (n + i) / sampleRate;
+                dsp.inputs.inL[i] = t < 0.3 ? Math.exp(-10*t) * Math.sin(2*Math.PI*60*t) : 0;
+            }
+            dsp.process();
+            response.set(dsp.outputs.outL, n);
+        }
+        let power = 0;
+        for (let hz = 20; hz <= 40; hz++) {
+            let x = 0, y = 0;
+            for (let i = frames - 16000; i < frames; i++) {
+                const phase = 2 * Math.PI * hz * i / sampleRate;
+                x += response[i] * Math.cos(phase);
+                y += response[i] * Math.sin(phase);
+            }
+            power += x*x + y*y;
+        }
+        return power;
+    };
+    const low = lateBass(40), mid = lateBass(80), high = lateBass(200);
+    expect(low).toBeGreaterThan(mid);
+    expect(mid).toBeGreaterThan(high);
+});
+
+it('lets a frozen tail keep its spectrum across a cutoff sweep, then applies the new cutoff on release', () => {
+    const a = shimmerModule.createDSP({ sampleRate: 8000, bufferSize: 128 });
+    const b = shimmerModule.createDSP({ sampleRate: 8000, bufferSize: 128 });
+    for (const dsp of [a, b]) {
+        Object.assign(dsp.params, { decay: 1, interval: -12, route: 1, mix: 1 });
+        dsp.reset();
+        for (let n = 0; n < 30; n++) processBlock(dsp, { inL: i => Math.sin((n * 128 + i) * 0.04) });
+        dsp.params.freeze = 1;
+        processSilence(dsp, 20);
+    }
+    a.params.lowCut = 400;
+    b.params.lowCut = 40;
+    processSilence(a, 30);
+    processSilence(b, 30);
+    expect(a.outputs.outL).toEqual(b.outputs.outL);
+    a.params.freeze = b.params.freeze = 0;
+    processSilence(a, 30);
+    processSilence(b, 30);
+    expect(a.outputs.outL).not.toEqual(b.outputs.outL);
+    for (const dsp of [a,b]) {
+        dsp.params.clear = 1;
+        processSilence(dsp, 4);
+        expect(dsp.outputs.outL.every(v => v === 0)).toBe(true);
+    }
 });

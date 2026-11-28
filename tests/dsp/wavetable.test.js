@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import wavetableModule from '../../src/js/modules/wavetable/index.js';
 import { createRealFft } from '../../src/js/utils/fft.js';
 
@@ -414,4 +414,107 @@ describe('wavetable module', () => {
             });
         });
     });
+});
+
+it('recalls five distinct studio families and keeps bank CV within the selected collection', () => {
+    const studio = Array.from({ length: 5 }, (_, bank) =>
+        render({ collection: 1, bank, position: 0.55 }).output);
+    for (let bank = 0; bank < 5; bank++) {
+        expect(studio[bank]).not.toEqual(render({ bank, position: 0.55 }).output);
+        if (bank) expect(studio[bank]).not.toEqual(studio[bank - 1]);
+    }
+    expect(render({ collection: 1, bank: 0, position: 0.55 }, { bankCv: 5 }).output).toEqual(studio[4]);
+    expect(render({ collection: 1, bank: 4, position: 0.55 }, { bankCv: -5 }).output).toEqual(studio[0]);
+});
+
+it('rejects sustained bias from fractional HARD SYNC on Studio waves', () => {
+    const dsp = createWavetable({ sampleRate: 48000, bufferSize: 128 });
+    Object.assign(dsp.params, { collection: 1, bank: 0, position: 0.7, coarse: 0.86, level: 1 });
+    let sum = 0;
+    for (let b = 0; b < 750; b++) {
+        for (let i = 0; i < 128; i++) dsp.inputs.sync[i] = 5 * Math.sin(2 * Math.PI * 743 * (128 * b + i) / 48000);
+        dsp.process();
+        if (b >= 375) for (const v of dsp.outputs.out) sum += v;
+    }
+    expect(Math.abs(sum / 48000)).toBeLessThan(0.002);
+});
+
+it.each([false, true])('allocates the shared bank once at worklet import or first offline render (worklet %s)', async worklet => {
+    vi.resetModules();
+    let bytes = 0;
+    const TypedArray = Float32Array;
+    vi.stubGlobal('AudioWorkletProcessor', worklet ? class {} : undefined);
+    vi.stubGlobal('Float32Array', new Proxy(TypedArray, {
+        construct(target, args) {
+            const array = new target(...args);
+            bytes += array.byteLength;
+            return array;
+        }
+    }));
+    try {
+        const {default: definition} = await import('../../src/js/modules/wavetable/index.js');
+        const afterImport = bytes;
+        const first = definition.createDSP({bufferSize: 128});
+        const second = definition.createDSP({bufferSize: 128});
+        expect(bytes - afterImport).toBeLessThan(64 * 1024);
+        const afterCreation = bytes;
+        first.process();
+        if (worklet) {
+            expect(afterImport).toBeGreaterThan(1024 * 1024);
+            expect(bytes).toBe(afterCreation);
+        } else {
+            expect(afterImport).toBeLessThan(64 * 1024);
+            expect(bytes - afterCreation).toBeGreaterThan(1024 * 1024);
+        }
+        const afterRender = bytes;
+        second.process();
+        expect(bytes).toBe(afterRender);
+        expect(second.outputs.out).toEqual(first.outputs.out);
+    } finally {
+        vi.unstubAllGlobals();
+        vi.resetModules();
+    }
+});
+
+it.each([[0, -56], [1, -58], [2, -51], [3, -57], [4, -61]])('suppresses fractional hard-sync spurs in Studio bank %i', (bank, ceilingDbc) => {
+    const size = 8192, syncBin = 173;
+    const dsp = wavetableModule.createDSP({sampleRate: 48000, bufferSize: size});
+    Object.assign(dsp.params, {
+        collection: 1, bank, coarse: Math.log(2300 / 10) / Math.log(1000), position: .5, level: .7
+    });
+    for (let i = 0; i < size; i++) dsp.inputs.sync[i] = 5 * Math.sin(2 * Math.PI * syncBin * i / size);
+    for (let b = 0; b < 3; b++) dsp.process();
+    const bins = new Float32Array(size / 2);
+    createRealFft({size, floorDb: -150}).analyzeCircular(dsp.outputs.out, 0, bins);
+    let harmonic = -Infinity, spur = -Infinity;
+    for (let k = 4; k < bins.length; k++) {
+        if (Math.abs(k - Math.round(k / syncBin) * syncBin) <= 3) harmonic = Math.max(harmonic, bins[k]);
+        else spur = Math.max(spur, bins[k]);
+    }
+    expect(spur - harmonic).toBeLessThan(ceilingDbc);
+});
+
+it('clears pending Studio reset corrections across a reset and a muted block', () => {
+    const options = {sampleRate: 48000, bufferSize: 7};
+    const a = createWavetable(options), b = createWavetable(options);
+    for (const d of [a, b]) Object.assign(d.params, {collection: 1, bank: 4, level: .7, coarse: .8});
+    for (let j = 0; j < 100; j++) {
+        a.inputs.sync[5] = 5;
+        a.process();
+    }
+    a.reset();
+    b.reset();
+    a.process();
+    b.process();
+    expect(a.outputs.out).toEqual(b.outputs.out);
+    for (const d of [a,b]) {
+        d.inputs.sync[6] = 5;
+        d.process();
+        d.inputs.sync.fill(0);
+        d.params.level = 0;
+        d.process();
+        d.params.level = .7;
+        d.process();
+        expect(Array.from(d.outputs.out)).toEqual(Array(7).fill(0));
+    }
 });

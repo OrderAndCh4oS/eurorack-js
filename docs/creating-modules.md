@@ -38,7 +38,7 @@ Core rules:
 
 ## Research Before Implementation
 
-Before creating or modifying a hardware-inspired module, create or update **research/modules/{moduleId}.md**. Do not implement a queue candidate until it is **spec-ready**.
+Before creating or changing any module, create or update **research/modules/{moduleId}.md** with a dated plan for this particular change. Use the existing record for an upgrade, including when the original module is already marked done. Record the current signal or interaction path, musical target, comparison stimulus, public-patch impact, and how to choose between viable approaches. For audio work include the listening passage, measurable failure and representative worklet cost. For a clock or panel change specify the relevant timing or interaction evidence. Follow [Evaluating a module before changing its sound](../research/topics/evaluating-module-sound.md). A new queue candidate proceeds to implementation once its research is **spec-ready**.
 
 Research should include:
 
@@ -78,6 +78,9 @@ Before coding, add:
 - Category:
 - Branch/worktree:
 - DSP model:
+- Current baseline, reference and alternative:
+- Listening or interaction fixture and decision criterion:
+- Public-patch and real-time implications:
 - Params:
 - Inputs:
 - Outputs:
@@ -307,6 +310,7 @@ Required fields:
 |---|---|
 | id | Unique lowercase kebab-case ID. |
 | name | Non-empty display name. |
+| ui.panelLabel | Optional short header for a narrow panel. The sidebar and catalog use the full name. |
 | hp | One of 2, 3, 4, 6, 8, 10, 12, 14, or 16. |
 | color | module-color-one through module-color-twelve. |
 | category | midi, clock, source, voice, modulation, sequencer, quantizer, filter, effect, utility, output, or other. |
@@ -317,6 +321,7 @@ Optional fields:
 
 | Field | Purpose |
 |---|---|
+| insertionDefaults | Optional parameter values for a fresh rack insertion. Explicit add parameters take precedence. Imports, copies and Patch Script use the saved parameter and UI defaults. |
 | css | Module styles injected by the renderer. |
 | render() | Bespoke panel renderer; requires telemetry. |
 | telemetry | Bounded fields, methods, and optional incremental history. |

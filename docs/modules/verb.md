@@ -9,6 +9,8 @@
 
 ## In a composition
 
+For a compressed drum room, send the snare to Dirty at full Mix, patch its outputs into COMP, and blend that return alongside the dry drums. Start with 15 ms of pre-delay to keep the stick audible.
+
 For a sparse melody, leave room between phrases for a long tail. With a busy part, shorten Time and use damping to keep the details of the rhythm audible.
 
 ## Panel reference
@@ -17,8 +19,12 @@ For a sparse melody, leave room between phrases for a long tail. With a busy par
 
 | Panel | What it does |
 | --- | --- |
-| Time (`time`) | Sets how long the room rings after the input stops. |
+| Mode (`mode`) | Hall is the original long reverb. Small places a drum in a short stereo room. Dirty narrows and filters that return for parallel compression. |
+| Time (`time`) | Sets how long the room rings after the input stops. Small and Dirty span 0.12–0.55 seconds. |
 | Damp (`damp`) | Controls high-frequency loss in the tail. More damping gives a darker space. |
+| Low Hz (`lowCut`) | Removes bass from early and late reflections up to 400 Hz. Hall has an 8 Hz input floor. The two drum rooms start at 20 Hz and also block DC on the wet output. |
+| Pre ms (`preDelay`) | Adds up to 120 ms before the first Hall reflection or 60 ms in the drum rooms. The dry attack stays in place. |
+| Mod (`modDepth`) | Gently modulates the late stereo tank. At zero its delays stay fixed. |
 | Mix (`mix`) | Sets the proportion of direct sound and reverberation. |
 
 ### Inputs

@@ -91,7 +91,10 @@ describe('TAPE module', () => {
                 wow: 0.15,
                 crinkle: 0.05,
                 freeze: 0,
-                headMode: 1
+                headMode: 1,
+                transport: 0,
+                recordMode: 0,
+                hiss: 0
             });
             expect(Object.keys(tape.inputs)).toEqual([
                 'audio',
@@ -100,7 +103,7 @@ describe('TAPE module', () => {
                 'feedbackCV',
                 'mixCV',
                 'tap',
-                'freezeGate'
+                'freezeGate', 'inR'
             ]);
             Object.values(tape.inputs).forEach(input => {
                 expect(input).toBeInstanceOf(Float32Array);
@@ -138,7 +141,7 @@ describe('TAPE module', () => {
                 'age',
                 'lowCut',
                 'wow',
-                'crinkle'
+                'crinkle', 'hiss'
             ]);
             expect(tapeModule.ui.switches[0]).toMatchObject({ param: 'freeze', default: 0 });
             expect(tapeModule.ui.buttons[0]).toMatchObject({
@@ -153,9 +156,9 @@ describe('TAPE module', () => {
                 'feedbackCV',
                 'mixCV',
                 'tap',
-                'freezeGate'
+                'freezeGate', 'inR'
             ]);
-            expect(tapeModule.ui.outputs.map(output => output.port)).toEqual(['out', 'clock']);
+            expect(tapeModule.ui.outputs.map(output => output.port)).toEqual(['out', 'clock', 'outR']);
             expect(Object.fromEntries(
                 tapeModule.ui.inputs
                     .filter(input => input.voltage)
@@ -171,12 +174,12 @@ describe('TAPE module', () => {
                     {
                         className: 'socket-column-left',
                         columns: 1,
-                        ports: ['audio', 'tap', 'freezeGate']
+                        ports: ['audio', 'inR', 'tap', 'freezeGate']
                     },
                     {
                         className: 'socket-column-right',
                         columns: 2,
-                        ports: ['out', 'clock', 'timeCV', 'speedCV', 'feedbackCV', 'mixCV']
+                        ports: ['out', 'outR', 'clock', 'timeCV', 'speedCV', 'feedbackCV', 'mixCV']
                     }
                 ]
             });
@@ -631,4 +634,175 @@ describe('TAPE module', () => {
             expect(tape.inputs.timeCV.every(value => value === 0)).toBe(true);
         });
     });
+});
+
+describe('stereo tape transport', () => {
+    it('copies mono into both heads and keeps a cabled silent right channel isolated', () => {
+        const tape = createTape({ sampleRate: 12000, bufferSize: 2000 });
+        configureTiming(tape);
+        tape.inputs.audio[0] = 3;
+        tape.process();
+        expect(tape.outputs.outR).toEqual(tape.outputs.out);
+        tape.reset();
+        tape.onInputConnected('inR');
+        tape.inputs.audio[0] = 3;
+        tape.process();
+        expect(peak(tape.outputs.out)).toBeGreaterThan(1);
+        expect(peak(tape.outputs.outR)).toBe(0);
+    });
+
+    it.each([[0,-1],[0,1],[1,-1],[1,1]])('bounds the final extreme-feedback mean in record mode %i for excitation sign %i', (recordMode, sign) => {
+        const tape = createTape({ sampleRate: 12000, bufferSize: 240 });
+        configureTiming(tape, { drive: 1, feedback: 1, recordMode });
+        tape.inputs.audio.fill(sign * 0.25);
+        let total = 0;
+        for (let n = 0; n < 3000; n++) {
+            tape.process();
+            if (n >= 1500) total += tape.outputs.out.reduce((a,b) => a+b, 0);
+        }
+        expect(Math.abs(total / 360000)).toBeLessThan(0.002);
+    });
+
+    it('plays recorded wet audio at half speed, stops, then rejoins a live silent input', () => {
+        const sampleRate = 12000, size = 120;
+        const tape = createTape({ sampleRate, bufferSize: size });
+        configureTiming(tape);
+        for (let n = 0; n < 300; n++) {
+            for (let i = 0; i < size; i++) tape.inputs.audio[i] = Math.sin(2*Math.PI*440*(n*size+i)/sampleRate);
+            tape.process();
+        }
+        tape.params.transport = 1;
+        tape.inputs.audio.fill(0);
+        let previous = 0, crossings = 0;
+        for (let n = 0; n < 70; n++) {
+            tape.process();
+            if (n < 20) continue;
+            for (const sample of tape.outputs.out) {
+                if (sample >= 0 && previous < 0) crossings++;
+                previous = sample;
+            }
+        }
+        expect(Math.abs(crossings / 0.5 - 220)).toBeLessThan(4);
+        tape.params.transport = 2;
+        for (let n = 0; n < 80; n++) tape.process();
+        expect(peak(tape.outputs.out)).toBeLessThan(0.002);
+        tape.params.transport = 0;
+        for (let n = 0; n < 15; n++) tape.process();
+        expect(peak(tape.outputs.out)).toBeLessThan(0.002);
+    });
+
+    it('calibrates added hiss to −55 dBFS RMS relative to a 5 V peak rail', () => {
+        const tape = createTape({ sampleRate: 48000, bufferSize: 480 });
+        configureTiming(tape, { hiss: 1 });
+        let energy = 0;
+        for (let n = 0; n < 200; n++) {
+            tape.process();
+            if (n >= 100) energy += tape.outputs.out.reduce((s,v) => s + v*v, 0);
+        }
+        expect(Math.abs(20 * Math.log10(Math.sqrt(energy / 48000) / 5) + 55)).toBeLessThan(0.5);
+    });
+});
+
+it('doubles the spacing of transients inside the held half-speed recording', () => {
+    const sampleRate = 8000, size = 80, spacing = 800;
+    const dsp = createTape({ sampleRate, bufferSize: size });
+    configureTiming(dsp);
+    for (let n = 0; n < 300; n++) {
+        dsp.inputs.audio.fill(0);
+        if ((n * size) % spacing === 0) dsp.inputs.audio[0] = 3;
+        dsp.process();
+    }
+    dsp.params.transport = 1;
+    dsp.inputs.audio.fill(0);
+    const hits = [];
+    let previous = 0;
+    for (let n = 0; n < 160; n++) {
+        dsp.process();
+        for (let i = 0; i < size; i++) {
+            const sample = dsp.outputs.out[i];
+            if (n > 65 && sample > 0.8 && previous <= 0.8) hits.push(n * size + i);
+            previous = sample;
+        }
+    }
+    expect(hits.length).toBeGreaterThan(3);
+    for (let i = 1; i < hits.length; i++) expect(hits[i] - hits[i - 1]).toBe(2 * spacing);
+});
+
+it('retains bass through a surface dropout while attenuating treble more deeply', () => {
+    function relativeDrop(hz) {
+        const dsp = createTape({ sampleRate: 48000, bufferSize: 96 });
+        configureTiming(dsp, { crinkle: 1 });
+        let high = 0, low = Infinity;
+        for (let n = 0; n < 1000; n++) {
+            for (let i = 0; i < 96; i++) dsp.inputs.audio[i] = Math.sin(2*Math.PI*hz*(n*96 + i)/48000);
+            dsp.process();
+            const level = rms(dsp.outputs.out);
+            if (n < 75) continue;
+            if (dsp.leds.dropout > 0.5) low = Math.min(low, level);
+            if (dsp.leds.dropout === 0) high = Math.max(high, level);
+        }
+        return low / high;
+    }
+    expect(relativeDrop(500)).toBeGreaterThan(relativeDrop(8000) + 0.2);
+});
+
+it('offers a filtered 4× record path with independent stereo histories and 36 samples of record latency', () => {
+    const sampleRate = 48000, size = 4800;
+    const render = (mode, hz) => {
+        const dsp = createTape({sampleRate, bufferSize:size});
+        configureTiming(dsp, { recordMode: mode, drive: 1 });
+        dsp.onInputConnected('inR');
+        for (let b = 0; b < 5; b++) {
+            for (let i = 0; i < size; i++) dsp.inputs.audio[i] = 3*Math.sin(2*Math.PI*hz*i/sampleRate);
+            dsp.process();
+        }
+        expect(peak(dsp.outputs.outR)).toBe(0);
+        return dsp.outputs.out;
+    };
+    const bin = (data, hz) => {
+        let x = 0, y = 0;
+        for (let i = 0; i < data.length; i++) {
+            x += data[i] * Math.cos(2*Math.PI*hz*i/sampleRate);
+            y += data[i] * Math.sin(2*Math.PI*hz*i/sampleRate);
+        }
+        return Math.hypot(x,y);
+    };
+    const studio = render(1, 10000), classic = render(0, 10000);
+    const fundamental = bin(studio, 10000);
+    expect(bin(studio, 18000)/fundamental).toBeLessThan(bin(classic,18000)/bin(classic,10000) * 0.15);
+    // 10 kHz at 48 kHz repeats every 24 frames; spurious sinusoids land on even-kHz bins.
+    for (let hz = 2000; hz < 24000; hz += 2000) {
+        if (hz !== 10000 && hz !== 20000) expect(bin(studio, hz) / fundamental).toBeLessThan(0.001);
+    }
+    function arrival(recordMode) {
+        const dsp = createTape({ sampleRate, bufferSize:size });
+        configureTiming(dsp, { recordMode });
+        dsp.inputs.audio[0] = 1;
+        dsp.process();
+        return peakIndex(dsp.outputs.out);
+    }
+    expect(arrival(1) - arrival(0)).toBe(36);
+});
+
+it('starts new sidebar instances with the band-limited Studio recording path and loads older patch defaults as Classic', () => {
+    expect(tapeModule.insertionDefaults?.recordMode).toBe(1);
+    expect(createTape().params.recordMode).toBe(0);
+});
+
+it('returns a Studio impulse tail to digital silence without emitting subnormal float samples', () => {
+    const dsp = createTape({sampleRate:48000, bufferSize:128});
+    configureTiming(dsp,{recordMode:1,drive:1});
+    dsp.inputs.audio[0] = 4;
+    let firstRepeat = 0, subnormals = 0;
+    for (let b=0; b<600; b++) {
+        dsp.process();
+        dsp.inputs.audio[0] = 0;
+        for (const sample of dsp.outputs.out) {
+            if (sample && Math.abs(sample) < 2 ** -126) subnormals++;
+            firstRepeat = Math.max(firstRepeat, Math.abs(sample));
+        }
+    }
+    expect(firstRepeat).toBeGreaterThan(.5);
+    expect(subnormals).toBe(0);
+    expect(dsp.outputs.out.every(x => x === 0)).toBe(true);
 });

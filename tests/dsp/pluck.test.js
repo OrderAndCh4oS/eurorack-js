@@ -76,7 +76,9 @@ describe('PLUCK (four-voice plucked string)', () => {
                 pitch: 0.4,
                 decay: 0.65,
                 damp: 0.65,
-                position: 0.35
+                position: 0.35,
+                mode: 0,
+                pressure: 0.55
             });
             expect(pluck.inputs.trigger).toBeInstanceOf(Float32Array);
             expect(pluck.inputs.vOct).toBeInstanceOf(Float32Array);
@@ -105,7 +107,8 @@ describe('PLUCK (four-voice plucked string)', () => {
                 'vOct',
                 'decayCV',
                 'dampCV',
-                'positionCV'
+                'positionCV',
+                'pressureCV'
             ]);
             expect(pluckModule.ui.outputs.map(output => output.port)).toEqual(['out']);
         });
@@ -408,5 +411,46 @@ describe('PLUCK (four-voice plucked string)', () => {
                 expect(input.every(value => value === 0)).toBe(true);
             });
         });
+    });
+});
+
+describe('bowed contact', () => {
+    it('sustains the pitched string under a held gate, then releases with no stranded bow', () => {
+        const dsp = createPluck({ sampleRate: 24000, bufferSize: 240 });
+        Object.assign(dsp.params, { mode: 1, pitch: Math.log2(73.416 / 55) / 5, decay: 0.18 });
+        dsp.inputs.trigger.fill(1);
+        const sustained = [];
+        for (let i = 0; i < 100; i++) {
+            dsp.process();
+            if (i >= 50) sustained.push(...dsp.outputs.out);
+        }
+        expect(rms(sustained)).toBeGreaterThan(0.04);
+        // Autocorrelation near D2 rejects a sustained DC offset or unpitched friction noise.
+        let bestLag = 0, peak = -Infinity;
+        for (let lag = 300; lag < 360; lag++) {
+            let corr = 0;
+            for (let i = 0; i < 8000; i++) corr += sustained[i] * sustained[i + lag];
+            if (corr > peak) { peak = corr; bestLag = lag; }
+        }
+        expect(Math.abs(1200 * Math.log2(24000 / bestLag / 73.416))).toBeLessThan(16);
+        dsp.inputs.trigger.fill(0);
+        for (let i = 0; i < 300; i++) dsp.process();
+        expect(rms(dsp.outputs.out)).toBeLessThan(0.002);
+    });
+
+    it('allows continuous pressure control and rotates through four voices on repeated bows', () => {
+        const dsp = createPluck({ sampleRate: 16000, bufferSize: 160 });
+        Object.assign(dsp.params, { mode: 1, pressure: 0, decay: 0.25 });
+        dsp.inputs.trigger.fill(10);
+        for (let i = 0; i < 50; i++) dsp.process();
+        expect(maxAbs(dsp.outputs.out)).toBe(0);
+        dsp.inputs.pressureCV.fill(3.5);
+        for (let i = 0; i < 50; i++) dsp.process();
+        expect(rms(dsp.outputs.out)).toBeGreaterThan(0.04);
+        for (let i = 0; i < 4; i++) {
+            dsp.inputs.trigger.fill(0); dsp.process();
+            dsp.inputs.trigger.fill(10); dsp.process();
+        }
+        expect(dsp.getDebugState().latestVoiceIndex).toBe(0);
     });
 });

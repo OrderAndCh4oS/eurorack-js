@@ -113,12 +113,13 @@ describe('FORMANT module', () => {
             ]);
             expect(formantModule.ui.inputs.map(input => [input.port, input.signal])).toEqual([
                 ['audio', 'audio'],
+                ['inR', 'audio'],
                 ['vowelCV', 'cv'],
                 ['shiftCV', 'cv'],
                 ['resCV', 'cv']
             ]);
             expect(formantModule.ui.outputs.map(output => [output.port, output.signal])).toEqual([
-                ['out', 'audio']
+                ['out', 'audio'], ['outR', 'audio']
             ]);
         });
 
@@ -140,7 +141,7 @@ describe('FORMANT module', () => {
                 resonance: 0.55,
                 shift: 0.5,
                 drive: 0.25,
-                mix: 1
+                mix: 1, quality: 0
             });
 
             expect(dsp.inputs.audio).toBeInstanceOf(Float32Array);
@@ -174,7 +175,7 @@ describe('FORMANT module', () => {
                 resonance: 0.9,
                 shift: 0.5,
                 drive: 1,
-                mix: 1
+                mix: 1, quality: 0
             });
 
             expect(rendered.rms).toBeGreaterThan(0.01);
@@ -267,14 +268,14 @@ describe('FORMANT module', () => {
                 resonance: 0.65,
                 shift: 0.5,
                 drive: 0,
-                mix: 1
+                mix: 1, quality: 0
             });
             const highDrive = renderRich({
                 vowel: 0.25,
                 resonance: 0.65,
                 shift: 0.5,
                 drive: 1,
-                mix: 1
+                mix: 1, quality: 0
             });
 
             expect(differenceRms(lowDrive.out, highDrive.out)).toBeGreaterThan(0.03);
@@ -430,4 +431,57 @@ describe('FORMANT module', () => {
             });
         });
     });
+});
+
+it.each([0, 1])('preserves the stereo image and right jack normal in quality mode %i', quality => {
+    const dsp = createFormant();
+    dsp.params.quality = quality;
+    fillSine(dsp.inputs.audio, 420, 3);
+    dsp.process();
+    expect(dsp.outputs.outR).toEqual(dsp.outputs.out);
+    dsp.reset();
+    dsp.onInputConnected('inR');
+    fillSine(dsp.inputs.audio, 420, 3);
+    dsp.process();
+    expect(rms(dsp.outputs.out)).toBeGreaterThan(0.01);
+    expect(rms(dsp.outputs.outR)).toBe(0);
+});
+
+it('re-enables Studio silently after an idle interval in Classic mode', () => {
+    const dsp = formantModule.createDSP({sampleRate, bufferSize: 128});
+    Object.assign(dsp.params, {quality: 1, drive: 1, mix: 1});
+    let phase = 0;
+    for (let block = 0; block < 260; block++) {
+        if (block === 60) dsp.params.quality = 0;
+        phase = fillSine(dsp.inputs.audio, 1000, 5, phase);
+        dsp.process();
+    }
+    dsp.inputs.audio.fill(0);
+    for (let block = 0; block < 500; block++) dsp.process();
+    dsp.params.quality = 1;
+    dsp.process();
+    expect(Math.max(...dsp.outputs.out.map(Math.abs))).toBeLessThan(1e-6);
+});
+
+it('rejects the 3 kHz foldback of a driven 15 kHz tone in Studio mode', () => {
+    function foldedAmplitude(quality) {
+        const rate = 48000, blockSize = 128;
+        const dsp = formantModule.createDSP({sampleRate: rate, bufferSize: blockSize});
+        Object.assign(dsp.params, {drive: 1, resonance: 1, vowel: 0.5, quality});
+        let a = 0, b = 0;
+        for (let frame = 0; frame < 9600; frame += blockSize) {
+            for (let i = 0; i < blockSize; i++) dsp.inputs.audio[i] = 5 * Math.sin(2 * Math.PI * 15000 * (frame + i) / rate);
+            dsp.process();
+            if (frame < 3200) continue;
+            for (let i = 0; i < blockSize; i++) {
+                const phase = 2 * Math.PI * 3000 * (frame + i) / rate;
+                a += dsp.outputs.out[i] * Math.cos(phase);
+                b += dsp.outputs.out[i] * Math.sin(phase);
+            }
+        }
+        return 2 * Math.hypot(a, b) / 6400;
+    }
+    const classic = foldedAmplitude(0);
+    expect(classic).toBeGreaterThan(0.1);
+    expect(foldedAmplitude(1)).toBeLessThan(classic * 0.012);
 });

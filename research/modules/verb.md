@@ -218,3 +218,35 @@ const scaledDelay = Math.floor(baseDelay * rateScale);
 - [2hp Verb Manual](https://www.twohp.com/s/Verb_Manual.pdf)
   - 2hp, accessed 2026-07-30. Primary source for stereo jack behavior: IN L
     normalizes to both outputs only when IN R is absent, with 10 Vpp audio I/O.
+
+## Implementation Plan for 2026-11-28
+
+**Wet-path DC, then room voicing.** A +0.25 V constant into both channels at Time 1, Damp 0.5 and full wet produced about +4.39 V per output after settling. Reproduce with both signs, log the input to each comb, the early feed and the wet return, then follow the bias with silence. Compare blocking DC on injection with low-frequency damping inside the feedback loops. Choose the fix that removes persistent bias and keeps the measured bass decay and the first reflections closest to the saved patch. Verify the target at the final output and listen on *Last Train* and *Fracture 168* r1. [Baseline, windows and public evidence](../topics/dsp-upgrade-review.md#3-low-end-in-the-two-reverbs)
+
+Treat adjustable musical Low Cut, pre-delay and stereo modulation as a second listening comparison. On an isolated snare, identify the first wet sample at zero and added pre-delay. On an impulse, integrate squared response backwards in octave bands and fit the section 5–25 dB below the start where it clears the noise floor. Record early arrivals, left/right decay and mono return. Listen for flutter and metallic repetition at the end of the tail. Keep pre-delay and modulation neutral for old patches. A longer diffuse room is useful only if the next kick remains distinct. [Schroeder, integrated decay measurement (1965)](https://labrosa.ee.columbia.edu/~dpwe/papers/Schro65-reverb.pdf)
+
+### Implementation results, 2026-11-28
+
+The wet input now rejects DC before the early taps and the late comb feed. At 48 kHz/128 frames the signed ±0.25 V, 10-second fixture measured ±0.000203 V mean, 0.000243 V RMS and a peak below 0.0008 V over the last two seconds at maximum Time. The original +4.39 V wet offset fell below the 2 mV acceptance threshold. The musical Low Cut starts at 0 Hz with an 8 Hz protection floor. Pre-delay covers 0–120 ms. In the 10 kHz impulse test the first left reflection moved from sample 110 to 510 with a 40 ms setting, with the following reflections delayed equally. The modulated read heads move only the late combs, reaching 1.2 ms excursion with quadrature stereo phase. The 78 strict-voltage scenarios and six 60-second stress runs passed. [Room timing, bass and feedback tests](../../tests/dsp/verb.test.js) · [Long-duration stress fixture](../experiments/effect-bus-stress.mjs)
+
+### Non-finite excitation recovery, 2026-11-28
+
+A single non-finite sample could poison the wet tank indefinitely. Treat non-finite input as 0 V before updating the new per-channel input filters; verify that a subsequent impulse excites both returns normally.
+
+The stereo impulse recovery regression now passes after NaN on L and infinity on R. Both early and late wet paths receive the finite samples.
+
+## Drum rooms · Implementation Plan (2026-11-28)
+
+Lexicon describes the contributions of early reflections, size and diffusion in its PCM 80 spaces. Alesis describes its small programs for percussion and shows the parallel mixer hookup. These motivate an original short stereo room and a narrower, bandwidth-limited parallel return. Neither manufacturer specifies an algorithm called Pig Circuit. The 8 kHz cutoff and the 120–550 ms midband RT60 are design targets for this rack. [Lexicon PCM 80 manual](https://umlsrt.com/wp-content/uploads/Studio%20Documents/Lexicon_PCM80_Reverb.pdf) · [Alesis MicroVerb II manual](https://snw.lonningdal.no/alesis/microverb/Alesis%20Microverb%202%20Manual.PDF) · [Alesis MicroVerb 4, parallel routing](https://www.alesis.com/rscdn/981/documents/microverb4_manual.pdf)
+
+Extend the existing 4 HP effect in place. A saved Mode switch adds Small and Dirty after the existing Hall at 0. Preserve all six knobs, stereo audio jacks, Mix CV, LED and Hall timing including 120 ms pre-delay. Use a sparse early-reflection cluster feeding a four-line unitary feedback delay network at host rate. Calibrate each delay's loop gain from the requested RT60. Give Dirty a darker, denser center with distinct left/right reflections. Slew controls over 8 ms, cap room pre-delay at 60 ms, high-pass tank excitation at 20–400 Hz and DC-block both wet returns at 10 Hz. Check stereo and mono impulses, onset, decay slope, bandwidth, automation and 60 s stability. [Julius O. Smith, feedback delay networks](https://www.dsprelated.com/freebooks/pasp/Feedback_Delay_Networks_FDN.html)
+
+### Independent desk-path verification plan, 2026-11-28
+
+Fit a Schroeder backward-integrated energy curve from −5 to −25 dB on each stereo impulse after an octave-band filter centered at 1 kHz. Compare Time endpoints at the default damping and both room modes. A pole inside every feedback pass can shorten the actual decay relative to the nominal loop gain. Measure octave transfer, mono fold-down, bypass and the first block following an inactive-room reset. Stress repeated mode changes, asymmetry, DC and quiet tails for 60 seconds without changing Hall recall.
+
+## DSP Audit (2026-11-28)
+
+At 48 kHz, each 1 V stereo-normalled impulse was filtered around 1 kHz with two band-pass sections (Q 1.414). Backward-integrated energy between −5 and −25 dB gives the extrapolated RT60. At maximum damping the first-order feedback loss shortened the left-channel 550 ms target to 419 ms in Small and 427 ms in Dirty. The revised feedback filter uses a second-order Butterworth response at 3.04–19 kHz. Its midband loses less energy per round trip. The shortest loop gains also account for the early-reflection cluster. Across both channels and three damping settings, the measured short, middle and long settings were 110–128, 296–358 and 514–556 ms. Interference between stereo modes produces a spread in narrowband estimates. Dirty's summed-channel response relative to Small measured 0.00 dB at 1 kHz, −0.20 at 4 kHz, −3.01 at 8 kHz, −10.00 at 12 kHz, and −19.14 at 16 kHz. [Schroeder and bandwidth fixture](../experiments/studio-bus-rooms.mjs)
+
+A 4.99 V dry input originally returned 4.923 V in both new modes. The dry endpoint now passes the original sample, including after Mix automation settles. A malformed Mix CV sample is ignored in both sides of a mode crossfade. The 48 kHz/60-second stereo mode and automation run reached 3.732 V peak, passed the bipolar constant-input DC trials, produced zero subnormal samples and reached digital silence. Hall-only regression matched 1,128,704 pre-flagship stereo output samples at 44.1, 48 and 96 kHz. [Bus stress fixture](../experiments/studio-bus-stress.mjs) · [Focused regressions](../../tests/dsp/verb.test.js)

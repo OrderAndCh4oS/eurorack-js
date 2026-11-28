@@ -2,16 +2,16 @@
 export const TEST_PATCH_PREVIEWS = {
   "Test - VCO Only": {
     "light": {
-      "key": "8aec6c338c770301dfcdcc19d580e1c895aba65ab01cbeec15d576dfbd42dbda",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "8d5b85e82d0f2e073f93745141286c0835e758edc4292e8fb4832b7bb1f3dc7e",
+      "rendererVersion": "rack-industrial-v5",
       "file": "4a627df42965ad12bab77fe90ec68639a88b8b7fdd8a1f079cda03c48baa2e01.webp",
       "width": 211,
       "height": 406,
       "bytes": 12630
     },
     "dark": {
-      "key": "6163022efbfaa0013857a6d42298c07b96440d87a39a969c92afc0968097eb0a",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "152d3764c7b7e41447d0669a631f69b9d614201e5a69c73c2525c0dd4dc34960",
+      "rendererVersion": "rack-industrial-v5",
       "file": "d6853fa7ad77bc4803be54caea29e27fdb125555100dae254531b66e12ea98a3.webp",
       "width": 211,
       "height": 406,
@@ -20,16 +20,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - LFO → VCO Pitch": {
     "light": {
-      "key": "0068d3ad41d86357deb619863b130e92c7b15a45bbde244a2cd394ca8f163897",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "ebd07388ca86ed378c046052de25063ea1e93d498981f18c086da2d721ddfd97",
+      "rendererVersion": "rack-industrial-v5",
       "file": "1d260e3ffb1f5b5fb0439a5153b168396f9b1818f578f4c2b36ef3237de8d3e1.webp",
       "width": 283,
       "height": 415,
       "bytes": 16204
     },
     "dark": {
-      "key": "eea5433f7f51d30934478e206ed7c67343e6c180c05e9bf3b831563516adc26b",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "67599a8b473ed7beb9963aaf07770bcdbcb57cb48cfde482547c7e448d54f6b3",
+      "rendererVersion": "rack-industrial-v5",
       "file": "917f4d63977a4858c6fb610d43c595d1c91514b87cc0bcf861deef6f95d77d0b.webp",
       "width": 283,
       "height": 415,
@@ -38,16 +38,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - VCF Resonance": {
     "light": {
-      "key": "ecf727373a9354ce27d5f21d5b0223b569e1c6cbd0276615c5ddce297edfb607",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "c43531d95fa0dae81da5353268cf761316da12e5ee24b18422324635165559cd",
+      "rendererVersion": "rack-industrial-v5",
       "file": "06da39286bfe3cf63b86181a81f92cc50de1e8da1ed64f3eb0da29765254d91c.webp",
       "width": 355,
       "height": 415,
       "bytes": 20920
     },
     "dark": {
-      "key": "514f97ca9b7e8d14e1f273eebb4209c53abd423bd306cb91a096b05f1f07a1f4",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "1ddac9b590127ba3245a1904fc86723634aa5663112589585bf3f76abd044455",
+      "rendererVersion": "rack-industrial-v5",
       "file": "17d2c5764b33d2f56d2279d7e3cdc9273607c41b2738ae9df31d507f43c0085a.webp",
       "width": 355,
       "height": 415,
@@ -56,16 +56,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - ADSR Envelope": {
     "light": {
-      "key": "18912018a681e5d638dad249603ad92c28025767a08e7e10c0d24362ef4f8472",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "675cab0b3173fba0e463461245ffbdb3df97585a51b46199c84b452e758a2c8d",
+      "rendererVersion": "rack-industrial-v5",
       "file": "05a06f39a4cc785b6a69c8c099eb899b7c67829f080967c5bda8f4f3b930a180.webp",
       "width": 355,
       "height": 435,
       "bytes": 22404
     },
     "dark": {
-      "key": "ea54fac249c51dcb78d3315dc590a1cee1efc7fc46f48e9707a5acfcbfff553a",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "ca4dca9884f90a216180edc18c5b34db5e0f61db5541f2178a82caaff4dbd22c",
+      "rendererVersion": "rack-industrial-v5",
       "file": "4faf1451cb97287d3301e4e84845bdb8b85eb08bf1cae9667fb8af7bff8d7d11.webp",
       "width": 355,
       "height": 435,
@@ -74,16 +74,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Noise Output": {
     "light": {
-      "key": "ccb6d650ac2b1ae6766e5f437172977e02c53b6c780f51c735c1b6085cf1c13a",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "c6994085e103159db8edcde2b4cedb097520a3101388a0146cb4db22c6625e80",
+      "rendererVersion": "rack-industrial-v5",
       "file": "1ed291992ef532f5924765ccffef222d2558f52cd21d33882d93c4d19d13fc4e.webp",
       "width": 175,
       "height": 406,
       "bytes": 9614
     },
     "dark": {
-      "key": "b7fcd90dfcdb60bd55118afc8913873232424011dc36bbdf1c1df08e924deb82",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "efed3225368f5b0cb4b64cfdcf92e509f463b06a24df3ee4c79b50fcb8d87919",
+      "rendererVersion": "rack-industrial-v5",
       "file": "291ffd13a84b2670a0bf198ed363bf5435deed56c42c2d1d16f2e546a11cb3b1.webp",
       "width": 175,
       "height": 406,
@@ -92,16 +92,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - S&H → Pitch": {
     "light": {
-      "key": "e05e60312982654daaf218008737ac78e2ddcdfec3b82dacc9203a7b41507630",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "53e6d62919d4a89157715c076d10162f411f1f8136b9313e5988705fb9f94890",
+      "rendererVersion": "rack-industrial-v5",
       "file": "3b8c04a9af1b2f49cc18dc8669903153a49a0f55f7682a9500fed4fdbd6837c8.webp",
       "width": 355,
       "height": 415,
       "bytes": 21566
     },
     "dark": {
-      "key": "4e18ec02aba91454f84823746e90524190169c459ccba0ca3aa1a699d382dda3",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "c28fd1bbef042518a54f3a530bd0fa2cbd552f7529a31d8a10a73c68be8f671a",
+      "rendererVersion": "rack-industrial-v5",
       "file": "7bdec1f834ffa7a2a2b825c9bef10f1f0a9345aa93ad0cf1e93021a510f0da91.webp",
       "width": 355,
       "height": 415,
@@ -110,34 +110,34 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Clock Divisions": {
     "light": {
-      "key": "320fd99f6baf28e5ae5d535d53353f568fe9b03d565f600d51f9e8c50db77dc6",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "79d1dacd7970127cdd9a81f156df075d356d421ed1412bb514d7173c08498c3b.webp",
+      "key": "bdd4123acfd946a29a8598928ff1362a9ee27ecd3fcdff436831ad2fa33945f8",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "803eaf9e6d0f09509397a4f0afbc96954ccc147bea035641ace66e2fd8780d38.webp",
       "width": 373,
-      "height": 428,
-      "bytes": 24230
+      "height": 420,
+      "bytes": 24494
     },
     "dark": {
-      "key": "72a28b99328f57971486dd50468d61b2c9de5512caf4573178cf1d3acbd143ee",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "284917c1849de632af44a2d26f1992ebe65638c32b787eccb5a00c79734438e6.webp",
+      "key": "185cafaf0ef6da574e1625cb1ad053a764df79b822bdbf6d76c7342ce96c49c7",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "eb03b35c5e0cd1a0d2ddae4dfaa441aa0d46d73bd70398fe87c4b6f6ceb16f17.webp",
       "width": 373,
-      "height": 428,
-      "bytes": 23826
+      "height": 420,
+      "bytes": 23682
     }
   },
   "Test - Quantizer Scales": {
     "light": {
-      "key": "bc03c944323ae9c0e65d67a3c26f84120a6727397cac3c23e014a436aa83decd",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "48282b0853657421d841b97615a80b884c8f8be2a5bc5d16010175eeadc21bd3",
+      "rendererVersion": "rack-industrial-v5",
       "file": "517ec102779f4c67115af4123afc8fd637467591cd3c3dbb89c153c9a7edc2c2.webp",
       "width": 355,
       "height": 417,
       "bytes": 20474
     },
     "dark": {
-      "key": "b2ccbddac3359625b843c6d9e84e88bbfffb13f5e1daa316a36adb025d8e4984",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "65372594daa71151dda58593c4554fcc305c061a08d9d5d7ea5ad88bdc67b0db",
+      "rendererVersion": "rack-industrial-v5",
       "file": "653cb696e23163e7e87d7797aa09cb17d52b6b8a8f35abf5d26cef87e22195a8.webp",
       "width": 355,
       "height": 417,
@@ -146,16 +146,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Arpeggiator": {
     "light": {
-      "key": "55e24584621781e53afbafc130f339b2a75a868bdde68a0e384a4b14842e4bb7",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "324b32e786808e4fa2126181543736c6779b7ebcd388e10aa5e49bddb24ede3f",
+      "rendererVersion": "rack-industrial-v5",
       "file": "59dd20e4cc8fc48008d925a6d5898ba1377054eb4d0e8d5e21a6cb79db8cd906.webp",
       "width": 427,
       "height": 436,
       "bytes": 27862
     },
     "dark": {
-      "key": "0405a2f1150e782c5790f1cc47fd1fa2aff85b5f42db231ea5405f9f7af88486",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "f2b577acb784f94fe7a9e7e01e23ac5a75a501897047cc4711b9157fa9cf8b7f",
+      "rendererVersion": "rack-industrial-v5",
       "file": "f30b938cba4b19bcaab4814a26957d5d34bfb82e2879866d3da3de6fcb23292b.webp",
       "width": 427,
       "height": 436,
@@ -164,16 +164,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Scope Sine Wave": {
     "light": {
-      "key": "0ec84df613491a3e8a9fbb1dffe24d6193577d17ae8fc684e8a4557c430d6eda",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "d013027e0fcc4a7f3de4adb698e4bc08769f504ff0bee6b6c966ee350555f22c",
+      "rendererVersion": "rack-industrial-v5",
       "file": "bcd1a5db776093c440093731a2a6230419816dfedac8ba993160e04c77581cec.webp",
       "width": 499,
       "height": 461,
       "bytes": 20970
     },
     "dark": {
-      "key": "117ac06a3982c3771d5ceb41b362e0237750544f607a96f295cfdc60e4295993",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "427bb749d32bd690af2271995e7063250d8e8343bd0c767300b9e814dca42507",
+      "rendererVersion": "rack-industrial-v5",
       "file": "719d1cf10df38b5cb227529e25666545e73bff9b419221d0705b1927eaa97182.webp",
       "width": 499,
       "height": 461,
@@ -182,16 +182,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Sequencer": {
     "light": {
-      "key": "7e70079858c8da18341e3b9db8b3077699356233661ace339a2ca692a2c2bc1a",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "553a497430cd8fcce48793dd5c9e51f81ebf0505f01839ccfbaa4c5d2def1fcd",
+      "rendererVersion": "rack-industrial-v5",
       "file": "92a851943b7857acd92e0300de539f31994d213098b6018dfb7565270c1475b4.webp",
       "width": 535,
       "height": 461,
       "bytes": 35832
     },
     "dark": {
-      "key": "8c9e9d6df422d6d7b9dbe2375e4f8e75d8294ab6f815f37a199a9546ac605b8f",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "d5b3d8717914d6d5329daf7db00644a053a56349f9d0d0568860df81cd4fa046",
+      "rendererVersion": "rack-industrial-v5",
       "file": "1d18e8acb28edc4a7fb1ee79b189cdfc78f37360afd827ced3a22c61c6d706f3.webp",
       "width": 535,
       "height": 461,
@@ -200,142 +200,142 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Probability Sequencer": {
     "light": {
-      "key": "e28e07a4237ed57639fcfb91f648efa7a4193c9c5891eb08dcfc1da07cb91f44",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "5f78fca7e376d52848ae673019860a597af2834d592f3fc96c58bc1e267c37d2.webp",
+      "key": "b6898f33648c0f44ef5ab03a86dc09070a146d1edf108e573f5f053dd60049e2",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "fe80fbead3d92ce2d77a11f8c2794a1a87e296e5f9febf06abb560886588f4ee.webp",
       "width": 640,
-      "height": 392,
-      "bytes": 26082
+      "height": 394,
+      "bytes": 26240
     },
     "dark": {
-      "key": "723e3ced6af0419a15b198e0c5544bf6dd5eeea858b7b9db293daab5a2926e72",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "b951de5276d0a170058b704807bf46ef0bcd159743652f6d294cf91debd60333.webp",
+      "key": "24f641f68d33e191aa1a9837d02f76fde173c03121dae4c329845e5ffeac0895",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "83e86d8989e33be58434eb96817ffd7dc4e9746eb897ce15bf9c531c5ffd6b56.webp",
       "width": 640,
-      "height": 392,
-      "bytes": 25722
+      "height": 394,
+      "bytes": 25832
     }
   },
   "Test - Four Track Gate Sequencer": {
     "light": {
-      "key": "2ea378a23ad2e54e69218e3fd2f391b6ac83204bbd6f155e6b9f42f9e4f35476",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "0805ec3e5283ac965143a36a517003ddac1ce73dd335d4bc9e7e35b9986fc09a.webp",
+      "key": "7ec2ba58f8a03babf439cfbebda748c4754d4f43db9b74976f4bc9d92c9f7cc4",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "c58237ad7893b37731930ea8200d3145c9e2ef42be562f3a264d02a14eef35fe.webp",
       "width": 640,
       "height": 446,
-      "bytes": 38084
+      "bytes": 40470
     },
     "dark": {
-      "key": "484b2396929fbc87a672e1d9256fafdf769f5fb81ed5d4cd4b124b7c7545a154",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "28720b50f02b71333d067ad8147b60dcff24a789c7110b07e43fd6d1a7c64a99.webp",
+      "key": "fa0f7666069c34f5bcb7d75e42adab2ebe6ff5af60ca56eb2d070afd7a8035d4",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "8c7bc6e698649d93e68731471974deaf5f633967604eb855f1e309d24ba54864.webp",
       "width": 640,
       "height": 446,
-      "bytes": 36986
+      "bytes": 39260
     }
   },
   "Test - Fold Percussion": {
     "light": {
-      "key": "ff92433d84bcf0fc6a85ec104fb6bb3e4a935b5192e60ec39402b18791e79514",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "0e84562f3f0790374d5ea595a7395eb999e9954364d91cab6e45ecedacd90061.webp",
+      "key": "d5c4ba3a1eeb09bdd17c7f9e0ccbd2d5df82f784537ba170e35b2120ef2b8579",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "44935c0f78f5cdf9c816c7d438a0586266911235334e5b6d1d92995d22b9b312.webp",
       "width": 499,
       "height": 455,
-      "bytes": 25024
+      "bytes": 25384
     },
     "dark": {
-      "key": "8ab605049b0dbd1f5a27afbc9a203e76f4ebd7ec8d5ce5670e789e8da8bac146",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "14eff561e94a73262fde311926782861d99606d0efa2aeb0bd26fa94f1e44426.webp",
+      "key": "6b5733e4207339bf093cc71fabe7c32dc0e05e4d1d855a9d90879850344dd1a4",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "a0a72329170636bf583559e609043babeec9ff5b91c93df24a5291a14474c61a.webp",
       "width": 499,
       "height": 455,
-      "bytes": 24212
+      "bytes": 24670
     }
   },
   "Test - Stereo DJ Filter": {
     "light": {
-      "key": "86e93681c83396bb237e04cb413598fb01c9b0ac3d81b4e80cd0f6752e76ce9b",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "08b2fb267df15c7c45417afbcd0a7ee16525e3c42044af722e42080a83d46f8c.webp",
+      "key": "d938fc36121d94195c1653f9a922fe39166da4d6833c4e7715e59abd31f42e11",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "7d5b364b4410f668991a64caee74cb244877dedfaf2a10b21ba579a267099b54.webp",
       "width": 640,
-      "height": 433,
-      "bytes": 36938
+      "height": 410,
+      "bytes": 36634
     },
     "dark": {
-      "key": "16d005668ec12f538995941e05f4c45cb4cb3b2a5a58f2f2805aae6c7c44f1a3",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "2092f7d324299022353a038185c17fed2207f06fc413c928628f112520aeb69c.webp",
+      "key": "bbacdfe51ee26826640891d233e93c444412fcb4c949eeabb501e8610272ec7a",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "4ff97928f919aedb9e9b3c105296b1cde5ba5c9dcfdd3a32c7a2a0590d8c72bc.webp",
       "width": 640,
-      "height": 433,
-      "bytes": 35150
+      "height": 410,
+      "bytes": 34880
     }
   },
   "Test - Slice Sampler": {
     "light": {
-      "key": "7b4f96f69237b8484ee0fedf07084cbdd1cd6bc355321345dfe45c87a793603f",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "975525ef61c3d8156745c8eebf55e8fbe9d823e2b9ad72dc9418150c2a28f763.webp",
+      "key": "5293ebf9bdeaf575eb014134aaab5b4e9e3732124c528819acfe54520c31fd46",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "709a079469e3d02875d241bdeed940ac26cd6911434fabc8073d9378872617b7.webp",
       "width": 463,
       "height": 418,
-      "bytes": 25634
+      "bytes": 27096
     },
     "dark": {
-      "key": "3eb2999317dcbfa9214f2a5c58f8d9377b1f0eb2f502541ddc51e2152c07c026",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "fe6b5a87f09a2fc2ad848ea8878ac066475edb76a5a0b3ce9694ea0658c410fe.webp",
+      "key": "011f054e1273b288a6bd587add7abc87aeaf6a138702b5a29f8b5a7af01f4dee",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "f2372879746a7b3e0a160c9531c472da954ab01ed124188afdc1f7a7ebed7d15.webp",
       "width": 463,
       "height": 418,
-      "bytes": 25006
+      "bytes": 26744
     }
   },
   "Test - Performance Mutes": {
     "light": {
-      "key": "5d7721aa3144b9bdf054d72783b7b905be2ade0d1459ff501b836a4f433b36c3",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "5755034f068131de702817a62b772faefa28cf01dd71530902e21b86b35af3e5.webp",
+      "key": "fb403b4f654210dea0d47e4365ae711f45cd8c8303f972a44d86e45c9b7f2c00",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "0e21b7bee41479e3a7dce4303cd0592fc6091e731cf48a489a0018ae8df7d748.webp",
       "width": 625,
-      "height": 448,
-      "bytes": 37478
+      "height": 447,
+      "bytes": 38000
     },
     "dark": {
-      "key": "54163e35dd19ce80defca5d6502170259fd809d91e714d8a94f6e74b825997dc",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "2ef0275f3f907f9473b03a14b7842b707f69997bf45ac915501f4ad459cea0e2.webp",
+      "key": "bb35e6fde1adbf341e6f18174e9caa165188f8a75548be5ca67df151ee3f6cb2",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "16b9a36f467fbb14c8cdde1e0b349c5f5a5255232f9f5323de227ea3356ae9b6.webp",
       "width": 625,
-      "height": 448,
-      "bytes": 36416
+      "height": 447,
+      "bytes": 36838
     }
   },
   "Test - Spacer Prints": {
     "light": {
-      "key": "6cf8efd51276eefeb77487ab6ee728752d943f2bf8b5d92fe27c6dfe6d887ae4",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "cb20812cd6a8baeeed1bcbf46cffc2e73fe5bc126f6d67dd46cd453a6954de0e.webp",
+      "key": "889f5b02f7a2dfe81e01c552a69134efbb518dcb0ccf6120414a451a52429052",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "2720e085d74c9f9dc79eb07461b94ab4f10bb756047e5cd1e16741a8ae415f30.webp",
       "width": 640,
       "height": 289,
-      "bytes": 42918
+      "bytes": 42914
     },
     "dark": {
-      "key": "76b3c44c42ab1dd2fb4784e3f5f3c2807d5a414163cc30113a8db94c8cab35d1",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "946529f7adc3f3d7e2869e57b5ffbee2e8f3fdadbf3aa8dd0f657d55b3ffd93e.webp",
+      "key": "456a97f3ec8c0e75af60fd1e9127c10e5f30becdfc72ec85bbd42c89b9134488",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "c117f7ac0bf714335c61923b42bc010fd0b43b671aea2ab58d555632840f4f00.webp",
       "width": 640,
       "height": 289,
-      "bytes": 39618
+      "bytes": 39606
     }
   },
   "Test - Sequential Switch": {
     "light": {
-      "key": "e313f7d014a5e31442eded5c73b72b9f213ec12cdf5b3b962aa46cf18c57d282",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "dac5e048e6785ec642c17c215a38f75f991c7fe081b23626cf713f894f579bb1",
+      "rendererVersion": "rack-industrial-v5",
       "file": "818ac399727b8bb48fd7d68071a9a285f394e6445e9fab27e535f1405dd8014c.webp",
       "width": 391,
       "height": 425,
       "bytes": 25226
     },
     "dark": {
-      "key": "afff4b0203ad0db9ec26aaf4d4a4382da74b915c13d52e8a4b024b900cd5234b",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "784ddeb9be96af1d54d3c90c4692055f29e371d0d6a1557ab7cc2b48d215657f",
+      "rendererVersion": "rack-industrial-v5",
       "file": "6550d73769e97e0e276c9c0a908ab04c2a1d974bbff3cbfe016ea58c6f5decbf.webp",
       "width": 391,
       "height": 425,
@@ -344,106 +344,106 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Euclidean": {
     "light": {
-      "key": "df1c62ea17d4b14fad3fed1d2dbe8b0f6f327f0e74052b3c8ef4e9cacf00c08c",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "41779d19ce3b7cc4398efbbc1d7f84c23834da97c5c71c3dc33187e0881540c1.webp",
+      "key": "f8878dd00c4001bf50b680942195ceed972b2c4a2b8700f8e2451e87f893f57f",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "8c57dc00b30a45a83716502faf1418751db6a562afeccfef7face7eb24c6b18b.webp",
       "width": 247,
-      "height": 410,
-      "bytes": 15136
+      "height": 405,
+      "bytes": 15554
     },
     "dark": {
-      "key": "9acfbfff1fa67e200be9a0a965ee19f9a0d229420932129c7d132a949298545d",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "282c67e05d2d1066d06846d811a48c26a6c413cdb12b4e31375718146a92e082.webp",
+      "key": "324060dc0c213607aa5467b918febc5ceb96555ee13ed3a62169f2fb96ba1939",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "755cc2f4b583371490246ff4a8482b03117b08d16f5df0ec48dc89a8f4331f05.webp",
       "width": 247,
-      "height": 410,
-      "bytes": 14948
+      "height": 405,
+      "bytes": 15042
     }
   },
   "Test - Changes + Cascade": {
     "light": {
-      "key": "43183102b924217c0aa7a29b0853e88c6ad68394203428050c057bd93b6e8703",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "03d25d5e707f1cf1af634a7db27115326e246a49c791866a948d04695b9d09f6.webp",
+      "key": "a97b59b5df8b734cc9ad07a64e8b5983ade44331a133809ac3251ed8f088e3aa",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "8a61aa5bfe9c8507ae6ac332af33a29c83f4b550b0cb1b18ff2200f2704c684c.webp",
       "width": 640,
-      "height": 458,
-      "bytes": 38092
+      "height": 454,
+      "bytes": 37764
     },
     "dark": {
-      "key": "63fb1c9f3874214d51ced696930ae472ba1c8d2531013a8e1f411ebb43ab157a",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "096ca00e8e7fefa7aa28a00200365347e3cadf8c7dade574e71799ae7919f0a9.webp",
+      "key": "345e7f92697b9b03ee69baedb9659af5987fadf1bdd4ab1690afa13b5e7fa016",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "c68d4236b6f9647630fd9e370b61eb665aa7a070813bf1ab1e7e162c90d4bd68.webp",
       "width": 640,
-      "height": 458,
-      "bytes": 36444
+      "height": 454,
+      "bytes": 36446
     }
   },
   "Test - Refrain": {
     "light": {
-      "key": "4e0963479e35e2a220671eeeb47baf5d456806fe161946eded724cbb205a25dc",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "e0ec32ea370b02fe6d803aeb2f54bac1b27e6d00ef8de33d127f7650bfca788f.webp",
+      "key": "e4e4a49771a369cd2d47885ea9c60ffce92ed2366446bd75e29faa0475320fed",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "f23b5d2fed52e7f492dfb3beb5687cae3501b40d6f2ad4c560ce7de1a645c19d.webp",
       "width": 457,
       "height": 480,
-      "bytes": 43310
+      "bytes": 43580
     },
     "dark": {
-      "key": "878c0a738864a423ef72d3a7d7bd508c574988570a5e9eaf3908c13cae8c8c45",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "8a73ea5827c1f04fb041d52b9b8be307168a58f204370e3e652360820ababa5f.webp",
+      "key": "30ebe7b14f5dd267015142ddd7b18453045e584abe78cf150f2db0ad526ec150",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "bac9a2a1b91297d95bec6136bcd86581a306a4b7d2f94f01c635aed447d41dbb.webp",
       "width": 457,
       "height": 480,
-      "bytes": 43072
+      "bytes": 43296
     }
   },
   "Test - Swing": {
     "light": {
-      "key": "203adb3bb43e85f79a3d760c28e3370ae34ff61baca9ab07c087130319d5aaa7",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "2ba54fcc9a16f77fca9ec7e20518ec6b662d5cfb4f93bae02438e8081b541a11.webp",
+      "key": "6d3cb89e1bd4b88eaca1cc203cc369b69221e27cbfa86404bbe93dc7d447602b",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "519578693991e0c2d9396415dc79beac0b823b649dc66bcd34cba0310689c32b.webp",
       "width": 215,
       "height": 480,
-      "bytes": 18340
+      "bytes": 18296
     },
     "dark": {
-      "key": "fe5bd8782ad425948c03a23229ea8c3a37fb0a04d3c93f2c66535fc03fbf93a5",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "810d2fa387e3ee8fe73ff149cf791a99edab03927c5d02747c1e5866441f9873.webp",
+      "key": "e41f83bd31fed75fdf7eba1b99b2c4f29eb928f23b9c83581a4760b652d1023b",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "86dbba017ab4ecea5c5ce31b715ac090d4f65435dc78ea2c449bc7a9cf35e770.webp",
       "width": 215,
       "height": 480,
-      "bytes": 17650
+      "bytes": 17666
     }
   },
   "Test - Burst": {
     "light": {
-      "key": "32c608a750d03714eaf7cecf4556c95a78e8825f06dea72780ed71a0a949ac0b",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "de98420a76781a6554e6bfd1da3e0c94f36e86702db683d68450541fb1aae3c1.webp",
+      "key": "aeb6597c7150aefe4dad13fb1c4cc845be763ff54c2b75db44a5af027cae55a0",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "2bd25911fa69d2b80a3aeccfdbb30ac0e6506e3ed04175c555177045608b464a.webp",
       "width": 239,
       "height": 480,
-      "bytes": 19542
+      "bytes": 19678
     },
     "dark": {
-      "key": "31fb1f5c3d61a03add92a5ff31faea386d34169da2525bb2a147bce7d0f72e26",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "022112ff14a0ffada40ed44da03f3c05d63bbfa45601f38558bb976fbed719e5.webp",
+      "key": "0d3652be36b4810bead016232ef56b4d6f2e1d8be687c38ede5adc15eb2acf66",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "63005cdfcec9fad5fdd7c52432ac5cbcd27af73711d7a43b09ac51b5011411a1.webp",
       "width": 239,
       "height": 480,
-      "bytes": 18784
+      "bytes": 18910
     }
   },
   "Test - Gate Delay": {
     "light": {
-      "key": "44e2706dbe1d024b68f3a00b456eb67d612f9a6a593a82ea80ad18e936ced0cd",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "e15e892b908e52c46571c5eab1ae7b7b29cbb5323c674d4ab4aa3016b597be89",
+      "rendererVersion": "rack-industrial-v5",
       "file": "83195446b091378f0130889aa10b5f57e6fdcd9e0f79ec72394d2fffd0329811.webp",
       "width": 159,
       "height": 480,
       "bytes": 13616
     },
     "dark": {
-      "key": "4ce46dfdcd9c03e4c47e8d5e97e669e53f61b12e826f7875703f4c5137e2d185",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "b925acce5eb95b87ca585ddfdc251e0b1ead01b35195436ee3cb1470fbb4bc18",
+      "rendererVersion": "rack-industrial-v5",
       "file": "7cd739fc3bad39151c7ffa6120c34134497aa236da90fcd9d79e736ab8e4eb72.webp",
       "width": 159,
       "height": 480,
@@ -452,16 +452,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Quad LFO": {
     "light": {
-      "key": "2136e16864b211299c3cecf6fe79a2faad43262cffdc0833d1509eb0aeafae59",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "fc1d6070650929da85916a297bb621e1d10fca0b774d8e292b4bcc7412bd2495",
+      "rendererVersion": "rack-industrial-v5",
       "file": "c82f339e91adaa44a749de72c1b5836d39432da91876e34bb9816fb3b4acb399.webp",
       "width": 230,
       "height": 480,
       "bytes": 16422
     },
     "dark": {
-      "key": "4e8bb00e4c7a2e1549775031d9065e3201a3385ff4e7569fbbd1056e8b8581fc",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "2fc71466a2ed302425db214ac6aadcb20dbd1b1f625994f63867c0fed61d1ff5",
+      "rendererVersion": "rack-industrial-v5",
       "file": "8a3bccf2a30700c9455a5f0d7a8c24c3afc7393067522f833a3514b3a3109451.webp",
       "width": 230,
       "height": 480,
@@ -470,16 +470,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - LPG": {
     "light": {
-      "key": "dfc33cc7b3b824a9ac0d1462792af9f5fd016c7676f354434146e6fbf80ac731",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "8f1c24bb1856976975a13942c01117e1d6b90eb0ce63b2be70db34f22a92e904",
+      "rendererVersion": "rack-industrial-v5",
       "file": "c753e1d84fe9001d4b64f405276b22d0e900069a584ff3382911e2f9809b7347.webp",
       "width": 571,
       "height": 461,
       "bytes": 27076
     },
     "dark": {
-      "key": "fe3a6f43720d63ebe78dbba7e4282d318170f978a1c9ba1248732b325bece3c0",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "d658529329e60793d226d3d6760e03debb045ac62967b2b5a758cc4bc4a917b3",
+      "rendererVersion": "rack-industrial-v5",
       "file": "835589d8eb37cec9b8d8c5f3573d8b90f1bc0dd7d75b63b5bbc62b0ec3bfa1bf.webp",
       "width": 571,
       "height": 461,
@@ -488,34 +488,34 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Logic": {
     "light": {
-      "key": "a1d07ff82bd48104d502e08a1e303b32665872c41773d21f5774fb5adeb65fd5",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "20d004bfca60f1ef44e7607d21dff54c130b15ae17d86c4edaa521889d1c020b.webp",
+      "key": "e48cb6f2b7f96ea7402193b8918b3c9ef76820dfce09868653e4f07d8490ee4b",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "69104fdef1c49f00b53ddea0b6b2f07cb129ce21bd5ab551e6fcf561b3d4d27e.webp",
       "width": 535,
       "height": 430,
-      "bytes": 34650
+      "bytes": 35336
     },
     "dark": {
-      "key": "26f63190eb32fa13b8677478eef7c4b4a0488cc63cfc4b1232f3bf9dad895f9f",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "ee063d3ca1d42f1e5f0a2d985f22c8a6d5a6c0a810e46d8c3e4412cbcac1aeb5.webp",
+      "key": "b0711999a3bf4052dbe13d5bd864dfafa3e574d79ff78d459edfa0b06c93a3f4",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "4acd05282d3af295643517b623e37f95bf878083561f341d99640400b2e710b7.webp",
       "width": 535,
       "height": 430,
-      "bytes": 33688
+      "bytes": 34342
     }
   },
   "Test - Mult": {
     "light": {
-      "key": "30c5eb031cd76be562f9e07b0eb2f254e8c24cbb4aa5e5e2962e97ccbb7d92ca",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "30c9fe5626af87c3c7afefdbb609b6aedde0598b68c38ae351734e310bc951fd",
+      "rendererVersion": "rack-industrial-v5",
       "file": "a15d32342bb5b928e5ef6e111adaa5682869e2fc63f18399e2debb03d0eedd1d.webp",
       "width": 427,
       "height": 413,
       "bytes": 26896
     },
     "dark": {
-      "key": "7516fa4e8f60a51919c7f317d15714408e3403eb483271f9c915807e236ab260",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "1f1c6a2938423caa2c2787d907096a2c317e483edd9b404a127ea08c85c04578",
+      "rendererVersion": "rack-industrial-v5",
       "file": "d80fe40819a66fcf8750664c1a41476deb706d55480e880448d28191fedc13d1.webp",
       "width": 427,
       "height": 413,
@@ -524,34 +524,34 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Octo Cable Snake": {
     "light": {
-      "key": "22569cc1b6e23c48e584689e3ede9b12495482873f88cf33d1c2cc943d2c4a86",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "df9381d3afe3714e0041f73869a8cbab4bf7fdcef97d9c1b64a71b330a8846ac.webp",
+      "key": "7839e29cb8ba3a2d395b0c7981593984849c8e32795de928f2c8cf46abc9e532",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "2f372fc578a4998868a64471ea2c44a94c11ec04560db8b7113d9cc75ee1dc48.webp",
       "width": 149,
       "height": 480,
-      "bytes": 13928
+      "bytes": 13910
     },
     "dark": {
-      "key": "8dd4c10006e4bb0586a8aee8f38ff5d24d0b756723bc2b5fd220857bf7936c0d",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "c906d64707b74f841a8f4e48dc5d91d554220142cc8fe28b1cbf89bc70d0f0bc.webp",
+      "key": "e9de9e1023f792eb036c9c5b927297dd4baec258882a2b720ce2c8bc2224eb2a",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "70a44dd007bd9cc618a032ae6537037b32287a660c261dd753937f0920c4e3bc.webp",
       "width": 149,
       "height": 480,
-      "bytes": 13726
+      "bytes": 13794
     }
   },
   "Test - Matrix Mixer": {
     "light": {
-      "key": "6d01d3e41f4c4fa23db0f92104b6e94ee30a5fa1288bfa9b67b847b6a88540e2",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "b6c8f89395fb61fd7cfefbf37de2cff2b9917625822ed79bfa2a5284a0c802ec",
+      "rendererVersion": "rack-industrial-v5",
       "file": "56d9e4b33454a85594d954cf422699fdaaa065c464f3523ba9728dc574b03365.webp",
       "width": 427,
       "height": 455,
       "bytes": 29950
     },
     "dark": {
-      "key": "bf101f9cc3274ed31b84f4841fd0a742c36ecb13bfe0cb72110e7f13d82faf3e",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "08d8fb27179059cfc26b2722a53cd6a1eda94065d7d6a62f8bc2f849b8f9e83f",
+      "rendererVersion": "rack-industrial-v5",
       "file": "e6d5883f222026eb836e683a6248c921802489f28b1f54485fa8e27fdd3776b3.webp",
       "width": 427,
       "height": 455,
@@ -560,16 +560,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Joystick Controller": {
     "light": {
-      "key": "c11e0b4966454a49f6baa47147670da6064ba7b407f5cd9d3d7756f03f4f71fe",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "18ba83c7329b025dac20c616d2e60a3fe119484fbcff3e8c5270233d14cd0d05",
+      "rendererVersion": "rack-industrial-v5",
       "file": "ed1522fbbc4f8ed48cdd4a8f6ae9eebaffe9acacedd0bb1f852ddeb154c2d101.webp",
       "width": 640,
       "height": 392,
       "bytes": 30158
     },
     "dark": {
-      "key": "632c134d958d9005433b5cc5e916bcf85e06ebd21583025bfea12490be16889d",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "8c3e3a990a709cf84daeb2f8c086978e995a4714d3b1d6f6167b024884caf17d",
+      "rendererVersion": "rack-industrial-v5",
       "file": "af387ae8c719121c2b7ca8b25c1ce51807a557088dbcbe2dcb3e9d7106192c12.webp",
       "width": 640,
       "height": 392,
@@ -578,34 +578,34 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - CV Recorder": {
     "light": {
-      "key": "6f749710247b3b00eb097620e48439052c37dc327c1dee95355c4dc0d2faf11a",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "6058294496bbcb9e8bef37d0907738e51f1db3c59e4cfd196d38cd564eebc5ca.webp",
-      "width": 344,
+      "key": "93ba1de1e92621bddf523fc45190d4a51d795518987e0663f927fd6c1574effa",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "9e4d9c86e314be88a09753e8a5fb672933167ab29750ebb43e86c3137c093802.webp",
+      "width": 343,
       "height": 480,
-      "bytes": 28814
+      "bytes": 28856
     },
     "dark": {
-      "key": "3393f5e3bf06b67894473e17ad6fad8035c6ab99fa28355ca9265a8219ee2b7f",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "9fb06e465b4dc0757048ce5928aa201e2f92cee60e97b2330d04341cfc93e703.webp",
-      "width": 344,
+      "key": "297829c9a0990f21c3d28b37324d3325275742448bfbc76b5338e2966c1d92fd",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "c0ba48d0b243b3be32ec24b4fbdd0cefee7070c5076cd9639134212abf55eff5.webp",
+      "width": 343,
       "height": 480,
-      "bytes": 28768
+      "bytes": 28950
     }
   },
   "Test - Pitch Tracker": {
     "light": {
-      "key": "07f5de360d2b67193953b88d5b9d5e3dc60c7dbb3019991289e83a755d355267",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "8fcb754f9dd01d538ca45857ffec8909581a05d2f99cfcacf9746fe0659f048b",
+      "rendererVersion": "rack-industrial-v5",
       "file": "91262adc24fd230b7dd5833e3a9229e569a5f9ab9f0d34a402d97b23f2f0cdaf.webp",
       "width": 283,
       "height": 480,
       "bytes": 23690
     },
     "dark": {
-      "key": "ab9015835f411c28040460f107c4a914b8bae13468dc8807c86cac620350c486",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "fb932dc29376464360da29e7ec2491acbe7c66b2bf7f0849d4536b958c5d7f19",
+      "rendererVersion": "rack-industrial-v5",
       "file": "58b7a4663199d5efda95ac8d3cbbbc9636d25852ea42397d632b9dceb9047380.webp",
       "width": 283,
       "height": 480,
@@ -614,17 +614,17 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Wavetable": {
     "light": {
-      "key": "c84b08d90f4b5e28b24ff067f7d68a6ec80fafae44fa1767857b3e011d3f41c8",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "deacfbae06de210f6d52fa1d58ceea6daa923f0fa1fa5f1642775c7b5088cfcd.webp",
+      "key": "93055f1533a7665758f0b81ea8da3b60caf6ed9f665cbe14155379071fa4e595",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "effca791bb7764ffe584ac6d9f718f143af7f931d7538c6c7f9072028637e0d7.webp",
       "width": 355,
       "height": 415,
-      "bytes": 18504
+      "bytes": 18692
     },
     "dark": {
-      "key": "512fbf8f4c3e6c2d8f670039c5ca34c1b6ca3f7a1d2568073ba8df767601a4b7",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "755a5a79a1c53ef006d84c2d4ee6d2d1379e2ce31637b8053da8483a9450798a.webp",
+      "key": "5a2443a74173e1f128363f6313149287a3ad98082d8945d640329ebc13f46af6",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "03fa65e213dc1421ee2b8c720072f7ec76d1f659723a25fcf3ce3ae3ba9d0911.webp",
       "width": 355,
       "height": 415,
       "bytes": 18010
@@ -632,16 +632,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Complex VCO": {
     "light": {
-      "key": "67a0cc43931e7b5726b0917321ac37b8eacd5c9b634d8ab86c54fa3735ab681a",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "54dd86f81c0ea19062b5c7bc9cef626f03ef04fd32642a1d3b4f593fe4d2937d",
+      "rendererVersion": "rack-industrial-v5",
       "file": "643eb362ab049836d36e234755a25627b98bb2386f9ff9ae7a8a6c95d9cdad88.webp",
       "width": 213,
       "height": 480,
       "bytes": 20780
     },
     "dark": {
-      "key": "79c86d6e45b2d95e5d25823d1a2d0e3d005890c64cc3221edfc5a49776f5471d",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "696b6e32606de47ba2f9ec2111085743c4749416715809a70fbc29e485eaf13a",
+      "rendererVersion": "rack-industrial-v5",
       "file": "5861f6af9cd5dc3b2d2b068ebbd3d439d8c629ffe4acc6d905693597a8299471.webp",
       "width": 213,
       "height": 480,
@@ -650,70 +650,70 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Ensemble VCO": {
     "light": {
-      "key": "94ceeb33707fece7d3ade46506f0d4579e35d04b5add1fc0ca91c1bd02347ca2",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "6e1b05e7fa1587aa9d641dd75bfb9297db9abad73637ea1ad1f1147c4decddad.webp",
+      "key": "a9c86857d8a7f7b3b06b1ffd003aa973c274563f8757fc1239a4b13dd9aaac89",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "921b4731ce270d887e556674f5473cfe0a1c7e1c7f2fdfd6ab41079cac7c12c9.webp",
       "width": 427,
       "height": 435,
-      "bytes": 22398
+      "bytes": 22804
     },
     "dark": {
-      "key": "ddf09af9e77f955ba991cb22b0b5ff280d251d70d83d95ef791b6c839e808335",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "f824afa587fc030df09fc89142b45472323dc445462913d33990a03464ff6cd2.webp",
+      "key": "20c711be206325f82c963879045043674da4de6405febe141e3ca200abf9ed95",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "881e7899c846d42a829bab6db9e09240c758a0de717344db26d9dff2a799e0fb.webp",
       "width": 427,
       "height": 435,
-      "bytes": 22022
+      "bytes": 22108
     }
   },
   "Test - Pluck": {
     "light": {
-      "key": "a44fa0087bebda5f825fe4a9db9c7163def1c72e947862d20ec9066f4f8e61cc",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "5dc9c9072e91d63013f7225d187e33ea5f30e5a34bc1464b2da90cc01676c60a.webp",
+      "key": "42aaa22c8f92b4dd20bb383124614528d804e3d14b512b0cee9e608278cb5bc9",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "aa1cb5ae1aececf9548926d215036dcb6b9e6a988604844fb5f2528b8cbc7ce4.webp",
       "width": 319,
-      "height": 445,
-      "bytes": 19664
+      "height": 427,
+      "bytes": 19820
     },
     "dark": {
-      "key": "af420164d8beb493dd9cf513e2b68a34e12d0043c19277298fa961cc934b32f5",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "b77b837e92f626c7d8e53d318078d471347b8dc7df0768617fb2c6140d2815ff.webp",
+      "key": "069c2ebf42f116f927ee1ea9d572df5a36b32fa1ab0e517ce3adb79190e398d1",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "95bbdc0f7b3f1c8922306b3ff9539b84c96583d0e12d83825699623a47405a14.webp",
       "width": 319,
-      "height": 445,
-      "bytes": 19072
+      "height": 427,
+      "bytes": 19250
     }
   },
   "Test - Formant": {
     "light": {
-      "key": "3bd9fdbbb7f88154b5d71e432e9ac2d837440e40f58cf531ddc8985b266f63a2",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "9c1b90d86204bf80fc3cd911111472ce4f3c36bdd771f22c46203e4bd394efd6.webp",
+      "key": "8c7c4b4ceaba236c79db779af8e8d222fabc159b742d3b1a2a40c91b64d11ae0",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "e40866699edc362ecc4a4555888ebb081530b209b3690b90851e7b329de15daa.webp",
       "width": 319,
-      "height": 416,
-      "bytes": 18434
+      "height": 420,
+      "bytes": 19702
     },
     "dark": {
-      "key": "b08edd5818509720c780baa413968da5b05eee76082461469f5b69dea069bbee",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "f0432b80afd4cee09b748f085ad5e2490402224c6889fc503881937666fbe988.webp",
+      "key": "27eb73e964a52ccddb6ddd0d42ad331c0827cd09ee8db1eeeaa4882ffc0ad5cc",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "1764e6ed2e241ffa88f8393bb99a7b95db7717f5a25c1a62dd1e3b5a4fe94297.webp",
       "width": 319,
-      "height": 416,
-      "bytes": 17822
+      "height": 420,
+      "bytes": 19028
     }
   },
   "Test - Resonator Bank": {
     "light": {
-      "key": "5505008524a010b7a0f38aaf01b612095b2aae468531a476fe3b8512a3566458",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "c2fb352313f971a746b131a3f3baad6673661641d50b9505a3199f6daca8c0b9",
+      "rendererVersion": "rack-industrial-v5",
       "file": "04bce6977ece4568750a1a4053fa32ca0c635032f6c52a099801501e46fc8217.webp",
       "width": 182,
       "height": 480,
       "bytes": 12372
     },
     "dark": {
-      "key": "d3ec5113f60457bb5e7e35a4dc157458683b163e125264306c3fc1ab46d10801",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "c82f5cccfe65f630981db89b043cff142b6dd99bf616a8c35ecd25c8e73c3e51",
+      "rendererVersion": "rack-industrial-v5",
       "file": "2f88760657283ded7f973d9accc32c917873ab6ce7f3c74b68fa87ed39993d1b.webp",
       "width": 182,
       "height": 480,
@@ -722,16 +722,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Fold": {
     "light": {
-      "key": "16d43b4b3e932c01baa564ea561e6bde1de6dd778d42cedbb10cb3a00231bbbf",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "eae4d465fd40311d59ac2525d454793fcc7045671d2ef3215a90aa211382e0fa",
+      "rendererVersion": "rack-industrial-v5",
       "file": "40dc8343ddcfbc5acd6745a08dd85e6ee1deeea82a3aa6cc01c527caab38e395.webp",
       "width": 355,
       "height": 415,
       "bytes": 19936
     },
     "dark": {
-      "key": "deb4758cdaf6737d45e085fef9c2ae189c095f762c3570d732b01ee5314f2278",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "fe18fd7dcd759bde59c912cf1cbba13e999e47526493da8cd664b5470c957114",
+      "rendererVersion": "rack-industrial-v5",
       "file": "faafa24bf2df2ff344d6344edddcd3d44cf94383c1b0f2b23e940e67c55501a5.webp",
       "width": 355,
       "height": 415,
@@ -740,16 +740,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Ring": {
     "light": {
-      "key": "50f105ce1016147448f7d56a90d1010471f58aa3a7c7b3922aa10d5b8c2a5f27",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "1999f24ccc80b8287bc2ee69db01dc545a9bef6f90ad9ad19cfa35e2d5f546cc",
+      "rendererVersion": "rack-industrial-v5",
       "file": "3ed28761bf53c1ee6f65dbc1341d46464cbb6099392cc53a3559cbf953e8c0ce.webp",
       "width": 499,
       "height": 461,
       "bytes": 30854
     },
     "dark": {
-      "key": "6ce0357e8ec7fec7d87f8a01832d2a62d9adc0de90c3993d0f6114671f2bca0a",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "112804325fb5527b8a18e5c5b3f97f6ac5bb6c8c76afc73abdd62d748ad1c24e",
+      "rendererVersion": "rack-industrial-v5",
       "file": "f00b1c78beb8b1e29f9047bb0640b9346a69d4966716627f8db7ef93bd66ec43.webp",
       "width": 499,
       "height": 461,
@@ -758,34 +758,34 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Vocoder": {
     "light": {
-      "key": "4404f74f7998a54323eabd969616cd15265771d0417be2ace4f9c77b9ed9b74a",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "68048b79769e665c48ffcc81e85d5092425199f3700ef0e656809c426f98f383.webp",
+      "key": "86c6451b553c86d77c936b597e7ca490b8f9ea91563348a302985abd41121b8f",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "5cbbfa20ab34ca3a40e4bbb4dad7775762c956db2877eecf93b580b579aca7b4.webp",
       "width": 640,
       "height": 392,
-      "bytes": 33180
+      "bytes": 33688
     },
     "dark": {
-      "key": "8d2fec314ea4c21a63f4430521e9a178dacef0921ea900d17a63cc7f766c1d08",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "74cba37d790b1e0945459ddc1040c5dc4bf5a882a3d285a9ce9b000712c1031f.webp",
+      "key": "5118d5b11e820ac862579f0f10eae1e1e4448d1c76c1274d4ab6bd2b5a76b5e6",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "90038d4ad3b960d75beeaed8015e38049ae644fa46ba7d18455622b41bde3b52.webp",
       "width": 640,
       "height": 392,
-      "bytes": 32028
+      "bytes": 32378
     }
   },
   "Test - Rnd": {
     "light": {
-      "key": "045bdc29af5904d6d522d3893df6fcaa116c2a4106f66b715d3bac5c2c60ad8b",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "b0bcfd67c0e5d96261ad8534299e08a2b7fa6d2ce31dc1e4f20f34e8b213226b",
+      "rendererVersion": "rack-industrial-v5",
       "file": "bf635476c84d6b051a6e629d0f1a5792c5b5fd70e94d16c738dbf301943160cb.webp",
       "width": 535,
       "height": 461,
       "bytes": 34160
     },
     "dark": {
-      "key": "aafe33ca5d294de68c37c64c4839ead3dcbe4852cb61db7e6b4bdd2b8d8491b2",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "ffa0a922ded2d538c1e9e79870aa211f04bc0e843ddab6127adc60415b91ad99",
+      "rendererVersion": "rack-industrial-v5",
       "file": "9e386b5a8e68b62aa457b55e671d131f68e1fc903b5c31c1aeb678e63794a559.webp",
       "width": 535,
       "height": 461,
@@ -794,16 +794,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Envf": {
     "light": {
-      "key": "8d787bcdc382f56c324b72015ece46aa7ff214c7c3e0250da4ee39136156fd07",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "1ec4c771df74d59726049c53e3e5112d15ff11ab265c34b1d71f2efc4daeaaef",
+      "rendererVersion": "rack-industrial-v5",
       "file": "7ca54f5c216a3e8eba449dae7a9f656afb172c2320c3637deedbdcc0898ebc9b.webp",
       "width": 571,
       "height": 424,
       "bytes": 35234
     },
     "dark": {
-      "key": "0a05e1489e73badb173fd320b30b33f3ae8f835abc784185aa9340aff79dfdbb",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "66b56972c81573d0c0589b0dd61215420a2fe7ec7331fd3939058e2aa5ccf4b1",
+      "rendererVersion": "rack-industrial-v5",
       "file": "1efe84c4681a0c21ef3967f4f16cdbf69e58dbcb6e469df7c0bd9baa3119aa17.webp",
       "width": 571,
       "height": 424,
@@ -812,34 +812,34 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Envf Sidechain": {
     "light": {
-      "key": "92457be87581ea0457a67d5fd13059ab4ec82b8f4104cda48104843aac8ef913",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "2b25a0bda40613c4d6178907166f1126f2c874d469e78216df4a75562f378420.webp",
+      "key": "7af3012de85fe9d4a6f28e480ec4f4bca4cf760efbef506ee69133063dedd63b",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "111dd16f7b0a5af9ca5754f77ff7a72b10e4f36ee1dc5119f4b006df7d2b1c8e.webp",
       "width": 607,
-      "height": 424,
-      "bytes": 39572
+      "height": 461,
+      "bytes": 40556
     },
     "dark": {
-      "key": "c39091d5c8fd87c9bf713340dc863ce8819e0fe0d96d730359f2687d3ef3e7b2",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "3706130af3db0cc2f76da6e73335119504243622014a09fde1583c839182e6e0.webp",
+      "key": "610f79e5926962b6ea542d36d55b08f3cf8f589ed5ecef7e318f3e6f57150c84",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "d57958bb7ef3c84aee7eb174f126a0048682467d985bbc496fe29a0346969be6.webp",
       "width": 607,
-      "height": 424,
-      "bytes": 38788
+      "height": 461,
+      "bytes": 39600
     }
   },
   "Test - Func": {
     "light": {
-      "key": "ad430cb5ff76520f9f782d43f3ad571b0519006acc9156f24a4467906d1c0d6f",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "4ad2df1ee6f07fc0c954494b4b1880ebcb29386e75693e4bf1cef968b7fcc106",
+      "rendererVersion": "rack-industrial-v5",
       "file": "b4eb5463f70097779ced584d28ceca7e71c50f5bed045811c2a25f62795717f4.webp",
       "width": 499,
       "height": 410,
       "bytes": 27786
     },
     "dark": {
-      "key": "019eec1f54922f1cb533426949f93df9f848700d6ea575b9ca94c4275bd53c3f",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "cd526b00288e5c326296e7b5c8efe2bd72d8dfa36e2dafd9850418e4e637dd95",
+      "rendererVersion": "rack-industrial-v5",
       "file": "7a6c138a86a4595f46c204d530b6bb0ffa3fdde482ff8447e5039f04ab5ea2fb.webp",
       "width": 499,
       "height": 410,
@@ -848,16 +848,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Func Envelope": {
     "light": {
-      "key": "607e26890e7ddad6bba0fb47375c9ec7dfb9b1e19010aaf5ef1d4b7fe252bcb9",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "22b6c788ffcc9d9243cd9f0547de3d0c9d8358a83f26fdb0300b924555f278e3",
+      "rendererVersion": "rack-industrial-v5",
       "file": "829b583d1b8fa98f604b07f4441325bcb89af8528ffd6b9e53703f0997a63e9e.webp",
       "width": 535,
       "height": 461,
       "bytes": 32232
     },
     "dark": {
-      "key": "f1ff46627fa176d298dad0e63512b12131503a808697f0f9e0f181c01a5d2339",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "cebc79bbd6c0c8a944c31f3c9c250abbd28b1a60104d4ed53827e252f211be0d",
+      "rendererVersion": "rack-industrial-v5",
       "file": "02c152e6a13c48a0465789c23ff11eb8ccbeba5142ff08f21f290151286ea938.webp",
       "width": 535,
       "height": 461,
@@ -866,16 +866,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Func LFO": {
     "light": {
-      "key": "d177ff9ddf36e8827d4cfb2b523d734abb3747d0baf0c180de7e120719068b7d",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "77b4b2b312f748b50aa9ae144fa066125d01449b1b2833df69da965d31562ed3",
+      "rendererVersion": "rack-industrial-v5",
       "file": "309084a023a5823bc1693c908823e077d0f4103b453d202bc035ef81f51cbbd6.webp",
       "width": 499,
       "height": 423,
       "bytes": 28194
     },
     "dark": {
-      "key": "53ab7f4fd61249cc9f631bce5754cc90b5814057db6e087e4c11a76c7c516c46",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "aacbe5607045bf75b44e4b30c65e507eddb96e994d8bc2c6a1cbe344ed1833bf",
+      "rendererVersion": "rack-industrial-v5",
       "file": "c3c7f72e89783f9741cee834b799e06b38f0575749872fc67a2be13e2e78e260.webp",
       "width": 499,
       "height": 423,
@@ -884,16 +884,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Func Slew": {
     "light": {
-      "key": "74c184257a57dfc1eb2b1a18cc19c56298f2597f70124ffe1814cf53d23eab36",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "8e4e597d4b7e3949c2fa74c9c522a7eae7922d5d333068100060ac11f106aaed",
+      "rendererVersion": "rack-industrial-v5",
       "file": "a682cc609d8673fe80d265165ca0bce9daedcba1d414413c18d2a5ee8e724a48.webp",
       "width": 640,
       "height": 408,
       "bytes": 38924
     },
     "dark": {
-      "key": "ce9346ca4a308fae96218f5c1d5e18e9d76f0c18fde448dee812f0188e72492e",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "31544fbfbf0409326a70ff0c107a59aa2612a87cd8637c2efb577112d0b3fcc2",
+      "rendererVersion": "rack-industrial-v5",
       "file": "854d509ea284e6d05b671190a6282f865f73a952a8df2a568fd69018b85fd403.webp",
       "width": 640,
       "height": 408,
@@ -902,34 +902,34 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Func EOC": {
     "light": {
-      "key": "def9dc564876b02178fd4d3fe10ce6efa77a8d44c79e4576735c1ae511691156",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "89a69d03d91e1feab7f28c6f38b07034fdc8eeb603d8606853c3527f8ed2b8b9.webp",
+      "key": "01f7f2494291e408e89c3d58cb26300404eaf24607edb700e48fd55622984b42",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "6380fc55114db894309ab24d174ad1f0e44e10f17af0ac064b0abbcad3f05397.webp",
       "width": 640,
       "height": 458,
-      "bytes": 40734
+      "bytes": 41664
     },
     "dark": {
-      "key": "b36c26359006595f1a0c3563f7ee3be59b29448f699e854d163445755d630a5f",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "4739bcc91dbefc9270b86b45c8d4297fca18ecb7c29e20d39dbafd202d82494f.webp",
+      "key": "4e98bf4e63eecc1bccf7c113195c9e879489b963e4f0602c371b4112e96aecfc",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "b92388fea4dfb3453bc94ebbf158e912553e709da4d18bfd22b4cded47cb78d6.webp",
       "width": 640,
       "height": 458,
-      "bytes": 39096
+      "bytes": 39928
     }
   },
   "Test - Delay": {
     "light": {
-      "key": "bc492b334fcdbc49b5a97044cbfbd9a9e8526e5dfdc1eddb74d666289e8718c5",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "3e90674f0d52373281b6fadb38a77a54724485d1135c0b2fc8e03b2b5a1ee450",
+      "rendererVersion": "rack-industrial-v5",
       "file": "a765441067cdfc864b88d380695014907dd830408d6732bd59d54e27de7c9496.webp",
       "width": 319,
       "height": 410,
       "bytes": 18920
     },
     "dark": {
-      "key": "30a075bd3e253e703af941b0136a1a776ea9adc72c46dff98f89a15a0287e6ab",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "8121ec9ae9a9de8c5d3546f6f3862c164273e3462f75b00391c6e0a0a722bec9",
+      "rendererVersion": "rack-industrial-v5",
       "file": "451f3e4a3effeb7e9a23d828725c8586594c2c7c46c66957b84ea40ddd9d6d12.webp",
       "width": 319,
       "height": 410,
@@ -938,52 +938,52 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Tape": {
     "light": {
-      "key": "2c6734f0cd0d0eda41226277110c9d94ccaf2343fdaad108e4efe810f94eeb54",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "3049c701dc9d0a7397430178ede52ff4298569c671c82b5fc69341e32d49aa18.webp",
+      "key": "a66834eb1d4f992d8251aad0542597a2796240c5f381c23d4a7a82a6bc27e6df",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "e23f88bdbf9b869a2d561bd4ecfee766f36de9c3e4bdbaf0d489110b70f6d055.webp",
       "width": 640,
       "height": 434,
-      "bytes": 30410
+      "bytes": 30032
     },
     "dark": {
-      "key": "9aac360169d2d1413bd12fe84fedf64a33082659537b8be34259374b48dc40c8",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "29c5376beec1f139ab4646dd0c0d0ef16ad7c865d345011cbd3fe3e468eb3814.webp",
+      "key": "e2e3e45032b6df2eb6e9854fbd9b620a9a09b3854fefede85fcd1f9e16e9db1b",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "4bd3e4816a7ab9e0cc6f0155db85d0acd2d9e84a41b44bd741ec7dd39891e6f6.webp",
       "width": 640,
       "height": 434,
-      "bytes": 29342
+      "bytes": 29108
     }
   },
   "Test - Reverb": {
     "light": {
-      "key": "6a004d806906b7d20963ded343ad5c4be1e67906aac201163999ea1a7c4e79a9",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "be42bcdb5f16fd99786c6fb8df7b3210382692760424ba2dd291eb9836dfe4f9.webp",
+      "key": "115ddd42de0ff9e5953d337434b35aa67eb80a39d9c2389b46c2c317da688b5b",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "7b788ba008fddbbdb5af272293782e8ca8eae50d73247dfbc0d43663a0e509b8.webp",
       "width": 499,
       "height": 461,
-      "bytes": 32124
+      "bytes": 32994
     },
     "dark": {
-      "key": "2910defd92a565c863c0083e69f076a5bcbcb833716bf6bc7d161a9afd364e1d",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "68ba4cf54417780cb8a682f3bc9eef23a31c40dea06b441c6da1071e822610ca.webp",
+      "key": "6a1205b2394512ad94c99f2ecd6ab61e2ea4c0ef4127bc9898aec29bdc15e3dc",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "7555531abf4b82539ba2932e1328764a428ce74508dc924178809aafab418027.webp",
       "width": 499,
       "height": 461,
-      "bytes": 31512
+      "bytes": 32218
     }
   },
   "Test - Chorus": {
     "light": {
-      "key": "8e11779f976aa4f300305274787cd89bfb5af4182133fdfe000c895a53083e69",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "c3b51b30b74d3c68ea3bacc23980a3355f8335ff5a686a874abed074cb6cbec7",
+      "rendererVersion": "rack-industrial-v5",
       "file": "05a514cc30b3072d265e25541105ef8cfee3b6b5cfeae5dc07ca7a557a868e32.webp",
       "width": 247,
       "height": 427,
       "bytes": 13110
     },
     "dark": {
-      "key": "f2f0a83e6fb4b29e7d0b8d0578180bbf1d2b47b3b9d5d367b7a749326ced0ee4",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "ad4b62dbc2af9abac0445a4ad471949596f8e6981cf300fa31331c4737b82a64",
+      "rendererVersion": "rack-industrial-v5",
       "file": "5d230d3f279411007361d33aa656b4b0f10f0aa07daf5c12737b4f932f0986aa.webp",
       "width": 247,
       "height": 427,
@@ -992,16 +992,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Phaser": {
     "light": {
-      "key": "9b49295d75d8be5eaf04649bafc826b54e8299b0c924b4baf3ba73dbe448affd",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "0f251a396518e15e2155a420679cd678601b92d35d3f5cae7fa0e7287020844d",
+      "rendererVersion": "rack-industrial-v5",
       "file": "c2e8c82c94a7bad98af194755601e784bedb19758a98802c27455c3c99c515f8.webp",
       "width": 247,
       "height": 418,
       "bytes": 13794
     },
     "dark": {
-      "key": "461261fe2dfa93222a1cf1f38845569a6c1a46257eded316e56b670f5c2dfa07",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "eb90c79e713857b1247b902dbaf1e32e44d83aa16d2138864b936f462502f35b",
+      "rendererVersion": "rack-industrial-v5",
       "file": "0e8d86a21a268ef521ee46136762bf2c2c30cbb1b9aeb91e46c3016859c2ee5e.webp",
       "width": 247,
       "height": 418,
@@ -1010,16 +1010,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Flanger": {
     "light": {
-      "key": "0faeff18020545cf22e127e4600215571cc1998e2b9662272311478c07e1453e",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "ce7aac4e0572009e9f6b587eb30e964347786cf049c96515810987b1c6e1ae26",
+      "rendererVersion": "rack-industrial-v5",
       "file": "e4c870e3a3cee6258871fb9352bd303039373abbec56676423048cd067827503.webp",
       "width": 247,
       "height": 423,
       "bytes": 13796
     },
     "dark": {
-      "key": "60370e0e058f2a449643969138cedf8f42045623f6907cb9d842c19acb2ab07d",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "6881fa5fa9270efbad5d172a5ae4965edb3b5f970c830fdc53c5971b046f0fe1",
+      "rendererVersion": "rack-industrial-v5",
       "file": "307738d46445feaab5d404f15194880b5ab16509064786a7d4dfe7d179f4a13b.webp",
       "width": 247,
       "height": 423,
@@ -1028,34 +1028,34 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Bitcrusher": {
     "light": {
-      "key": "769f6d81e05a5b3c9dcc7512946ef372e7b0820ecffc894e44cb4cb86f4d3393",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "748a0f95f701c66155913aff66d78121dcf085f98d7631e7e8b28394b619fade.webp",
+      "key": "cae9b72bc9c49ead0e0501225df390a7170b25e082bdcef3aec96f9493c7279e",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "ac4b29d6f4e8ba3080d46fff901c6aeb9849f7676712275b98d179d1f0a90ec5.webp",
       "width": 211,
       "height": 413,
-      "bytes": 12494
+      "bytes": 13168
     },
     "dark": {
-      "key": "109e07224c46c77e22019679cd7528e74f5873b0ca84c9abb0ad1fd885e95f80",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "90bef9dca72464d50df7f27d2bfc03f85d0df9bb9ef5345ab357bd3104ed29e9.webp",
+      "key": "4fe130395b7edd9bacf873f962944e12b7e32ea43c4501e57b4478cd0f5d3420",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "330072923b9db20aa5c87051f2d8eed1a835850826573d4b00c2804386f1d390.webp",
       "width": 211,
       "height": 413,
-      "bytes": 12596
+      "bytes": 13206
     }
   },
   "Test - Loop": {
     "light": {
-      "key": "272f668e8dd514dfd7d3c7082ee4a34c01c1d749fda8cacfe9137a63d7d299fa",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "a030dded4a2ea028600951fcd6b3bd17eec0ebb68c2f432b8507b023f40f8f44",
+      "rendererVersion": "rack-industrial-v5",
       "file": "6cde2fdd4502e5d389ca4d70a885ecc06e4a936a5bc37347f3b034df289677ea.webp",
       "width": 247,
       "height": 416,
       "bytes": 13112
     },
     "dark": {
-      "key": "ae44808e085c22c09e05f5924ec802dd301e54429a4463739b5e34103e0e9232",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "1f93182fd2b02e67b7baa8ac25c32971b0613ea7b4df5a07b4b04c0820f06488",
+      "rendererVersion": "rack-industrial-v5",
       "file": "ae3c4374fc41b256b8682c9a85b87351e65de79ca17ff11dd137cbe49400595f.webp",
       "width": 247,
       "height": 416,
@@ -1064,52 +1064,52 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Granulita": {
     "light": {
-      "key": "31b5cfed1ab7fb98d52a31e47bf30994a9ac0a218ed955ef02d6ea4b13480baf",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "1c1ed9c0dd57a5d5f044e2f62f008d16f1ee2cfb9139af535eaf2d76ae6b2285.webp",
+      "key": "64329a8838644e6c68c599f46380b237d41333e682c81dab629f0280f72116ec",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "9ac52d261e1abfede1fc300d7de9aa44fc609ad628715ce5d487c40bd4ea3e49.webp",
       "width": 427,
       "height": 461,
-      "bytes": 27938
+      "bytes": 27620
     },
     "dark": {
-      "key": "75fdc91701d154a2658e8f4368268952fea60ea60bdc12b8a6d5201a79f34ddb",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "57c5f3b2edf4b2244655fe570c251adeaa947d604a88e21c233579d9332da524.webp",
+      "key": "e5de9965277c43c6c521f8d4b7b080eaa19ec1f87fad04f799ab57cd518b8b62",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "db9faf9fd04f8f6b4c556725a1fc6d3130a36fe6a1b41033ceb9228947da6830.webp",
       "width": 427,
       "height": 461,
-      "bytes": 27426
+      "bytes": 27164
     }
   },
   "Test - Shimmer": {
     "light": {
-      "key": "c5cf0663bb69f6cb66d33f825c6925cc3cf90978dcc7cf2cadad7984c89255d1",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "f1756dbf79a78cdf4c03ea6398c491e02f16491ca4badd2dc618cc0d3efd6339.webp",
+      "key": "55b8557c34e016db72b13e3670715bb575cd51a687c6c832729fa70969803583",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "456d84d2ca659f4b3fb7e35000e7dbb40aa84ba137899ddb880c39761f879a44.webp",
       "width": 258,
       "height": 479,
-      "bytes": 27552
+      "bytes": 27878
     },
     "dark": {
-      "key": "488eee48dffecfb3418e399cff5fa69ecf25d7ad61447485e706ec5b8be291e4",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "fcdf635faf4dce7f7f77f98a4250a16b0be47cab20cc601fbd18fa596b555163.webp",
+      "key": "d977a655d811deb74fc1f69942cfbadd9eef4e9f5d97d4436bc2df9d5d6a61aa",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "fd6b8cd85ad6b3abb9a41c6eccf20013650b05b686ae25bb8fc08e84a2cec005.webp",
       "width": 258,
       "height": 479,
-      "bytes": 26690
+      "bytes": 27036
     }
   },
   "Test - dB Meter": {
     "light": {
-      "key": "7b5666e51a868b610887b5662917907aa1f0ed95c8e3dbf814c9b49edec0d08d",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "baebc0e11a499ff24b081152a8015ac6f318844ed32a05de94440c8164894ae1",
+      "rendererVersion": "rack-industrial-v5",
       "file": "bc229c0adb8bd349993c1ccd76caa6770b994d8d3c628adeda5520c5d9b5e62a.webp",
       "width": 355,
       "height": 435,
       "bytes": 22216
     },
     "dark": {
-      "key": "7bade87e565833b7701f46d7233792ffacba300a8dca99a5f9e26f341143ec97",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "c86c305e23d8cd11466807f771db2732bb822a7606ee0d0b9c27cf42b59b4c74",
+      "rendererVersion": "rack-industrial-v5",
       "file": "bc4b8e8957c0a8b7a3afe8793bafac3a3dda711efebf111a3e41d52c1572a457.webp",
       "width": 355,
       "height": 435,
@@ -1118,16 +1118,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - PWM": {
     "light": {
-      "key": "65f930f460495ec93c72a605c4379e203d1c2b4012b9d2c34a9061953847a1c3",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "2934a425d99986108d98dfe0ffc194ac3a3a737a3db49ccaa7bde756c17b0581",
+      "rendererVersion": "rack-industrial-v5",
       "file": "9af429560317ccc3b6b9c25ba38068c85fcc47f80fac17268e4f95b7261f6d7b.webp",
       "width": 640,
       "height": 343,
       "bytes": 23166
     },
     "dark": {
-      "key": "cc5e3adcc3d873fede38b3b9988556a4f7723a4aa645c53bfda469845e278789",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "e3eaa583d8806ae60960064591ef5c02772f4e0144641afd2686f9b7e6a8c6b2",
+      "rendererVersion": "rack-industrial-v5",
       "file": "60c8a6a3df4d411a4406cb119b6c1daec201b178384ba190c96e6edf9486df67.webp",
       "width": 640,
       "height": 343,
@@ -1136,16 +1136,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Turing": {
     "light": {
-      "key": "51cde380c5e01fd7418e78b517ba68cbec5e99bb3862e540cc0c083ef4609b37",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "366763527a7734673561a500d910b6b26c71ecfb589c7e9112d6f7a7a8ae0594",
+      "rendererVersion": "rack-industrial-v5",
       "file": "aeefaa69760fd2c708b5b28519969b4953a56846ecf79a3a067d631c94b06347.webp",
       "width": 640,
       "height": 458,
       "bytes": 37768
     },
     "dark": {
-      "key": "eb4c7311dfdfaeb8d6223a9dc677e20d9300a8e94e8b1081058887e149e1b947",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "c610e710c6074f45ac1d7eeed21496449c33877ac791625e98347d9795efa0a8",
+      "rendererVersion": "rack-industrial-v5",
       "file": "a76b4e6bcf742957b7eaf20f4353c68e9dcab69092b60005df87f7bfb1ad3cd8.webp",
       "width": 640,
       "height": 458,
@@ -1154,16 +1154,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - OCHD": {
     "light": {
-      "key": "a8fe9c328493786001deb210c4456d2210ab8486df958cad90200ed6959625f3",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "0155754e8e41897d7a4b9f40982b5859bb5ca0e68ab48a1d9f7955899674c8df",
+      "rendererVersion": "rack-industrial-v5",
       "file": "e499b343817f3ab1aaed8b2413f6c89e82a2f24d3a5f8cce323ce9d8359a6dc8.webp",
       "width": 427,
       "height": 430,
       "bytes": 29196
     },
     "dark": {
-      "key": "27f33ca525ffd5d76d947d1b18d87df3a2e7b73bf4c8dcf992be4a2d37e55896",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "7eaeedcc908be7495813550e050a5cc0bcc5e78f39a43231c423bfee06751e84",
+      "rendererVersion": "rack-industrial-v5",
       "file": "d4114deb96a1ae313141b3179aa0b38db68b1ed572917813d49dc6a3ea37d998.webp",
       "width": 427,
       "height": 430,
@@ -1172,16 +1172,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Chaos": {
     "light": {
-      "key": "1606690db578b91be3a6b5214a34866cba640fb4a4fc895626275acfe2baba83",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "5ab68b4e35a60a1a5c7962f0228872370644e72387c38ad6007ed46fd50d0cf4",
+      "rendererVersion": "rack-industrial-v5",
       "file": "d5de17f8c4b4d8375817ab77392fb9dc0c118e8f2a387fd1305476c470690108.webp",
       "width": 187,
       "height": 480,
       "bytes": 11072
     },
     "dark": {
-      "key": "123f8ad95edaea28d48a30e31d123c48446852bda8f77c69200df6b02b731d8f",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "f0f6668906f655d5ef697d29a7be8300cf417698c512496ba016fbe739b3c2f7",
+      "rendererVersion": "rack-industrial-v5",
       "file": "215a6b3d67870b7dd1a4af53b8688e879994273d3d844b467496258fa4280e99.webp",
       "width": 187,
       "height": 480,
@@ -1190,16 +1190,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - CMP2": {
     "light": {
-      "key": "c939fd6336b8de01454f292eefc913ddf4687b65468aa657f7ce6b792ff9c8e2",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "90bf1785ec948a6b6716c2726f088fff8e4b70441bc4887b327f412fec0a1d5b",
+      "rendererVersion": "rack-industrial-v5",
       "file": "23c8fb7605a91ce7c8e955c160912951ce7c1e356e7d20e4f390706e229c286d.webp",
       "width": 607,
       "height": 456,
       "bytes": 38626
     },
     "dark": {
-      "key": "624efb0924507bb2bb5844eb0b46871ff7a52ff221759df304a4e1e1a453db4b",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "ab99894e49487fe7cf344cdea3a41657684167067fccd02161e2a3f9fcdc24a3",
+      "rendererVersion": "rack-industrial-v5",
       "file": "e2d028057fd003e208db57682d98a9382ee9cc9ec7c0dbac9a6bdc53603b6971.webp",
       "width": 607,
       "height": 456,
@@ -1208,34 +1208,34 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - COMP": {
     "light": {
-      "key": "13a91d498e6ffd92a98ef9168766d820a2e72389e934c711ac9ef4481652485a",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "dd2d25b6f48d989ff631bab4d6b89d328c424c390d47fc90a023f1901ce92983.webp",
-      "width": 213,
+      "key": "34b9674c07f0e6b1122269dfd415ae628ed8ddeffdd426866a26a925d869ccf6",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "8eccd5c6182305bbb7afc37ac33f2d5e8193a72790c9a0be449319e41d311abc.webp",
+      "width": 218,
       "height": 480,
-      "bytes": 18938
+      "bytes": 19744
     },
     "dark": {
-      "key": "28ee815b42cb35727134dc0aee4913ca8f5ba9abd5ff70fdf69fa6faa1cff73d",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "7a3a6b0afc652c44d48ae540e13712564a8d0b6b839e541e36a7f2e50fadced8.webp",
-      "width": 213,
+      "key": "04d2d8de4fa43b8ff3f3981d01ea21e62761d9119938fb28a01279d307a7c74f",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "22f78c06762611675e60287252c0e9400f05600191a4a360d456d422a4e19693.webp",
+      "width": 218,
       "height": 480,
-      "bytes": 18714
+      "bytes": 19302
     }
   },
   "Test - Attenuverter": {
     "light": {
-      "key": "aeac4fc687331edf490d9f3bbb70ec76e7888c9f08555f69fced47a548295c87",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "04baf708e6a2d4b1f792a090604a9742ad26d63e28c0f36bfd9269c3dfc61459",
+      "rendererVersion": "rack-industrial-v5",
       "file": "b65e570dc295d24e89acbf786e3d140ed60114a0a8504f1bee0bc298dd5bed32.webp",
       "width": 355,
       "height": 415,
       "bytes": 21152
     },
     "dark": {
-      "key": "c4c657b4b0105524c32493c054cf28ab6c35f89bb188be2da5327e00d781b2a1",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "271f700dd560439747180d15a15a50761c6b1f4c533342372b848f89f1b4d9b0",
+      "rendererVersion": "rack-industrial-v5",
       "file": "2b1119261095ff6bbcca2f2530787e3c7a41537bbf0a193a0bc155e704348748.webp",
       "width": 355,
       "height": 415,
@@ -1244,16 +1244,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Slew Limiter": {
     "light": {
-      "key": "49960370a14b48120ef725f17afc07c11fa220b88c5c83b3408a7cf995e04aed",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "d507e860b3b1976f9c020dbed09332a57dc19e5e114a58cafa9ece48cd500ea0",
+      "rendererVersion": "rack-industrial-v5",
       "file": "0937d97753bcea5209f9290505ea97dac6462b2f2b0b5edf3a42c6ff9529a41a.webp",
       "width": 427,
       "height": 415,
       "bytes": 26704
     },
     "dark": {
-      "key": "abc6db2f9c074e3fdaafb3e99978e97d5223d1e2117ab4c6a05fbbd322276fc9",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "d68c13ec76e02b4a787c2b500d91c3b87cda71962adca82a3385b83a5a7a536b",
+      "rendererVersion": "rack-industrial-v5",
       "file": "7d2f44f494c758011444b3bcfa75192c151714e3ea81c0535dc95c9216af9b30.webp",
       "width": 427,
       "height": 415,
@@ -1262,16 +1262,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Spectrum Analyzer": {
     "light": {
-      "key": "6b90029579acc4944b3381017fe7dd2e7bf476d13693e9deb2ed9c9d2ef02173",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "3160314471387cf5bbe1c54301c51bc44a4c8f2798532224b5795e1164481126",
+      "rendererVersion": "rack-industrial-v5",
       "file": "61c80c6e9216dda9e30bdf67fbd74b2299bf0112414ec366fa7989ed08b24f13.webp",
       "width": 355,
       "height": 456,
       "bytes": 16402
     },
     "dark": {
-      "key": "6df3236c6389ff212c2be9b6bbe1b2468d5aa58465897b7c1081fd0451b30c0e",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "37937a10f6359a77f135d3c761fa7544145d7d78dc8676ff7b6a11f85a2b7827",
+      "rendererVersion": "rack-industrial-v5",
       "file": "ff20c4f2289255bfa07146f577805a85ede23a17c59c62f610907d3b47c3e95f.webp",
       "width": 355,
       "height": 456,
@@ -1280,16 +1280,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Plot Waveform": {
     "light": {
-      "key": "5e88e1b0400ac599c0c8995a3737eabf8782cd8b3ac2ae9075a47f23c2018bbd",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "d15fda1dfb0ac708a19f4a924566c2594abcf8e2f140be7d9188c2f0f701d365",
+      "rendererVersion": "rack-industrial-v5",
       "file": "eceecde0af62bf0e22f77d3dd45e65efbc0b20f866e97c9a96e0d9bc88f9aacf.webp",
       "width": 355,
       "height": 456,
       "bytes": 13644
     },
     "dark": {
-      "key": "663568c35fcb3e85704818e0e262183fb710bbe1e5873ddf188b358777f09c3a",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "ef9b3c844c6cd5d56f74663b6b20ce2947a4e6609421755824a3c20b0cdac9a3",
+      "rendererVersion": "rack-industrial-v5",
       "file": "000c8873cfac814d10f89428beac50cd91956014212494e0d15fcc2b848aa4ce.webp",
       "width": 355,
       "height": 456,
@@ -1298,16 +1298,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Spectrogram": {
     "light": {
-      "key": "40928ce39c3ad8a4bf501e3c65f271b504b0cfb53e6dcb5f32a4222bd2d07668",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "3f5a42ffa365c9333471060e32097f4c66aa138bfb9e9c9baa64d8f14f61793e",
+      "rendererVersion": "rack-industrial-v5",
       "file": "71a446119077e4bb66be76ef3e37adfb7231233c3cb63f52ecca979a134d2b40.webp",
       "width": 391,
       "height": 461,
       "bytes": 13778
     },
     "dark": {
-      "key": "f873a7e02507486bec18035d36b96f42a66fbd0eee81748d9639796f10e851f3",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "72ffd6a52d18fc4a9062fe6681d0a521ebb66b79f49aabf2813f7002e9b3007b",
+      "rendererVersion": "rack-industrial-v5",
       "file": "f12dd41127bc565792fa281befe3750721adfd4189079404bb58e900ca377fce.webp",
       "width": 391,
       "height": 461,
@@ -1316,34 +1316,34 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Custom Modules": {
     "light": {
-      "key": "ba6ae1da1e88ad048370978c764987514d64ec8ffa9db442cb7c3ee14b7a4cfb",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "dca24c36ed8db729d0810edb6665cf2223b72b36666a3634feed30aa253db70d.webp",
-      "width": 382,
+      "key": "f0325e7ca1e044848cf3bb7689a3bb9443fbfd3e6e745c43d72513bc38d36920",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "402d8ae2b05ac9aa2758c0e14e030031da0d06cd4ba3f11bb547468a15091536.webp",
+      "width": 378,
       "height": 480,
-      "bytes": 41130
+      "bytes": 40642
     },
     "dark": {
-      "key": "b545fda59b0dbd08ed4b182124d640be0631c54300e7d75d0fdc74270c3c021e",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "f0c5d99d4139fe4ced951bab117879c92e1acb16b3419e4fc712d009a6597007.webp",
-      "width": 382,
+      "key": "d4f0b2e41178e273c8feee6054d649ca55156c697c4de0530b1207769aea3d95",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "787f521058f833e91d2116646312120d58b4781992d4744a00e894e4733e448b.webp",
+      "width": 378,
       "height": 480,
-      "bytes": 40746
+      "bytes": 40392
     }
   },
   "Test - MIDI-CV": {
     "light": {
-      "key": "84d9876792323906b6cc04f77852efc114e50a20f46c7aa2d03f416aedf8bd65",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "cff7db453d8942ed89b5e8a639b9f602cbb8a6865e5ceb40990a83079f980fbb",
+      "rendererVersion": "rack-industrial-v5",
       "file": "1b9ed68f423334610d1650fe9b6ade25106a67f0b1bca413a8372d163db1fde2.webp",
       "width": 463,
       "height": 457,
       "bytes": 30218
     },
     "dark": {
-      "key": "168f340ca60f6ac068ed5540394b3a8a101daf68efb5f4449316f2f57f251070",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "2dcc43aa002d6ecdc7ed10d77727ff6b23fdd1509199e1168ce37ac3a0258557",
+      "rendererVersion": "rack-industrial-v5",
       "file": "b66ef5210b5205fee8140fbfba574f86f48323642e0b763d16d79477fdaffde9.webp",
       "width": 463,
       "height": 457,
@@ -1352,16 +1352,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - MIDI-4 Poly": {
     "light": {
-      "key": "8983856b1bf3b3d050c7d1a55e50900aa40807907943e9ed8fadc7d516b9cca1",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "fcbbb5d625eb0286e3a4922b3eaae4c4c39c6e9f72e1cb15e0962b52a7d4b79f",
+      "rendererVersion": "rack-industrial-v5",
       "file": "f7c94e439db3d3b5fda01d3f9d6c45f96046abac01587a1393c357261b32ced8.webp",
       "width": 365,
       "height": 480,
       "bytes": 36562
     },
     "dark": {
-      "key": "0a42bab3b7e30840dc8d9b44dfe059fc6f174fa268d14710842f42cd8205ce44",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "4d9117c4e342698c2d805c7c02558552b3f3a2a3279409456928c1a6277803a1",
+      "rendererVersion": "rack-industrial-v5",
       "file": "5fca572aabdf8877f36427ce5d1606d150ed85c25f75b6e3f017d95fd9085acb.webp",
       "width": 365,
       "height": 480,
@@ -1370,16 +1370,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - MIDI-CC": {
     "light": {
-      "key": "a98f90b34ae84c36b37dba6536d0ad7069e5c78bfedf6b2c3c0535c1afdc9ab5",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "e8addd682f5c44172eb474b78cd082363a142ad8f655fc9c10d2814aa5cb44b5",
+      "rendererVersion": "rack-industrial-v5",
       "file": "5d1bfb458fc7e7ac2385c3fb706092edff40a3184bebbea6b86dc063f795c4e8.webp",
       "width": 607,
       "height": 461,
       "bytes": 42154
     },
     "dark": {
-      "key": "e7c51f55e5b3e60bdbf0c221491e73c08be3ffb03699b259e9714c1d4b7059f3",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "de71908a9b6bf13b1ca3a086f9c5c4eaca1603643e164b0f41454e2f529d0bf6",
+      "rendererVersion": "rack-industrial-v5",
       "file": "ae3a9e3c2bebcfe041157f6aaad4bdb2c13b5037f028e5e83043954dc9886a6e.webp",
       "width": 607,
       "height": 461,
@@ -1388,16 +1388,16 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - MIDI-CLK": {
     "light": {
-      "key": "9af4164bc5161e480a3684fa5125bc4c24ba37117156658485ee14ef50fbd012",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "fa78cc40b612d11f8973ef98798fc4f3ee6407cf859d3421eac9618fa40aa707",
+      "rendererVersion": "rack-industrial-v5",
       "file": "7f345a00ceec4fab28133855bce14a1d291dfc708ec5b6ad370d423429adc168.webp",
       "width": 535,
       "height": 461,
       "bytes": 35576
     },
     "dark": {
-      "key": "10099e6172b434b1176b60cddb7477a9b89318fa535817f88c4233ae7fc39140",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "2036c36fa4f48e38e7b2fae06b0f6a67a2699292e392f2128bf201a128693c28",
+      "rendererVersion": "rack-industrial-v5",
       "file": "eaef3960177f4d371e54d4c37a9d98e5335e4009a5c3b84d0939269f12e67dd8.webp",
       "width": 535,
       "height": 461,
@@ -1406,34 +1406,34 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - MIDI-DRUM": {
     "light": {
-      "key": "5760d17c650cf8c8bebd486ccfa8d3e4a8d5d5facf8e4771411720a9f9978f1a",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "7b9b0cdeca028d87eedb8f68dd220da03a2e278d73273ee4dc0e7e95c4b5771a.webp",
+      "key": "99bc2484e36ec36c4114b0ced6e7e8e7de11a048feecee967db0cf5181a0012e",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "899fd8d1c2a7b08079741583d4e56be176b0677b8091ee81855fa408af1cb9ab.webp",
       "width": 201,
       "height": 480,
-      "bytes": 17476
+      "bytes": 17604
     },
     "dark": {
-      "key": "af5cb89650aae0fbbc89e621b5fc97a33fb238a3401b0acbc1d623a8072ed160",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "9847dce33abac87d406478775fa62acbe8accfd2270780d039f3dafd9ed40dc2.webp",
+      "key": "a17330999a33df6336834586c59be8559f7bac4a8e417146138e9da344aebc99",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "4b97d097e3260e591c84f9a93c0186fd7c32eeea053471e09bf54463d47ada7e.webp",
       "width": 201,
       "height": 480,
-      "bytes": 16872
+      "bytes": 16980
     }
   },
   "Test - MIDI In and Out": {
     "light": {
-      "key": "18ffcfdcb3be64208020c29eab7a342e02b5e6476820ff5ba9797f429e48a237",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "0584c88a66935a638f438bdff9b2a262e5f036a920a6e6d3cbf12a389f975be4",
+      "rendererVersion": "rack-industrial-v5",
       "file": "08ef16bf4eef044511ab2b8264b12bdbabaa2a8403a10ebb0d0c514932aff0b2.webp",
       "width": 278,
       "height": 480,
       "bytes": 23018
     },
     "dark": {
-      "key": "1f8d8949a09802c5d49be6ed91cba3397f5243fffa851f2dfd945814cac0b15a",
-      "rendererVersion": "rack-industrial-v3",
+      "key": "98372b666104b132876082e6020d9e4f2b82c17d6b60b08e50249ffd5e7de5ed",
+      "rendererVersion": "rack-industrial-v5",
       "file": "dc90fcc80aeb050a7cf795f205bc3a68df25371f76442e151cbb13ce41745530.webp",
       "width": 278,
       "height": 480,
@@ -1442,56 +1442,236 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Snare Only": {
     "light": {
-      "key": "d2718ffc5f8fa3ead727c036922c48dd2a458d11fd935c33cf9ab9d911532e09",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "3c81ec0acd86a1c5f519598a2f532d120856da60e41deffb211a856649294308.webp",
+      "key": "1d1f4fdf9b36e78a23bd8812870f31e69cae612db663bcc39e0a94e76b8010b3",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "4974a8507189952ffa794dc9c6e06481d57387541bc465af88bb18294a65a520.webp",
       "width": 247,
       "height": 410,
-      "bytes": 15062
+      "bytes": 15258
     },
     "dark": {
-      "key": "b392db0528bf327513f1696e4599b8f67a5b920faf1c75de51bbc133ee718cd3",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "f799784adc8c37208c44c72f12b51a629c8bde251d3545c7b2f7daca803432de.webp",
+      "key": "bc3a7b03bc685b55578b906d57c805008e1db5b5dacc844f8b106f1cb4cbc8b4",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "e4aaf4430013be583fb8b5c3053aeced9e030818ac6c0b59befbcd73b89cc391.webp",
       "width": 247,
       "height": 410,
-      "bytes": 14374
+      "bytes": 14496
     }
   },
   "Test - Kick Only": {
     "light": {
-      "key": "c3f0e1d6fa1b358f376776631ada08c458c56554c330c7ae66953797ad2ef605",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "043016e8e08ead6eb883810d99f7c99474fb15fcc4eb3a769aa413ed4c77ae65.webp",
+      "key": "e89009f260e596c47fdb506ddbc500cc8202f8f0423f55dfe02af34c2be4c2db",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "e5b0c69d044e9962d6973ebc0cd4b9d66b951e6d2d1d52714261e0b2ecd7d120.webp",
       "width": 391,
       "height": 461,
-      "bytes": 17312
+      "bytes": 17596
     },
     "dark": {
-      "key": "2d17b27297959db45f107033bd7c041fc7182ca20063f6c2aa6ebbcb973defad",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "bb298c134917029e7639d0df8b3ca05e1a1098bfc080bcc563c65720b3ce92e6.webp",
+      "key": "b3b7c4e2a9f3ede8007378147e63dc5a273a043fe571e7714fd70bcdff2175f3",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "c1338e05088fa9010b758acea0d6dafbd3c3998474cac98204b7aecc3781aa17.webp",
       "width": 391,
       "height": 461,
-      "bytes": 17052
+      "bytes": 17172
+    }
+  },
+  "Test - Stereo Analog Filter": {
+    "light": {
+      "key": "08ce39c21770fbf8ea6188dad032000740a85f542e9b793a9c90815eb00820cc",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "d8d4391acb1a0fc43789c640392150e726f67dd01fd49413773258b001f0c2ba.webp",
+      "width": 535,
+      "height": 440,
+      "bytes": 32748
+    },
+    "dark": {
+      "key": "fe3f18b3ff3a3699755d8a1e695a759155cbecfa63c23a73812d7e0ac9deb8d9",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "bfebd88a2c2473340ecba6e51aba45208a8a6eb3e2d1c9e3b096c6ca72ec5d47.webp",
+      "width": 535,
+      "height": 440,
+      "bytes": 31900
+    }
+  },
+  "Test - Stereo Saturation": {
+    "light": {
+      "key": "b59cb856e74724f241b4f1ff39df2443613c050b3aa02cf98ae3fe71767e9b39",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "2423bedef3df144d203f9b1bbbb0bb8518755b271eb076ca7bcd0b81d431b8c7.webp",
+      "width": 640,
+      "height": 383,
+      "bytes": 37908
+    },
+    "dark": {
+      "key": "337914f4efeb1814786b9f5379c938327dc91b04850abe7ba52cf25ca4d9e123",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "979b43313c1189bed2a47c5781d9baac1134fb6385687ff89e00b54f05d6c890.webp",
+      "width": 640,
+      "height": 383,
+      "bytes": 36628
+    }
+  },
+  "Test - BD9": {
+    "light": {
+      "key": "3e8749fe6cedaa21845efb5599661e365c65a2e05494638ce55a946febf7de29",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "36f313a9d94a9c76b07240866d4cdaaa8c6b95fefa5961e9499c10357f6a6281.webp",
+      "width": 535,
+      "height": 460,
+      "bytes": 25714
+    },
+    "dark": {
+      "key": "5a3ca581543df0a15625506acfb590155c2ca0a73a3748192eb05cd57f3bfc62",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "ec9952690222eb3faa79434898f01665b67153753b81da62d30740a8961161a0.webp",
+      "width": 535,
+      "height": 460,
+      "bytes": 25670
+    }
+  },
+  "Test - Clap": {
+    "light": {
+      "key": "48620c5b2cc275f350af3829aa82538f1935e7ef38b61acc05fc367fa026470e",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "fb07eb575bcbd9086698b3f6a2f29e2a484b1f8340b9f70c9adafb662a8fc820.webp",
+      "width": 499,
+      "height": 460,
+      "bytes": 24408
+    },
+    "dark": {
+      "key": "44c65a41fc7a341d4e7d030416ffd3fa71eec5ed082d00e92480c672de5bd79d",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "f639da9d14246dbab3d497194113fcbf2f4c921036765803973291f33194b38e.webp",
+      "width": 499,
+      "height": 460,
+      "bytes": 24398
+    }
+  },
+  "Test - Snare Pro": {
+    "light": {
+      "key": "483284c1864f68b82f35e54c418c309e5d1e1210ba5472db4e1f1ae53ab29a06",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "a5f2dd57931b1351817482d4b30dcc983e2b2a9373ea97bd49b672ca26b23ea6.webp",
+      "width": 535,
+      "height": 461,
+      "bytes": 26666
+    },
+    "dark": {
+      "key": "f0401e4dc40bb7913664a008f2d4dc6feb6d50c529e156f9ea4e703807bce6cd",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "05e502faa708d405892c4cc5c4d5f953cdd236c3e0baeff525bcd17e35066bef.webp",
+      "width": 535,
+      "height": 461,
+      "bytes": 27220
+    }
+  },
+  "Test - Anvil": {
+    "light": {
+      "key": "ff78e389b3bce856bc57041b197b868079623ca4b77a2df069b8e410975b6733",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "b37090ededa4079d9a8e1b7da55312c3348aab976ad6f26f91cd73a55d7c0ade.webp",
+      "width": 607,
+      "height": 461,
+      "bytes": 31610
+    },
+    "dark": {
+      "key": "bd92db014e959f2d0a4daf3a02281ad2b7d4e10eee297297ae358d090465b23e",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "9e8262b06c0eb30a5e3173bc3d25bc5cfbeae1dfe360a39edd1bbd1038a72f8c.webp",
+      "width": 607,
+      "height": 461,
+      "bytes": 30786
+    }
+  },
+  "Test - Stereo Warming Unit": {
+    "light": {
+      "key": "e94b66df195dd91443064f38746d4ef23b2558e452bb06831d43bd54829d5659",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "48753984f0268120e7b209588d0e4a3fc466c182574f15950f02eecf63d7baa6.webp",
+      "width": 303,
+      "height": 480,
+      "bytes": 31002
+    },
+    "dark": {
+      "key": "e980ae04eaaded4954268a28ddb0bd66b402c7940c5a603f80f5ba0cdf12dcd4",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "3515df742df898f37236857dbc9e2634103a423d0651efc9c208cb347d6d2438.webp",
+      "width": 303,
+      "height": 480,
+      "bytes": 31066
+    }
+  },
+  "Test - Transient Gate": {
+    "light": {
+      "key": "c2fec168a4ecb0ecb68333f51dede8464701ac15724d00d12fbd286601581c38",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "7271df67906c7e602fdd06ef84c76e67ad571136d9c10572b89027f7d8131e2f.webp",
+      "width": 319,
+      "height": 437,
+      "bytes": 20312
+    },
+    "dark": {
+      "key": "e2d2de7cf75684d6daa90d3aa35ddb597e04e925c7e0ea2c8f9aa66b338852fc",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "bfdc1ca12119f9d7a4aaceb3e6a3172e0211ebdca11df9e421996dd7a2c14222.webp",
+      "width": 319,
+      "height": 437,
+      "bytes": 19914
+    }
+  },
+  "Test - Console Strip": {
+    "light": {
+      "key": "f1ac6c73987150c6fa311de418c84a8d7a733961d15e4b82b13be958a44a83b8",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "beb743a46b5770cfeb43bbafbcaec8eda1cf62f1984835a0666819e84fcc4958.webp",
+      "width": 427,
+      "height": 426,
+      "bytes": 24548
+    },
+    "dark": {
+      "key": "898c9d7a16d494206a41d9558bf4f98fe81dea87516a6d07d6b6e657e21b6d66",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "00cb753d9afbdee04c711ea714618e467b2fd3e8626c1a398db120f907096352.webp",
+      "width": 427,
+      "height": 426,
+      "bytes": 23982
+    }
+  },
+  "Test - Drone Voice": {
+    "light": {
+      "key": "ca61bb95512205c5e5b7a6178d148534fb1546c990d0bc8ac3613da8e51d6fc9",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "bf75ae73ff1af6b5023859a4a6b6fba4bf7e8c9526a9032d0918a3320a2b780e.webp",
+      "width": 427,
+      "height": 439,
+      "bytes": 20554
+    },
+    "dark": {
+      "key": "5f05f5bc2a803806e5e7662a8c7567a164f20d6bc425e569372a907d3b0a84d4",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "38358ac8f8a54f0d99d89e4e1011ff46a2b8a41926acfe46c287ebaff1376d2d.webp",
+      "width": 427,
+      "height": 439,
+      "bytes": 19614
     }
   },
   "Test - Hat Only": {
     "light": {
-      "key": "bf9c84d923e3db47a15d35f83169f5525b71b84210535b6a26cbacff843f9017",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "8242057a2379c03fe48fb8c61ddc981f5efe31f74f2c014fc5a74e5747690d58.webp",
+      "key": "8c7e719dbc4d150722461e3d0b779db886b972e4be8b6ae9a3373a3003d5a4ac",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "61773e4720ba27cdf7c54b07a11de98b1da6217c05aa0c31d3b636eef3546e4c.webp",
       "width": 301,
-      "height": 427,
-      "bytes": 18632
+      "height": 410,
+      "bytes": 18862
     },
     "dark": {
-      "key": "3af647fca45ba8e0c5ac81aae5a55845e115dec4fa4cd2cc15fa4dff2e0727b5",
-      "rendererVersion": "rack-industrial-v3",
-      "file": "4f0c14feace0c53908d7d6f336b91cdaffddff212728c9a1fc11ba33b4ea7b75.webp",
+      "key": "9a721699ce8efc6da40b056f297d7e28e002bb30ada37613b905da13e9fd1675",
+      "rendererVersion": "rack-industrial-v5",
+      "file": "bb3b46bc1f0e9028cd5613ab4fc4b4aa2b2536dccd4be7219283dc785978ac74.webp",
       "width": 301,
-      "height": 427,
-      "bytes": 18190
+      "height": 410,
+      "bytes": 18092
     }
   }
 };

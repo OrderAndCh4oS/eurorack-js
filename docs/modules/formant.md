@@ -17,6 +17,7 @@ For a talking bass line, sequence the pitch and the vowel on separate lanes. For
 
 | Panel | What it does |
 | --- | --- |
+| Studio (`quality`) | Switch on oversampled drive and a gentler approach to each vowel. The parallel dry path is delayed by 24 samples in Studio. |
 | Vowel (`vowel`) | Moves through the A, E, I, O and U resonance shapes. |
 | Res (`resonance`) | Changes how narrowly the individual formant peaks stand out. |
 | Shift (`shift`) | Moves the entire set of peaks higher or lower together. |
@@ -27,6 +28,7 @@ For a talking bass line, sequence the pitch and the vowel on separate lanes. For
 
 | Jack | Signal | What it does |
 | --- | --- | --- |
+| In R (`inR`) | Audio | Receives a separate right channel. Unplug to feed the left signal to both sides. |
 | In (`audio`) | Audio | Supplies the sound from which the filter will emphasize vowel bands. |
 | Vowel (`vowelCV`) | Control voltage · ±5 V | Sweeps through vowel shapes from another module. |
 | Shift (`shiftCV`) | Control voltage · ±5 V | Moves the group of formant frequencies together. |
@@ -36,6 +38,7 @@ For a talking bass line, sequence the pitch and the vowel on separate lanes. For
 
 | Jack | Signal | What it does |
 | --- | --- | --- |
+| Out R (`outR`) | Audio | Independently filtered right output with linked vowel and drive controls. |
 | Out (`out`) | Audio | Carries the dry and formant-filtered blend. |
 
 ## Design background

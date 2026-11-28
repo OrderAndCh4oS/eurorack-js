@@ -1,3 +1,13 @@
+import testStrip from './patches/test-strip.js';
+import testTgate from './patches/test-tgate.js';
+import testWarm from './patches/test-warm.js';
+import testAnvil from './patches/test-anvil.js';
+import testSnarePro from './patches/test-snare-pro.js';
+import testClap from './patches/test-clap.js';
+import testBd9 from './patches/test-bd9.js';
+import testDroneVoice from './patches/test-drone-voice.js';
+import testSat from './patches/test-sat.js';
+import testAnalogVcf from './patches/test-analog-vcf.js';
 /**
  * Built-in test patches for the Module demos directory.
  *
@@ -183,5 +193,15 @@ export const TEST_PATCHES = {
     // Test patches - Drums
     [testSnareOnly.name]: testSnareOnly,
     [testKickOnly.name]: testKickOnly,
+    [testAnalogVcf.name]: testAnalogVcf,
+    [testSat.name]: testSat,
+    [testBd9.name]: testBd9,
+    [testClap.name]: testClap,
+    [testSnarePro.name]: testSnarePro,
+    [testAnvil.name]: testAnvil,
+    [testWarm.name]: testWarm,
+    [testTgate.name]: testTgate,
+    [testStrip.name]: testStrip,
+    [testDroneVoice.name]: testDroneVoice,
     [testHatOnly.name]: testHatOnly
 };

@@ -196,3 +196,21 @@ pitchEnv *= pitchDecayRate;
 - The strict 44.1/48/96kHz by 128/512 matrix completes nine scenarios with
   finite output, zero voltage flags, stable buffers, and maximum Node
   diagnostic time below 0.161ms per block.
+
+## Implementation Plan for 2026-11-28
+
+**Punch and velocity.** Render an isolated 60 Hz kick, a repeated 152 BPM sixteenth-note figure and the KICK stem from *Fracture 168* r1. Compare the existing phase reset and one pitch envelope with a short 8–15 ms beater sweep over a slower body drop. Plot the first 25 ms and track pitch over the following 150 ms. Record where a retrigger interrupts a nonzero tail. Compare a short de-click on voice stealing with immediate retrigger while keeping the initial attack intact. The 808 bridged-T circuit supplies an attack/body reference. A dual exponential is our proposed approximation. [Werner et al., TR-808 bass drum circuit and measurements (2014)](https://pure.qub.ac.uk/en/publications/a-physically-informed-circuit-bendable-digital-model-of-the-rolan/)
+
+Sample `vel` on the trigger edge, with 10 V unpatched and 0 V silent. At 2.5, 5 and 10 V compare body RMS and the attack-to-body energy ratio. Match the complete phrase once for listening. Test Tone at full drive for folded products and verify an omitted model/velocity cable recalls the existing hit. The choice between a brighter click and a longer body should be made with the bassline playing. [Drum comparison and public exposure](../topics/dsp-upgrade-review.md#drum-dynamics)
+
+## DSP Audit (2026-11-28)
+
+Beater retains the existing tuning and adds a 12 ms pitch transient, a slower body sweep, a 2 ms retrigger release and oversampled Tone. Model and 0–10 V velocity are sampled on the triggering frame. Four default hits per second at 48 kHz measured 0.355/0.711/1.422 V RMS at 2.5/5/10 V, with 1.193/2.394/4.847 V peaks. The attack-to-body ratio (first 5 ms versus 25–80 ms) rose from 5.55 to 6.81 dB. A prototype accumulated 14.6 mV at full velocity. The final 8 Hz blocker lowered the four-second mean to 0.045 mV.
+
+Classic with no velocity cable matched every archived KICK stem for eight seconds at 48 kHz, 128 frames, seeded random source 124781, in the November 28 public snapshot. The comparison included every affected rack in the 34-patch catalogue. The four-second micro-test and public stems serve different purposes. The Fracture 168 r1 modeled kick needed +0.095 dB to match its eight-second Classic stem. The generator writes that pair and the two complete mixes with common headroom. Independent listening remains pending. [Reproduce the audition files](../experiments/drum-model-audition.mjs)
+
+### Sidebar insertion, 28 November 2026
+
+A freshly inserted KICK should play Beater on the first trigger. Use a host insertion setting of `model: 1`. Changing the DSP or patch default would reinterpret old v3 shares and compact Patch Script sources. Verify the sidebar switch, saved parameters, explicit Classic insertion, copying and reloading an old patch, and formatted script round trips. Audio processing and gate timing use the existing model selector.
+
+The sidebar click regression verifies the rendered switch and live DSP mirror, and save, import, paste and Patch Script round trips retain the chosen model. See [drum insertion tests](../../tests/app/drum-insertion.test.js).

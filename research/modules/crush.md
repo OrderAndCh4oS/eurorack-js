@@ -97,3 +97,15 @@ future extension rather than part of the implemented contract.
   completed seven scenarios with no errors or voltage flags, stable buffers,
   and a 4.926 V peak.
 - **Status**: complete for the current three-control bitcrusher contract.
+
+## Implementation Plan for 2026-11-28
+
+**Post-crush tone.** Record an 8-bit and a 12-bit snare and a slowly decaying metallic hit at full and reduced sample rate. Compare a one-pole and a two-pole low-pass after the hold and quantizer at matched passband level. Sweep a single sine through the reduced-rate Nyquist limit and identify the in-band reflected component separately from high-frequency images that a reconstruction filter can attenuate. On the drum stem listen for a defined attack followed by a darker tail. [Rossum SP-1200, filtered and direct output design](https://www.rossum-electro.com/products/sp-1200/)
+
+Test symmetric quantizer midpoint codes through both channels with the new tone fully open, a dry impulse at Mix 0, and agent cutoff movement during a held sample. Use *Fracture 168* r1, *Obsidian 168* r3 and *Final Form* r1 at their original settings. Require the open endpoint to reproduce their prior wet samples. Choose cutoff law, pole count and smoothing based on what remains of the hit at 8 bits. [Current quantizer correction and comparison](../topics/dsp-upgrade-review.md#2-drum-programming-reconstruction-filtering-and-metallic-hits)
+
+Use an exponential cutoff map and two cascaded low-pass poles after the quantizer. Interpolate the pole coefficient over 8 ms, reaching the exact passthrough at Tone 1. Compare Nyquist-alternating input and a low tone at matched voltage.
+
+## DSP Audit (2026-11-28)
+
+The wet return has two low-pass poles and the Tone control bypasses both at its clockwise endpoint. An alternating full-band test at 48 kHz falls below 10 mV at minimum Tone. Moving Mix with a held crushed code slews from the existing dry value. One-minute stereo runs at three sample rates stayed below 5 V and recovered to zero. Deliberate sample-rate and amplitude reduction retain their characteristic reflected components. [Focused assertions](../../tests/dsp/crush.test.js) · [One-minute fixtures](../experiments/performance-controls-stress.mjs)

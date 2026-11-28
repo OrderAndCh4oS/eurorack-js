@@ -1,3 +1,4 @@
+import { readTransposedKit } from './reconstruction.js';
 import { clamp } from '../../utils/math.js';
 import { appendCapture, factoryMedia, frameAt, makeOverview, sliceStarts, snapshot, startCapture } from './media.js';
 
@@ -10,9 +11,12 @@ export function createVoice(ch, dsp, engineRate, blockSize) {
         'assign1','assign2','assign3','audition','stop','record','playing','recording']) keys[stem] = stem + ch;
     const trig = dsp.inputs['trig'+ch], rec = dsp.inputs['rec'+ch], out = dsp.outputs['out'+ch];
     const cv1 = dsp.inputs['cv1'+ch], cv2 = dsp.inputs['cv2'+ch], cv3 = dsp.inputs['cv3'+ch];
-    const factory = factoryMedia(ch);
+    // Prepare the legacy phrase during construction, before the first audio block.
+    factoryMedia(ch);
     const initialSeed = ch === 'A' ? 103939 : 141241;
     const fadeFrames = Math.max(1, Math.round(engineRate * 0.001));
+    const kitDcCoefficient = -Math.expm1(-2 * Math.PI * 5 / engineRate);
+    let kitLoopDc = 0;
     let local = null, capture = null;
     let active, starts = [], lastCount, lastMethod, lastMarkers;
     let random = initialSeed, cursor = -1, region = -1, lastOrder = -1;
@@ -25,7 +29,13 @@ export function createVoice(ch, dsp, engineRate, blockSize) {
         remaining = fadeLength = length;
     }
 
+    function releaseKitLoop() {
+        previous = clamp(previous - kitLoopDc, -5, 5);
+        kitLoopDc = 0;
+    }
+
     function stop() {
+        releaseKitLoop();
         if (playing) transition(regionFade);
         playing = false;
         cursor = -1;
@@ -33,7 +43,7 @@ export function createVoice(ch, dsp, engineRate, blockSize) {
     }
 
     function refresh() {
-        const source = params[keys.source] ? local : factory;
+        const source = params[keys.source] ? local : factoryMedia(ch, params.kit);
         const count = params[keys.count], method = params[keys.method], markers = params[keys.markers];
         if (source !== active) {
             stop();
@@ -64,6 +74,7 @@ export function createVoice(ch, dsp, engineRate, blockSize) {
         end = starts[region+1] ?? active.frames;
         reverse = Boolean(mode % 2) !== reverseGate;
         loop = mode >= 2;
+        if (!loop) releaseKitLoop();
         position = reverse ? end - 1 : start;
         // Limit transitions to an eighth of this hit's duration. Single-frame
         // slices sound at full gain even under large transposition.
@@ -84,7 +95,11 @@ export function createVoice(ch, dsp, engineRate, blockSize) {
         const left = Math.floor(position);
         const first = frameAt(active,left);
         const second = frameAt(active,Math.min(left+1,end-1));
-        let raw = (first + (second-first) * (position-left)) * (5 / 32768) * gain;
+        const linear = first + (second - first) * (position - left);
+        const sample = speed > 1 && active.starts
+            ? readTransposedKit(active.pcm, start, end, position, speed, linear)
+            : linear;
+        let raw = clamp(sample, -32768, 32767) * (5 / 32768) * gain;
         if (!loop && regionFade) {
             const toEdge = reverse ? position - start : end - 1 - position;
             raw *= clamp(toEdge / (speed * regionFade));
@@ -100,6 +115,11 @@ export function createVoice(ch, dsp, engineRate, blockSize) {
                 regionFade = Math.min(fadeFrames, Math.floor(length / Math.max(1, speed) / 8));
                 transition(regionFade);
             } else playing = false;
+        }
+        if (loop && active.starts) {
+            // The seam ramp can bias even a centered PCM region. Filter after blending.
+            kitLoopDc += kitDcCoefficient * (previous - kitLoopDc);
+            return clamp(previous - kitLoopDc, -5, 5);
         }
         return previous;
     }

@@ -17,6 +17,7 @@ For a chiptune phrase, try coarse level steps on a simple lead. For industrial d
 
 | Panel | What it does |
 | --- | --- |
+| Tone (`tone`) | Low-pass the wet signal after crushing. Fully clockwise passes the original quantized signal. |
 | Bits (`bits`) | Selects amplitude resolution. Fewer bits give fewer possible levels and a rougher sound. |
 | Rate (`rate`) | Sets the effective sample rate. Reducing it holds each value longer and can add inharmonic tones. |
 | Mix (`mix`) | Blends the degraded sound with the clean source. |

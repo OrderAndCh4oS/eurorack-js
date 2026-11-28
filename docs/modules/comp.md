@@ -22,9 +22,11 @@ For a dance bass, let the kick drive the detector and time the recovery to the o
 | Atk (`attack`) | Sets how quickly gain reduction develops after the level rises. |
 | Rel (`release`) | Sets how quickly gain returns as the detector level falls. |
 | Make (`makeup`) | Raises the processed level to compensate for the level lost to compression. |
+| Det dB (`detectorTrim`) | Scales the internal or patched detector by −18 to +18 dB. At 0 dB the original kick drives the detector at unity. |
 | SCF (`sideFilter`) | Sets the cutoff of the detector filter. The filter affects what drives compression. |
 | Mix (`mix`) | Blends uncompressed and compressed sound for parallel compression. |
-| Mode (`mode`) | Chooses compressor or limiter operation. The limiter applies stronger restraint to peaks. |
+| Color (`color`) | Follow recalls the original sound of each mode. Clean uses the direct VCA. DBX introduces broadband odd harmonics and softens the compressor knee. Vari-Mu rounds low mids. Both explicit colors remove output bias and align dry and processed signals. |
+| Mode (`mode`) | Comp applies a soft knee. Limit catches peaks. Vari-Mu increases the effective ratio gradually with level and adds 2× oversampled low/mid valve color. Its dry and wet paths both delay by 24 samples (0.5 ms at 48 kHz). |
 | Det (`detector`) | Chooses a slower average-energy (RMS) reading or a peak-sensitive reading. |
 | Filt (`filterMode`) | Turns the detector filter off or selects high-pass or low-pass operation. |
 | Byp (`bypass`) | Switches the processing out for comparison with the original signal. |

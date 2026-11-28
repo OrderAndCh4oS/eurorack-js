@@ -6,6 +6,29 @@ const loadFactoryPatch = async (page, name, moduleId) => {
     await page.waitForFunction(id => window.eurorackApp.state.getModule(id), moduleId);
 };
 
+test('module menus share the compact panel type size and the gate has a short header', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForFunction(() => window.eurorackApp?.host);
+    const types = ['comp', 'clap', 'warm', 'gate-seq', 'prob-seq', 'slice-sampler', 'tgate'];
+    await page.evaluate(types => window.eurorackApp.loadPatchState({
+        version: 3, plugins: { core: 1 }, midiMappings: {}, params: {}, cables: [],
+        modules: types.map((type, index) => ({ id: type, type, row: 1, index }))
+    }, { managed: true }), types);
+
+    await expect(page.locator('#module-tgate .module-label')).toHaveText('T-GATE');
+    await expect(page.locator('.sidebar-module[data-module-type="tgate"]')).toContainText('TRANSIENT GATE');
+    for (const factory of [false, true]) {
+        await page.evaluate(factory => document.body.classList.toggle('skin-factory', factory), factory);
+        for (const type of types.filter(type => type !== 'tgate')) {
+            const menus = page.locator(`#module-${type} select`);
+            await expect(menus.first()).toBeAttached();
+            expect(await menus.evaluateAll(selects => [...new Set(selects.map(select =>
+                getComputedStyle(select).fontSize
+            ))])).toEqual(['9px']);
+        }
+    }
+});
+
 test('the Oct switch changes the pitches captured at the running worklet output', async ({ page }) => {
     await page.goto('/');
     await page.waitForFunction(() => window.eurorackApp?.host);

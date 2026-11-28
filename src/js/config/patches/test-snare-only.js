@@ -39,6 +39,7 @@ export default {
                 "rate": 0.25
             },
             "snare": {
+                "model": 1,
                 "snap": 0.5,
                 "decay": 0.5,
                 "pitch": 0.5

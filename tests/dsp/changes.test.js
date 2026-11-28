@@ -242,6 +242,7 @@ describe('CHANGES panel and initialization', () => {
 
         expectExhaustivePanelCoverage(changesModule, {
             knobs: ['key', 'scale', 'changes', 'motion'],
+            switches: ['chordDiv'],
             actions: ['resetAction'],
             inputs: ['clock', 'reset', 'keyCV', 'changesCV'],
             outputs: ['pitch', 'root', 'change'],
@@ -256,6 +257,7 @@ describe('CHANGES panel and initialization', () => {
             scale: 0,
             changes: 1,
             motion: 0,
+            chordDiv: 1,
             resetAction: 0
         });
         expect(Object.keys(dsp.inputs)).toEqual(['clock', 'reset', 'keyCV', 'changesCV']);
@@ -890,4 +892,17 @@ describe('CHANGES + CASCADE pair integration', () => {
         pair.cascade.process();
         expect(collectPairPhrase(pair)).toEqual(first);
     });
+});
+
+it.each([1, 2, 4, 8])('holds a chord for %i four-note figures without slowing Pitch', chordDiv => {
+    const dsp = changesModule.createDSP({ sampleRate: 1000, bufferSize: 20 });
+    dsp.params.chordDiv = chordDiv;
+    const firstChord = [];
+    for (let edge = 0; edge <= 16 * chordDiv; edge++) {
+        dsp.inputs.clock[0] = 10;
+        dsp.process();
+        expect(dsp.outputs.change[0]).toBe(edge % (4 * chordDiv) === 0 ? 10 : 0);
+        if (edge < 4) firstChord.push(dsp.outputs.pitch[0]);
+        else if (edge < 4 * chordDiv) expect(dsp.outputs.pitch[0]).toBe(firstChord[edge % 4]);
+    }
 });

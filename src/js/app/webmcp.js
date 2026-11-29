@@ -1,4 +1,5 @@
 import { getModulePorts, MAX_HP_PER_ROW } from '../rack/module-contract.js';
+import { switchValues } from '../rack/control-domain.js';
 import { setStepVelocity } from '../modules/gate-seq/velocity.js';
 import { SPACER_PRINTS } from '../modules/spacer/artwork.js';
 import { PATCH_LIMITS } from '../patches/limits.js';
@@ -36,7 +37,9 @@ function describeDefinition(definition) {
     return jsonCopy({...moduleSummary(definition), role: definition.role, insertionDefaults: definition.insertionDefaults,
         inputs: getModulePorts(definition, 'input'), outputs: getModulePorts(definition, 'output'),
         parameters: ['knobs', 'switches', 'buttons', 'actions', 'state'].flatMap(kind =>
-            (ui[kind] || []).map(control => ({...control, kind}))), diagnostics: definition.diagnostics});
+            (ui[kind] || []).map(control => kind === 'switches'
+                ? {...control, kind, values: switchValues(control)}
+                : {...control, kind})), diagnostics: definition.diagnostics});
 }
 
 const expectedRevision = {type: 'integer', minimum: 1};

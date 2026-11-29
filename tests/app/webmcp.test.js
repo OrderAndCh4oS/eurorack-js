@@ -20,6 +20,13 @@ function fixture() {
 }
 
 describe('Eurorack WebMCP tools', () => {
+    it('describes both literal and indexed switch values in panel order', async () => {
+        const { tools } = fixture();
+        const { modules } = await tools.describe_modules.execute({ types: ['changes', 'comp'] });
+        const param = (type, id) => modules.find(module => module.id === type).parameters.find(p => p.param === id);
+        expect(param('changes', 'chordDiv')).toMatchObject({ values: [1, 2, 4, 8], positions: ['1×', '2×', '4×', '8×'], default: 1 });
+        expect(param('comp', 'filterMode')).toMatchObject({ values: [0, 1, 2], positions: ['Off', 'HP', 'LP'] });
+    });
     it('reads rack and port contracts without changing state', async () => {
         const {tools, workbench} = fixture();
         expect((await tools.get_rack.execute({})).revision).toBe(3);

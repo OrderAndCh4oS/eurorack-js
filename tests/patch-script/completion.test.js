@@ -24,6 +24,12 @@ function accept(source, completion, insertText) {
 }
 
 describe('patch script completion', () => {
+    it('inserts each CHANGES hold multiplier at its labeled position', () => {
+        const result = complete("patch().module('changes', { chordDiv: ");
+        expect(result.items.map(({ label, insertText }) => [label, insertText])).toEqual(
+            [1, 2, 4, 8].map(value => [`${value} — ${value}×`, String(value)])
+        );
+    });
     it('scans literal modules and connections without executing source', () => {
         const result = scanLiteralPatchSource(`patch().module('vco', {}, { name: 'osc' }).connect('osc.ramp', 'main.L')`);
         expect(result.modules.get('osc').type).toBe('vco');

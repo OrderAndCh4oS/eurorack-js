@@ -1,4 +1,5 @@
 import { getModulePorts } from '../rack/module-contract.js';
+import { switchValues } from '../rack/control-domain.js';
 
 const BUILDER_METHODS = ['module', 'add', 'port', 'set', 'connect', 'midi'];
 const CONSOLE_COMMANDS = [
@@ -158,7 +159,7 @@ function valueItems(control) {
             { value: control.max, label: 'Maximum' }
         ].filter(item => item.value !== undefined));
     } else if (Array.isArray(control.positions)) {
-        values = control.positions.map((label, value) => ({ value, label }));
+        values = switchValues(control).map((value, index) => ({ value, label: control.positions[index] }));
     } else if (Array.isArray(control.values)) {
         values = control.values.map(value => ({ value, label: `Value ${value}` }));
     } else if (control.kind === 'action' && control.mode === 'trigger') {

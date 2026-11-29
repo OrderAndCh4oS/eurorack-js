@@ -20,7 +20,7 @@ This integration runs in the browser tab. It does not provide an HTTP MCP server
 ## Build a patch
 
 1. **Read the rack.** Call `get_rack` with `{}` and keep the returned `revision`.
-2. **Check the modules.** Call `describe_modules` to find the exact parameter and port names. Do not guess sockets from their panel labels.
+2. **Check the modules.** Call `describe_modules` to find the exact parameter and port names. For a switch, each label in `positions` corresponds to the entry at the same offset in `values`. For example, the CHANGES Hold switch takes 1, 2, 4 or 8. Use 4 for the setting labeled 4×.
 3. **Write the code.** Use the [Patch Workbench API](patch-workbench.md). Ordinary synchronous JavaScript loops and functions are supported.
 4. **Validate.** Call `validate_script` with the source and the revision from step 1. The code opens as a separate local **Agent patch** script. Your existing editor work is preserved and the live rack is unchanged.
 5. **Check and apply.** Inspect the code, compiled patch and wiring warnings. Call `apply_draft` with the returned `draftId`. If `get_rack` reported `hasUnsavedChanges` and the requested edit should replace that working state, include `discardUnsavedChanges: true`.

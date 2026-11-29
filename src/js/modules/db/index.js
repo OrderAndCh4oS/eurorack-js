@@ -89,7 +89,7 @@ export default {
         }
         .db-jack-row {
             display: flex;
-            gap: 8px;
+            gap: 10px;
             justify-content: center;
         }
         .db-section-label {

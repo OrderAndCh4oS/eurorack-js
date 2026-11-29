@@ -56,7 +56,7 @@ export function createOctoPanel(lanePrefix) {
             }
             .octo-sockets .socket-column { gap: 8px; }
             .octo-sockets .socket-column-label { font-size: 8px; }
-            .octo-sockets .socket-grid { gap: 10px 4px; }
+            .octo-sockets .socket-grid { gap: 10px 6px; }
             .octo-sockets .jack-label { font-size: 9px; }
             .octo-sockets .octo-link-column {
                 width: 100%;

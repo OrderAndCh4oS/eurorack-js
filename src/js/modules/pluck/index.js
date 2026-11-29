@@ -88,7 +88,9 @@ export default {
         .module-type-pluck .module-content { gap: 4px; }
         .module-type-pluck .jack-row:has(.knob-container) {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns: repeat(2, 24px);
+            justify-content: center;
+            column-gap: 10px;
             width: 100%;
         }
         .module-type-pluck .knob { width: 24px; height: 24px; }

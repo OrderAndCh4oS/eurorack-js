@@ -276,6 +276,7 @@ export default {
         }
         .ensemble-mode-grid .button-bank {
             justify-content: center;
+            column-gap: 4px;
             padding: 2px 0 0;
         }
         .ensemble-actions,
@@ -287,9 +288,10 @@ export default {
             gap: 5px;
             width: 100%;
         }
+        .ensemble-output-row { gap: 10px; }
         .ensemble-actions {
             flex-wrap: wrap;
-            gap: 3px;
+            gap: 4px;
         }
         .ensemble-actions .action-btn {
             height: 18px;

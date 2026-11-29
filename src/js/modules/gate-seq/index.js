@@ -585,9 +585,10 @@ const css = `
 .gs-fill button { white-space: nowrap; }
 .gs-velocity { display: flex; align-items: end; gap: 3px; margin-bottom: 3px; }
 .gs-velocity > * { flex: 1; }
-.gs-jacks { display: grid; grid-template-columns: repeat(10, minmax(0,1fr)); gap: 1px; align-items: end; justify-items: center; padding: 4px 0 0; border-top: 1px solid var(--hw-edge); }
-.gs-socket { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.gs-socket .led { width: 5px; height: 5px; }
+.gs-jacks { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px 1px; align-items: end; justify-items: center; padding: 4px 0 0; border-top: 1px solid var(--hw-edge); }
+.gs-socket:nth-child(2) { grid-area: 2 / 1; }
+.gs-socket { position: relative; }
+.gs-socket .led { position: absolute; right: calc(100% + 3px); top: 9px; width: 5px; height: 5px; }
 `;
 
 export default {

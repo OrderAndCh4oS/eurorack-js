@@ -147,6 +147,8 @@ export default {
             gap: 4px;
             width: 100%;
         }
+        .joystick-knobs, .joystick-jacks { column-gap: 10px; }
+        .joystick-controls .button-bank, .joystick-actions .button-bank { column-gap: 4px; }
         .joystick-controls {
             flex-wrap: wrap;
         }

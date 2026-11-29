@@ -25,10 +25,6 @@ export default {
     color: 'module-color-four',
     category: 'sequencer',
 
-    css: `
-        .module-type-arp .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
-    `,
-
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const output = new Float32Array(bufferSize);
         const gate = new Float32Array(bufferSize);
@@ -149,6 +145,11 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            label: 'I/O',
+            className: 'socket-stagger-pairs',
+            columns: [{ columns: 2, ports: ['trigger', 'reset', 'rootCV', 'chordCV', 'cv', 'gate'] }]
+        },
         leds: ['step'],
         knobs: [
             { id: 'root', label: 'Root', param: 'root', min: 0, max: 11, default: 0, step: 1 },

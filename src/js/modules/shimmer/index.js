@@ -174,13 +174,9 @@ export default {
     color: 'module-color-eight',
     category: 'effect',
     css: `
-        .module-type-shimmer .jack-row:has(.knob) {
-            display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
-            width: 100%;
-            gap: 4px 2px;
-        }
-        .module-type-shimmer .socket-grid { column-gap: 4px; }
+        .module-type-shimmer .socket-split { justify-content: space-evenly; }
+        .module-type-shimmer .socket-grid { column-gap: 10px; }
+        body .module-type-shimmer .action-row { gap: 8px; }
         .module-type-shimmer .socket-grid .jack-container { width: auto; }
     `,
 
@@ -891,9 +887,8 @@ export default {
         socketLayout: {
             label: 'STEREO / CV',
             columns: [
-                { label: 'AUDIO', columns: 2, ports: ['inL', 'inR', 'outL', 'outR'] },
-                { label: 'SPACE', columns: 2, ports: ['decayCV', 'dampCV', 'freezeGate', 'clearTrig'] },
-                { label: 'PITCH / MIX', columns: 2, ports: ['shimmerCV', 'intervalCV', 'mixCV'] }
+                { label: 'AUDIO / HOLD', columns: 2, ports: ['inL', 'inR', 'outL', 'outR', 'freezeGate', 'clearTrig'] },
+                { label: 'CV', columns: 2, ports: ['decayCV', 'dampCV', 'shimmerCV', 'intervalCV', 'mixCV'] }
             ]
         }
     }

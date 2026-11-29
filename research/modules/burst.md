@@ -271,3 +271,9 @@ This is not bit-identical to the firmware, but it preserves the audible behavior
 Two rows of three controls keep the six burst settings above the three cycle switches and labeled socket groups. The baseline is the 8 HP panel in the November 28 rack capture. Check the 6 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
 
 Chromium rendered the revised panel at 108 px (6 HP) with 18 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.
+
+## Industrial control spacing plan (2026-11-29)
+
+Arrange burst controls in three rows of two. Put the nine sockets into three rows grouped by timing, trigger and output. In the native v6 reference, the closest knob pair (distribution/timeFactor) had 2 px of clear space, and the closest jack pair had 0 px. Compare both Industrial appearances against the [module renderer](../../src/js/ui/renderer.js) at 18 px per HP. Measure closest painted-circle edges including diagonal and cross-row pairs, with 8 px as the dial spacing target. Check caption and socket visibility while retaining the existing rack width and patch bindings.
+
+Native Chromium captures of the 6 HP panel in Industrial light and dark measured 8 px between knobs and 12 px between jacks at the closest pair. All 18 interactive targets stayed reachable and the panel contained every visible caption.

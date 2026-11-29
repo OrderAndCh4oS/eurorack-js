@@ -226,7 +226,7 @@ export default {
             { id: 'trigClosed', label: 'Clsd', port: 'trigClosed', signal: 'trigger' },
             { id: 'vel', label: 'Vel', port: 'vel', signal: 'cv', voltage: { min: 0, max: 10, normal: 10 } }
         ],
-        socketLayout: { columns: [{ columns: 2, ports: ['trigOpen', 'trigClosed', 'vel', 'out'] }] },
+        socketLayout: { columns: [{ columns: 1, ports: ['trigOpen', 'trigClosed', 'vel', 'out'] }] },
         outputs: [
             { id: 'out', label: 'Out', port: 'out', signal: 'audio' }
         ]

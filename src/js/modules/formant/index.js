@@ -52,9 +52,20 @@ export default {
     color: 'module-color-ten',
     category: 'filter',
     css: `
-        .module-type-formant .jack-row:has(.knob) { display: grid; grid-template-columns: repeat(2, 32px); gap: 4px 2px; }
-        .module-type-formant .jack-row:has(.knob) > :last-child { grid-column: 1 / -1; justify-self: center; }
-        .module-type-formant .socket-grid { row-gap: 2px; }
+        .module-type-formant .jack-row:has(.knob) {
+            display: grid;
+            grid-template-columns: repeat(2, 29px);
+            grid-template-rows: 62px 62px auto;
+            gap: 0;
+            justify-items: center;
+        }
+        .module-type-formant .knob-container:has(.knob):nth-child(even) { transform: translateY(31px); }
+        .module-type-formant .jack-row:has([data-param="quality"]) {
+            align-self: flex-end;
+            margin: -30px 2px 0 0;
+        }
+        .module-type-formant .socket-rows { gap: 4px; }
+        .module-type-formant .socket-rows .socket-grid { gap: 0 6px; }
         .module-type-formant .socket-column:last-child .jack-container:last-child { grid-column: 1 / -1; }
         body:not(.skin-factory) .module-type-formant .module-content { gap: 2px; }
     `,

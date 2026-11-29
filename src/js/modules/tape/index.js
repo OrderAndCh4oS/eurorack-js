@@ -123,6 +123,7 @@ export default {
     color: 'module-color-three',
     category: 'effect',
     css: `
+        .module-type-tape .button-bank { gap: 4px; }
         .module-type-tape .knob.knob-sm { width: var(--knob-sm); height: var(--knob-sm); }
         .module-type-tape .jack { width: var(--jack-size); height: var(--jack-size); }
     `,

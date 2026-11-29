@@ -117,7 +117,7 @@ export default {
         }
         .rec-jack-row {
             display: flex;
-            gap: 8px;
+            gap: var(--control-column-gap);
         }
         .rec-jack-label {
             font-size: 8px;

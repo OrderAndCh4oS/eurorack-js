@@ -21,8 +21,9 @@ export default {
     category: 'midi',
 
     css: `
+        .module.module-type-midi-cc .module-content { gap: 2px; }
+        .module-type-midi-cc .jack-row:has(.knob) { row-gap: 5px; }
         .module-type-midi-cc > .module-label { letter-spacing: 0; }
-        .module-type-midi-cc .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
     `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512, services = {} } = {}) {
@@ -112,6 +113,10 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            className: 'socket-stagger-pairs',
+            columns: [{ columns: 2, ports: ['cv1', 'cv2', 'cv3', 'cv4'] }]
+        },
         leds: ['active'],
         knobs: [
             { id: 'channel', label: 'Chan', param: 'channel', min: 0, max: 15, default: 0, step: 1 },

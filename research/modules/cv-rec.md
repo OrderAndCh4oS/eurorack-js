@@ -959,3 +959,9 @@ module code or tests.
 ## Panel layout review
 
 Use 10 HP for the two equal recording lanes. Arrange the four transport actions in two pairs so their full labels fit. Keep both CV/gate lane grids and the full status display. Check the running display as well as the empty state.
+
+## Control spacing review, 2026-11-29
+
+Give the four transport sockets a full horizontal gap beneath the CV recording lanes. Compare Industrial light and dark against release `1b3c5e7` at native size.
+
+At 10 HP the closest gap between jack rims went from 3.00 to 9.00 CSS pixels. [Rack comparison](../topics/panel-layout-audit.md#industrial-knob-spacing)

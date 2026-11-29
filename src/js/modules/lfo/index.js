@@ -20,10 +20,6 @@ export default {
     color: 'module-color-four',
     category: 'modulation',
 
-    css: `
-        .module-type-lfo .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
-    `,
-
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const TWO_PI = 2 * Math.PI;
         const slow = { min: 1 / 27, max: 20 };

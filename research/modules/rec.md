@@ -34,3 +34,9 @@ Inline stereo recorder that passes audio unchanged, accumulates bounded blocks i
   restores the Record action to off.
 - The strict matrix completes two scenarios with zero voltage flags, stable
   buffers, and maximum Node diagnostic time below 0.160ms/block.
+
+## Control spacing review, 2026-11-29
+
+Separate the two stereo recorder jacks so their outer rings show an open gap. Compare Industrial light and dark against release `1b3c5e7` at native size.
+
+At 4 HP the closest gap between jack rims went from 6.00 to 8.00 CSS pixels. [Rack comparison](../topics/panel-layout-audit.md#industrial-knob-spacing)

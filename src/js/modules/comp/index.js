@@ -98,6 +98,9 @@ export default {
     hp: 8,
     color: 'module-color-eleven',
     category: 'utility',
+    css: `
+        .module-type-comp .socket-grid { column-gap: 2px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const outL = new Float32Array(bufferSize);

@@ -228,3 +228,11 @@ Feeding a full-level 15 kHz tone at 48 kHz and measuring the reflected 3 kHz ban
 The 6 HP rack capture and a Chromium trial at 4 HP established the layout baseline. Place the five vowel controls in two columns and group the audio and modulation jacks so both stereo pairs remain visible. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
 
 Chromium measured 72 CSS px at 4 HP. Both Factory and plain skins kept all 13 controls and jack targets accessible, with 32 px knob faces and 24 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.
+
+## 2026-11-29 panel spacing
+
+### Implementation Plan
+
+The v6 Chromium panel capture measured knob-body edges 2 px apart and jack bodies 8 px apart. The Factory skin adds a 1 px outer rim to knobs and output jacks. Try staggered full-size controls at 4 HP and wider socket pairs. Compare the offset layout with a 6 HP panel before accepting any width increase. Compare circular edge distances, including diagonal neighbors, in the Industrial light and dark themes. Check surrounding controls and captions, detect clipped or blocked targets, and retain the existing port and parameter IDs. [Panel styles](../../src/index.html)
+
+Both Industrial captures retained 13 targets at 4 HP. The closest painted knob edges measured 8.45 px apart, and the closest jack edges measured 8 px apart. The Studio switch begins 5 px below the Drive caption. The staggered knob rows fit within 4 HP. Both colors passed the panel-boundary, collision and target-center checks.

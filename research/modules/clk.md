@@ -90,3 +90,9 @@ freq = 0.1 * Math.pow(100000, rate)  // 0.1Hz to 10kHz
 - The strict 44.1/48/96 kHz by 128/512 matrix completes five scenarios with
   finite output, zero voltage flags, stable buffers, exact 10.000V peaks, and a
   maximum diagnostic time below 0.088ms per block.
+
+## Industrial control spacing plan (2026-11-29)
+
+Check the common 2 HP rate dial against the neighboring panel edge while preserving its existing drag target. In the native v6 reference, the closest jack pair had 13 px. Compare both Industrial appearances against the [module renderer](../../src/js/ui/renderer.js) at 18 px per HP. Measure closest painted-circle edges including diagonal and cross-row pairs, with 8 px as the dial spacing target. Check caption and socket visibility while retaining the existing rack width and patch bindings.
+
+Native Chromium captures of the 2 HP panel in Industrial light and dark measured 13 px between jacks at the closest pair. All 5 interactive targets stayed reachable and the panel contained every visible caption.

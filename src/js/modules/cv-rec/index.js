@@ -120,6 +120,7 @@ export default {
             color: inherit;
             font-size: 6px;
         }
+        .cv-rec-transport-row { column-gap: var(--control-column-gap); }
         .cv-rec-switch-row .knob-container {
             gap: 1px;
         }

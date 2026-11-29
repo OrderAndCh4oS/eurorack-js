@@ -75,3 +75,9 @@ All external references were accessed 2026-11-25.
 ## Panel layout review
 
 Use 4 HP with the same two numbered lanes per row, full-size jacks, and square LINK at the bottom. The panel title OCTO TX distinguishes the sending end.
+
+## Control spacing review, 2026-11-29
+
+Use the spare rail width for the four socket pairs. Compare Industrial light and dark against release `1b3c5e7` at native size.
+
+At 4 HP the closest gap between jack rims went from 8.00 to 10.00 CSS pixels. [Rack comparison](../topics/panel-layout-audit.md#industrial-knob-spacing)

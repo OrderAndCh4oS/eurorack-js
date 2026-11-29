@@ -6,6 +6,67 @@ const loadFactoryPatch = async (page, name, moduleId) => {
     await page.waitForFunction(id => window.eurorackApp.state.getModule(id), moduleId);
 };
 
+for (const mode of ['light', 'dark']) {
+    test(`Industrial ${mode} keeps clearance between rotary controls and across rack seams`, async ({ page }) => {
+        await page.goto('/patch-preview.html');
+        const crowded = await page.evaluate(async mode => {
+            const { MODULE_MANIFEST } = await import('/js/rack/module-manifest.js');
+            const { renderPatchPreview } = await import('/js/patches/patch-preview-frame.js');
+            const failures = [];
+            const leftOfSeam = [], rightOfSeam = [];
+            function compare(a, b) {
+                const gap = Math.hypot(b.x - a.x, b.y - a.y) - a.radius - b.radius;
+                if (gap < 7.99) failures.push({ first: a.name, second: b.name, gap });
+            }
+            for (const { id } of MODULE_MANIFEST) {
+                const modules = ['first', 'second'].map((name, index) => ({ id: name, type: id, row: 1, index }));
+                const preview = await renderPatchPreview({ version: 3, plugins: { core: 1 }, params: {},
+                    midiMappings: {}, cables: [], modules }, { mode });
+                try {
+                    const first = document.querySelector('#module-first');
+                    const second = document.querySelector('#module-second');
+                    const seam = second.getBoundingClientRect().left;
+                    const faces = panel => [...panel.querySelectorAll('.knob')].map(knob => {
+                        const box = knob.getBoundingClientRect();
+                        // Knobs rotate inside their unchanging circular face and have a 1px Industrial rim.
+                        return { x: box.x + box.width / 2 - seam, y: box.y + box.height / 2,
+                            radius: knob.offsetWidth / 2 + 1, name: id + '.' + knob.dataset.param, visible: box.width > 0 };
+                    }).filter(face => face.visible);
+                    const firstFaces = faces(first);
+                    if (id === 'seq') {
+                        const length = firstFaces.find(face => face.name === 'seq.length');
+                        const gate = first.querySelector('button[data-param="gate7"]').getBoundingClientRect();
+                        const x = length.x + seam;
+                        const dx = Math.max(0, gate.left - x, x - gate.right);
+                        const dy = Math.max(0, gate.top - length.y, length.y - gate.bottom);
+                        const gap = Math.hypot(dx, dy) - length.radius;
+                        if (gap < 4) failures.push({ id, first: 'gate7', second: 'length', gap });
+                    }
+                    if (id === 'clk') {
+                        const dial = first.querySelector('.knob');
+                        const box = dial.getBoundingClientRect();
+                        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+                        for (const [dx, dy] of [[15, 0], [-15, 0], [0, 15], [0, -15]]) {
+                            if (!dial.contains(document.elementFromPoint(x + dx, y + dy))) {
+                                failures.push({ id, hitTarget: [dx, dy] });
+                            }
+                        }
+                    }
+                    for (const [i, a] of firstFaces.entries()) {
+                        for (const b of firstFaces.slice(i + 1)) compare(a, b);
+                    }
+                    // Only faces within 8px of a seam can approach a dial in the next panel.
+                    leftOfSeam.push(...firstFaces.filter(a => a.x + a.radius > -8));
+                    rightOfSeam.push(...faces(second).filter(b => b.x - b.radius < 8));
+                } finally { preview.dispose(); }
+            }
+            for (const left of leftOfSeam) for (const right of rightOfSeam) compare(left, right);
+            return failures;
+        }, mode);
+        expect(crowded).toEqual([]);
+    });
+}
+
 test('module menus share the compact panel type size and the gate has a short header', async ({ page }) => {
     await page.goto('/');
     await page.waitForFunction(() => window.eurorackApp?.host);
@@ -158,13 +219,13 @@ const compactPanelLayouts = [
     },
     {
         type: 'bd9', hp: 6,
-        knobs: [['pitch', 'decay', 'sweepAmt'], ['sweepDecay', 'click', 'scoop'], ['drive']],
+        knobs: [['pitch', 'decay'], ['sweepAmt', 'sweepDecay'], ['click', 'scoop'], ['drive']],
         jacks: [['trig', 'vel', 'vOct'], ['decayCV', 'driveCV', 'out']],
         menus: []
     },
     {
         type: 'snare-pro', hp: 6,
-        knobs: [['tune', 'body', 'snappy'], ['wireDecay', 'tone', 'drive']],
+        knobs: [['tune', 'body'], ['snappy', 'wireDecay'], ['tone', 'drive']],
         jacks: [['trig', 'rimTrig', 'vel'], ['tuneCV', 'snappyCV', 'wireDecayCV'], ['out']],
         menus: []
     },

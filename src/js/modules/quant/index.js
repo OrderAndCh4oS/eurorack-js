@@ -25,10 +25,6 @@ export default {
     color: 'module-color-nine',
     category: 'quantizer',
 
-    css: `
-        .module-type-quant .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
-    `,
-
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const cvInput = new Float32Array(bufferSize);
         const output = new Float32Array(bufferSize);

@@ -399,3 +399,11 @@ Only after the 2hp-style looper is stable:
 - [2hp Loop product page](https://www.twohp.com/modules/p/loop) - 2hp,
   accessed 2026-07-30. Supports 24-bit/48 kHz high-fidelity looping, five-minute
   hardware capacity, four recording modes, Reverse, and Half Speed.
+
+## 2026-11-29 panel spacing
+
+### Implementation Plan
+
+The v6 Chromium panel capture measured knob-body edges 8 px apart and jack bodies 4 px apart. The Factory skin adds a 1 px outer rim to knobs and output jacks. Allow ten pixels between trim pot faces before the Factory rim is drawn. Preserve the record gesture, mode buttons and four bottom jacks. Compare circular edge distances, including diagonal neighbors, in the Industrial light and dark themes. Check surrounding controls and captions, detect clipped or blocked targets, and retain the existing port and parameter IDs. [Panel styles](../../src/index.html)
+
+Both Industrial captures retained 15 targets at 6 HP. The closest painted knob edges measured 8 px apart, and the closest jack edges measured 10 px apart. Both colors passed the panel-boundary, collision and target-center checks.

@@ -104,7 +104,7 @@ export default {
         }
         .spectrogram-knob-row {
             display: flex;
-            gap: 4px;
+            gap: var(--control-column-gap);
             justify-content: center;
         }
         .spectrogram-button-row {

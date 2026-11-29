@@ -18,10 +18,6 @@ export default {
     color: 'module-color-twelve',
     category: 'utility',
 
-    css: `
-        .module-type-sh .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
-    `,
-
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const in1 = new Float32Array(bufferSize);
         const in2 = new Float32Array(bufferSize);
@@ -133,6 +129,11 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            label: 'I/O',
+            className: 'socket-stagger-pairs',
+            columns: [{ columns: 2, ports: ['in1', 'in2', 'trig1', 'trig2', 'out1', 'out2'] }]
+        },
         leds: ['ch1', 'ch2'],
         knobs: [
             { id: 'slew1', label: 'Slew1', param: 'slew1', min: 0, max: 1, default: 0 },

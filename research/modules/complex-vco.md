@@ -120,3 +120,9 @@ Generate the triangle core analytically. Generate harmonic outputs with additive
 Two tuning controls lead the modulation trimmers. Three columns of sockets can carry all five oscillator outputs and nine inputs below the switches. The baseline is the 12 HP panel in the November 28 rack capture. Check the 6 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
 
 Chromium rendered the revised panel at 108 px (6 HP) with 25 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.
+
+## Industrial control spacing plan (2026-11-29)
+
+Let the stock dial row wrap the two full-size tuning controls and smaller timbre controls into evenly spaced groups. In the native v6 reference, the closest knob pair (coarse/fine) had 2 px of clear space, and the closest jack pair had 8 px. Compare both Industrial appearances against the [module renderer](../../src/js/ui/renderer.js) at 18 px per HP. Measure closest painted-circle edges including diagonal and cross-row pairs, with 8 px as the dial spacing target. Check caption and socket visibility while retaining the existing rack width and patch bindings.
+
+Native Chromium captures of the 6 HP panel in Industrial light and dark measured 8 px between knobs and 8 px between jacks at the closest pair. All 25 interactive targets stayed reachable and the panel contained every visible caption.

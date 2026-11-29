@@ -36,52 +36,47 @@ export default {
             display: flex;
             flex-direction: column;
             height: 100%;
-            padding: 4px 2px;
+            padding: 0 2px;
             gap: 2px;
         }
         .seq-steps {
-            display: flex;
-            gap: 12px;
-            flex: 1;
-            justify-content: center;
-        }
-        .seq-column {
             display: grid;
-            grid-auto-rows: var(--knob-sm);
-            align-content: start;
-            place-items: center;
-            gap: 6px;
+            grid-template-columns: repeat(2, 26px);
+            justify-content: center;
+            align-content: space-between;
+            gap: 6px 8px;
+            flex: 1;
         }
         .seq-step-row {
-            display: flex;
+            display: grid;
+            grid-template-columns: 10px 12px;
             align-items: center;
-            gap: 3px;
+            justify-content: center;
+            justify-items: center;
+            gap: 4px;
         }
         .seq-step-row .knob-container {
-            flex-direction: row;
-            align-items: center;
-            gap: 3px;
-        }
-        .seq-step-row .knob-label {
-            width: 8px;
-            text-align: left;
+            grid-column: 1 / -1;
+            grid-row: 1;
         }
         .seq-controls {
-            display: flex;
+            display: grid;
+            grid-template-columns: repeat(2, 20px);
             justify-content: center;
-            gap: 4px;
-            padding: 2px 0 8px 0;
+            gap: 2px 10px;
+            padding: 5px 0 0;
         }
+        .seq-controls > :last-child { grid-column: 1 / -1; }
         .seq-io {
             display: flex;
-            justify-content: space-around;
-            padding: 2px 0;
+            justify-content: center;
+            column-gap: 10px;
         }
         .seq-io-group {
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 1px;
+            gap: 5px;
         }
         .seq-io-label {
             font-size: 6px;
@@ -304,21 +299,11 @@ export default {
         const mainContainer = document.createElement('div');
         mainContainer.className = 'seq-container';
 
-        // === Steps area: two columns (knobs | buttons) ===
+        // Each numbered cell groups its pitch dial, activity LED and gate.
         const stepsArea = document.createElement('div');
         stepsArea.className = 'seq-steps';
 
-        // Left column: LEDs + Knobs (vertical)
-        const knobColumn = document.createElement('div');
-        knobColumn.className = 'seq-column';
-
-        // Right column: Gate buttons (vertical)
-        const btnColumn = document.createElement('div');
-        btnColumn.className = 'seq-column';
-
-        // Create 8 step rows
         for (let i = 1; i <= 8; i++) {
-            // LED + Knob
             const stepRow = document.createElement('div');
             stepRow.className = 'seq-step-row';
 
@@ -336,7 +321,6 @@ export default {
                 small: true
             });
             stepRow.appendChild(knob);
-            knobColumn.appendChild(stepRow);
 
             // Gate button
             const gateBtn = document.createElement('button');
@@ -344,11 +328,10 @@ export default {
             gateBtn.dataset.module = instance.id;
             gateBtn.dataset.param = `gate${i}`;
             gateBtn.title = `G${i}`;
-            btnColumn.appendChild(gateBtn);
+            stepRow.appendChild(gateBtn);
+            stepsArea.appendChild(stepRow);
         }
 
-        stepsArea.appendChild(knobColumn);
-        stepsArea.appendChild(btnColumn);
         mainContainer.appendChild(stepsArea);
 
         // === Control knobs: Len, Rng, Dir ===

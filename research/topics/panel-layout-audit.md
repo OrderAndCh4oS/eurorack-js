@@ -1,5 +1,15 @@
 # Rack panel layout audit
 
+## Industrial knob spacing
+
+The spacing review uses production commit `1b3c5e7` as its baseline. Its 520 HP layout put knob rims less than 8 CSS pixels apart on 32 module types. Some orange rings touched. Separate checks placed modules side by side to find close pairs across seams.
+
+Measure the gap between the **painted edges** of resting knobs, including both orange rings, at native rack size. A rotated knob's DOM bounding rectangle includes transparent corners. Use the distance between dial centers minus their painted radii. The regression renders Industrial light and dark and checks combinations of neighbouring modules.
+
+The minimum measured gap increased from 0 to **8 px** within modules and from 2 to **9.01 px** across panel seams. All 94 panel widths were retained. On 2 HP panels, a smaller painted face preserves the original 32 px drag target and leaves space on both sides for a neighbouring dial. The examples show how the wider panels reuse vertical space for controls that used to compete for the same row. [Industrial light comparison](panel-layout-images/spacing-light.webp) · [Industrial dark comparison](panel-layout-images/spacing-dark.webp)
+
+## Earlier width review
+
 The baseline is production commit `c0cfe7a`. The review covers one default instance of every built-in module. The spacer contributes its default width of 4 HP. Its selectable 1–84 HP range is independent of the totals below.
 
 Panels were rendered at native CSS pixel size in Chromium. The review compared the Industrial and plain panels in light and dark modes, with additional views of the Gate Seq editor and both Slice Sampler players. Each panel was checked for readable labels, control and jack spacing, working pointer targets and dropdown option fit. Real instrument displays, editing surfaces and joystick travel informed the choice to keep some widths.

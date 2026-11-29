@@ -77,7 +77,7 @@ export default {
         }
         .spectrum-knob-row {
             display: flex;
-            gap: 4px;
+            gap: var(--control-column-gap);
             justify-content: center;
         }
         .spectrum-freq-labels {

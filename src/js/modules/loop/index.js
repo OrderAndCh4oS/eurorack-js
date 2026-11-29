@@ -63,8 +63,8 @@ export default {
         .loop-mode {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 3px;
-            width: 88px;
+            gap: 4px;
+            width: 92px;
         }
         .loop-mode .octave-btn {
             width: 100%;
@@ -126,7 +126,7 @@ export default {
         .loop-knobs {
             display: flex;
             justify-content: center;
-            gap: 8px;
+            gap: 10px;
             width: 100%;
         }
         .loop-switches .knob-container,

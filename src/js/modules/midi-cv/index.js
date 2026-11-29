@@ -26,7 +26,7 @@ export default {
     category: 'midi',
 
     css: `
-        .module-type-midi-cv .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
+        .module-type-midi-cv .jack-row:has(.jack) { row-gap: 2px; }
     `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512, services = {} } = {}) {

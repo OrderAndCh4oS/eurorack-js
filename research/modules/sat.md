@@ -48,3 +48,9 @@ The final servo can correct up to 5 V. On this fixture all three modes pass the 
 ## Bias-step measurement
 
 At 48 kHz with 128-frame blocks, a 4 V peak sine, full drive and wet mix, flat tone and +6 dB trim, switch Bias from +0.8 to −0.9 after two seconds. Measure whole cycles in each window. Across the three modes at 50 Hz and 1 kHz, the first 100 ms averaged +0.461 to +0.605 V. The following 100 ms averaged +0.00125 to +0.00165 V, and the last second of a two-second tail had less than 0.000001 V absolute mean. The bias step can produce a substantial low-frequency transient at these extreme settings. Measure sustained DC after the transition, and report the transient separately.
+
+## Control spacing review, 2026-11-29
+
+Use the shared knob-row spacing so five controls wrap naturally at 6 HP. Compare Industrial light and dark against release `1b3c5e7` at native size.
+
+At 6 HP the closest gap between knob rims went from 2.00 to 8.00 CSS pixels. [Rack comparison](../topics/panel-layout-audit.md#industrial-knob-spacing)

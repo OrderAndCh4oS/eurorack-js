@@ -23,3 +23,9 @@ At 48 kHz/128 frames, the 2 V and 10 V hits reached 1.130 and 3.156 V peak, and 
 A normalized 3 V peak sine at full drive measured −24.1/−14.1 dBc for naive shaping at 7/10 kHz, −36.2/−22.8 for base-rate ADAA and −63.6/−61.2 for 2× ADAA. The selected 4× stage at 48 kHz lowered the strongest nonharmonic bins through Nyquist to −107.1/−87.5 dBc. At 88.2 kHz and above, the drive stage runs at 2×. The 44.1/48/96 kHz regression checks all possible coherent folding bins through 20 kHz against −70 dBc. At 96 kHz the FIR transition is ultrasonic, and a wider sweep including 46–47 kHz showed products near −31 dBc. The 4×/2× paths introduce about 36/24 host samples of fixed audio delay. [Drive regression](../../tests/dsp/flagship-drum-output.test.js)
 
 The 60 s extreme fixture sets all knobs to 1, alternates 2/10 V hits every 2,399 samples and modulates all other CV at 4.3 Hz and ±5 V. With the original 4.65 V trim, DC-blocker overshoot reached 5.81 V before the emergency rail. Reducing nominal trim to 3.8 V gave 4.746 V peak, 1.826 V RMS, 0.005 mV mean and zero rail samples. The final second after seven preceding seconds of release was exactly silent. Node 22 measured 72/91/146 µs p50/p95/p99 per block. Across all three instruments playing together in Chrome 158.0.8127.88 on an M2 Max, the real 128-frame worklet reported 0/1/1 ms at 48 and 96 kHz; the p99 consumed 37.5% and 75% of the respective deadlines. Hardware listening comparison remains open.
+
+## Control spacing review, 2026-11-29
+
+Pair controls across four rows so the full-size pitch and transient knobs have room at 6 HP. Compare Industrial light and dark against release `1b3c5e7` at native size.
+
+At 6 HP the closest gap between knob rims went from 4.33 to 14.00 CSS pixels. [Rack comparison](../topics/panel-layout-audit.md#industrial-knob-spacing)

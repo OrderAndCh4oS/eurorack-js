@@ -53,6 +53,9 @@ export class PatchLibrary {
         this.catalogueLocations = {};
         this.content = new ContentViews({ document: this.document, surface: this.document.getElementById('contentView') });
         this.contentLocation = null;
+        // Startup already loads this URL. History may revisit the same location
+        // without requesting a different rack (including while a tool is running).
+        this.handledLocation = this.window.location.href;
         this.rackLocation = parseCatalogueLocation(this.window.location) ? new URL('/', this.window.location.origin).href : this.window.location.href;
     }
     init() {
@@ -644,8 +647,11 @@ export class PatchLibrary {
     }
     setLocation(id, history = 'replace') {
         const url = new URL(id ? savedPatchUrl(id, this.window.location.origin) : '/', this.window.location.origin);
-        this.rackLocation = url.href;
-        if (this.view === 'rack') this.writeLocation(url.href, history);
+        this.setRackLocation(url.href, history);
+    }
+    setRackLocation(url, history = 'replace') {
+        this.rackLocation = url;
+        if (this.view === 'rack') this.writeLocation(url, history);
     }
     async openIntroductionDemo(options = {}) {
         const request = ++this.loadGeneration;

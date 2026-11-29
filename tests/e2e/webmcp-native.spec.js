@@ -1,11 +1,12 @@
 import {expect, test} from '@playwright/test';
+import {createPatchUrlHash} from '../../src/js/app/patch-format.js';
 
 const source = `patch().module('vco','osc',{coarse:0.25,fine:Math.random()})
   .module('lfo','motion').module('out','main',{volume:0.2})
   .connect('osc.triangle','main.L')`;
 
-async function connectTools(page) {
-    await page.goto('/');
+async function connectTools(page, url = '/') {
+    await page.goto(url);
     await page.waitForFunction(() => window.eurorackApp?.webmcp);
     expect(await page.evaluate(() => window.eurorackApp.webmcp.supported),
         'Use an installed Chrome supporting document.modelContext with WebMCP enabled.').toBe(true);
@@ -37,6 +38,73 @@ async function connectTools(page) {
     };
     return {tools,cdp,invoke,start};
 }
+
+for (const shareCurrent of [false, true]) {
+    const route = shareCurrent ? 'newly shared' : 'directly opened';
+    test(`native cancellation keeps a ${route} rack editable after a same-URL traversal`, async ({page}) => {
+        const state = {
+            version: 3, plugins: {core: 1}, midiMappings: {}, cables: [], params: {},
+            modules: [{id: 'main', type: 'out', row: 1, index: 0}]
+        };
+        const hash = await createPatchUrlHash({name: 'Walkthrough', state});
+        const {cdp, invoke, start} = await connectTools(page, '/#' + hash);
+        try {
+            await page.locator('#startButton').click();
+            await page.waitForFunction(() => window.eurorackApp.host.engine?.running);
+            if (shareCurrent) await page.evaluate(() => {
+                const app = window.eurorackApp;
+                return app.updatePatchUrl({name: 'Current walkthrough', state: app.host.serializePatch()});
+            });
+            await page.evaluate(() => window.eurorackApp.setParam('main', 'volume', 0.6));
+            const {revision, hasUnsavedChanges} = await invoke('get_rack');
+            expect(hasUnsavedChanges).toBe(true);
+            const held = await start('present_step', {caption: 'Output level', moduleId: 'main', holdSeconds: 30});
+            await expect(page.locator('#agent-caption')).toBeVisible();
+            // A same-document history traversal can notify the rack of its current snapshot URL again.
+            await page.evaluate(() => new Promise(resolve => {
+                window.addEventListener('popstate', () => resolve(), {once: true});
+                history.pushState({}, '', location.href);
+                history.back();
+            }));
+            await cdp.send('WebMCP.cancelInvocation', {invocationId: held.invocationId});
+            expect((await held.response).status).toBe('Canceled');
+            const moved = await invoke('perform_controls', {expectedRevision: revision,
+                controls: [{moduleId: 'main', paramId: 'volume', value: 0.3}]});
+            expect.soft(moved, JSON.stringify(moved)).toMatchObject({ok: true});
+            const current = await invoke('get_rack');
+            const draft = await invoke('validate_script', {expectedRevision: current.revision, source: current.source});
+            expect(draft.ok).toBe(true);
+            expect(await invoke('apply_draft', {draftId: draft.draftId, discardUnsavedChanges: true}))
+                .toEqual({ok: true, applied: true});
+            await expect(page.locator('#agent-caption')).toBeHidden();
+            expect((await invoke('get_rack')).audioRunning).toBe(true);
+        } finally { await cdp.detach(); }
+    });
+}
+
+test('canceling a caption preserves a pending user patch replacement', async ({page}) => {
+    const {cdp, invoke, start} = await connectTools(page);
+    try {
+        const initial = await invoke('validate_script', {source, expectedRevision: (await invoke('get_rack')).revision});
+        expect(initial.ok).toBe(true);
+        expect(await invoke('apply_draft', {draftId: initial.draftId})).toMatchObject({ok: true});
+        const {revision} = await invoke('get_rack');
+        const next = await invoke('validate_script', {source, expectedRevision: revision});
+        const held = await start('present_step', {caption: 'Pending replacement', holdSeconds: 30});
+        await expect(page.locator('#agent-caption')).toBeVisible();
+        await page.locator('#newPatch').click();
+        const dialog = page.getByRole('dialog', {name: 'Unsaved rack changes'});
+        await expect(dialog).toBeVisible();
+        await cdp.send('WebMCP.cancelInvocation', {invocationId: held.invocationId});
+        expect((await held.response).status).toBe('Canceled');
+        expect(await invoke('perform_controls', {expectedRevision: revision,
+            controls: [{moduleId: 'main', paramId: 'volume', value: 0.3}]})).toMatchObject({ok: false, error: {code: 'busy'}});
+        const apply = () => invoke('apply_draft', {draftId: next.draftId, discardUnsavedChanges: true});
+        expect(await apply()).toMatchObject({ok: false, error: {message: 'A patch is still opening.'}});
+        await dialog.getByRole('button', {name: 'Cancel'}).click();
+        expect(await apply()).toEqual({ok: true, applied: true});
+    } finally { await cdp.detach(); }
+});
 
 test('native Chrome discovers all tools, catches wiring issues and applies the exact validated patch', async ({page,browser},testInfo) => {
     testInfo.annotations.push({type:'browser',description:browser.version()});

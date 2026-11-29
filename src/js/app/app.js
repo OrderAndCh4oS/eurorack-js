@@ -1220,7 +1220,9 @@ export class EurorackApp {
         if (!win?.location) return;
 
         const url = await this.getPatchUrl(patch);
-        if (win.history?.replaceState) {
+        if (this.patchLibrary) {
+            this.patchLibrary.setRackLocation(url);
+        } else if (win.history?.replaceState) {
             win.history.replaceState(null, '', url);
         } else {
             win.location.hash = await createPatchUrlHash(patch, this.getPatchUrlOptions());

@@ -22,9 +22,13 @@
 export default {
     id: 'logic',
     name: 'LOGIC',
-    hp: 4,
+    hp: 2,
     color: 'module-color-four',
     category: 'utility',
+
+    css: `
+        .module-type-logic > .module-label { letter-spacing: 0; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const andOut = new Float32Array(bufferSize);

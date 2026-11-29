@@ -42,3 +42,7 @@ A second check used desktop Chrome with a temporary macOS CoreMIDI source and de
 - MIDI Association, *Summary of MIDI 1.0 Messages*, accessed 2026-11-22. Defines channel and note data ranges, Note On/Off status bytes and real-time transport messages. [Message table](https://midi.org/summary-of-midi-1-0-messages)
 - W3C Audio Working Group, *Web MIDI API* and *Web Audio API*, accessed 2026-11-22. Define port state changes, timestamped sends, input arrival time and the audio-to-performance clock mapping. [Web MIDI](https://www.w3.org/TR/webmidi/) · [Audio output timestamps](https://webaudio.github.io/web-audio-api/#dom-audiocontext-getoutputtimestamp)
 - Ableton, *Live’s MIDI Settings* and *Setting up a virtual MIDI bus*, accessed 2026-11-22. Describe one-way Track and Sync routing and macOS/Windows virtual ports. [MIDI settings](https://help.ableton.com/hc/en-us/articles/209774205-Live-s-MIDI-Settings) · [Virtual buses](https://help.ableton.com/hc/en-us/articles/209774225-Setting-up-a-virtual-MIDI-bus)
+
+## Panel layout review
+
+Use 3 HP. Put the three input jacks in a vertical stack below Channel so Pitch, Gate and Velocity each have a clear cable target.

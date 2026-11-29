@@ -80,11 +80,11 @@ const inputs = [
 }));
 
 export default {
-    id: 'drone-voice', name: 'DRONE VOICE', hp: 16, color: 'module-color-eight', category: 'voice',
+    id: 'drone-voice', name: 'DRONE VOICE', hp: 10, color: 'module-color-eight', category: 'voice',
     css: `
-        .module-type-drone-voice .jack-row:has(.knob-container) {
+        .module-type-drone-voice .jack-row:has(.knob) {
             display: grid;
-            grid-template-columns: repeat(6, minmax(0, 1fr));
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             width: 100%;
         }
         .module-type-drone-voice .socket-split {
@@ -95,9 +95,9 @@ export default {
         socketLayout: {
             label: 'I/O',
             columns: [
-                { label: 'Audio', ports: ['inL', 'inR'], columns: 2 },
+                { label: 'Audio', ports: ['inL', 'inR'], columns: 1 },
                 { label: 'CV', ports: ['vOct', 'spreadCv', 'morphCv', 'scanCv', 'formCv', 'levelCv'], columns: 3 },
-                { label: 'Out', ports: ['outL', 'outR'], columns: 2 }
+                { label: 'Out', ports: ['outL', 'outR'], columns: 1 }
             ]
         },
         leds: ['left', 'right'], knobs,

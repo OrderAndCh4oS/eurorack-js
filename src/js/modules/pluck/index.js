@@ -81,14 +81,14 @@ function createVoice(delayBufferSize) {
 export default {
     id: 'pluck',
     name: 'PLUCK',
-    hp: 6,
+    hp: 4,
     color: 'module-color-eight',
     category: 'voice',
     css: `
         .module-type-pluck .module-content { gap: 4px; }
         .module-type-pluck .jack-row:has(.knob-container) {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             width: 100%;
         }
         .module-type-pluck .knob { width: 24px; height: 24px; }
@@ -372,7 +372,7 @@ export default {
     ui: {
         socketLayout: {
             label: 'I/O',
-            columns: [{ columns: 3, ports: ['vOct', 'decayCV', 'dampCV', 'positionCV', 'pressureCV', 'trigger', 'out'] }]
+            columns: [{ columns: 2, ports: ['vOct', 'decayCV', 'dampCV', 'positionCV', 'pressureCV', 'trigger', 'out'] }]
         },
         leds: ['active'],
         knobs: [

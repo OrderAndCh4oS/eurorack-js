@@ -33,3 +33,9 @@ This is a utility adaptation of a monophonic MIDI-to-CV interface, informed by t
 - Reset clears the held-note stack, retrigger state, LED, and stable outputs.
 - The strict matrix completes nine scenarios with finite output, zero voltage
   flags, stable buffers, and maximum Node diagnostic time below 0.062ms/block.
+
+## Panel layout plan (2026-11-28)
+
+Three knobs already form a single column. Two pairs put pitch beside gate and velocity beside modulation. The baseline is the 4 HP panel in the November 28 rack capture. Check the 3 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 54 px (3 HP) with 8 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

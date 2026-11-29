@@ -132,3 +132,9 @@ Slew time: 0 to 50ms (controlled by knob)
 - The strict 44.1/48/96 kHz by 128/512 matrix completes five scenarios with
   finite output, zero voltage flags, stable buffers, and a maximum diagnostic
   time below 0.194ms per block.
+
+## Panel layout plan (2026-11-28)
+
+Two rate knobs remain stacked. The two output sockets and two pairs of inputs line up by channel. The baseline is the 4 HP panel in the November 28 rack capture. Check the 3 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 54 px (3 HP) with 8 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

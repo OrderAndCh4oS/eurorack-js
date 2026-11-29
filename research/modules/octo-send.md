@@ -71,3 +71,7 @@ All external references were accessed 2026-11-25.
 - Independent performer, *My live setup (2x Intellijel 7u 104hp) + OXI One mk2*, r/modular, 2025, account since deleted. First-hand report of retaining local wiring for shows, with a setup photograph. [Setup report](https://www.reddit.com/r/modular/comments/1o8gfni/my_live_setup_2x_intellijel_7u_104hp_oxi_one_mk2/)
 - Doepfer, *A-180-9 Multicore*, undated technical notes. Comparable passive eight-channel bank, effects of cable length and shielding. [Technical notes](https://doepfer.de/A1809.htm)
 - VCV, *Fundamental Merge and Split*, Rack v2 source. Comparable indexed channel routing and the Merge rule for empty inputs. [Merge.cpp](https://raw.githubusercontent.com/VCVRack/Fundamental/v2/src/Merge.cpp) · [Split.cpp](https://raw.githubusercontent.com/VCVRack/Fundamental/v2/src/Split.cpp)
+
+## Panel layout review
+
+Use 4 HP with the same two numbered lanes per row, full-size jacks, and square LINK at the bottom. The panel title OCTO TX distinguishes the sending end.

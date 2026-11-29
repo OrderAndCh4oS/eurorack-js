@@ -11,7 +11,7 @@ export function createOctoPanel(lanePrefix) {
     const outputs = send ? link : lanes;
 
     return {
-        hp: 6,
+        hp: 4,
         category: 'utility',
         color: 'module-color-one',
 
@@ -34,6 +34,7 @@ export function createOctoPanel(lanePrefix) {
         },
 
         ui: {
+            panelLabel: send ? 'OCTO TX' : 'OCTO RX',
             inputs,
             outputs,
             socketLayout: {
@@ -55,10 +56,10 @@ export function createOctoPanel(lanePrefix) {
             }
             .octo-sockets .socket-column { gap: 8px; }
             .octo-sockets .socket-column-label { font-size: 8px; }
-            .octo-sockets .socket-grid { gap: 10px 14px; }
+            .octo-sockets .socket-grid { gap: 10px 4px; }
             .octo-sockets .jack-label { font-size: 9px; }
             .octo-sockets .octo-link-column {
-                width: 70px;
+                width: 100%;
                 border-top: 1px solid var(--factory-ink, #888);
                 padding-top: 12px;
             }

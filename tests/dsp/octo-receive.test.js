@@ -7,7 +7,7 @@ const lanes = ['out1', 'out2', 'out3', 'out4', 'out5', 'out6', 'out7', 'out8'];
 describe('Octo Receive', () => {
     it('renders eight numbered outputs and a separate LINK input', () => {
         const dsp = receive.createDSP();
-        expect(receive).toMatchObject({ id: 'octo-receive', hp: 6, category: 'utility' });
+        expect(receive).toMatchObject({ id: 'octo-receive', hp: 4, category: 'utility' });
         expect(dsp.params).toEqual({});
         expect(dsp.leds).toEqual({});
         const panel = renderModule(receive, 'receive-in-row-1', { dsp });

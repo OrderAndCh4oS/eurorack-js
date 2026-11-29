@@ -204,3 +204,9 @@ const sqrVal = phase < duty ? 1 : -1;
 - The strict 44.1/48/96 kHz by 128/512 matrix completes all seven scenarios
   with finite output, zero voltage flags, stable buffers, and a maximum
   observed 4.926 V peak.
+
+## Panel layout plan (2026-11-28)
+
+The three performance knobs remain in one column. Waveform outputs and modulation inputs can sit in pairs. The baseline is the 4 HP panel in the November 28 rack capture. Check the 3 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 54 px (3 HP) with 10 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

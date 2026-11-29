@@ -35,7 +35,7 @@ function normalizeSeed(value) {
 export default {
     id: 'rnd',
     name: 'RND',
-    hp: 4,
+    hp: 3,
     color: 'module-color-twelve',
     category: 'modulation',
 

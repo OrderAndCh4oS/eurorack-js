@@ -7,7 +7,7 @@ const lanes = ['in1', 'in2', 'in3', 'in4', 'in5', 'in6', 'in7', 'in8'];
 describe('Octo Send', () => {
     it('renders eight numbered inputs and a separate LINK output', () => {
         const dsp = send.createDSP();
-        expect(send).toMatchObject({ id: 'octo-send', hp: 6, category: 'utility' });
+        expect(send).toMatchObject({ id: 'octo-send', hp: 4, category: 'utility' });
         expect(dsp.params).toEqual({});
         expect(dsp.leds).toEqual({});
         const panel = renderModule(send, 'send-in-row-2', { dsp });

@@ -234,7 +234,7 @@ describe('Ring Module', () => {
         });
 
         it('should have correct HP width', () => {
-            expect(ringModule.hp).toBe(4);
+            expect(ringModule.hp).toBe(2);
         });
 
         it('should have UI definition', () => {

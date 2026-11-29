@@ -591,7 +591,7 @@ describe('CMP2 Module', () => {
         });
 
         it('should have correct HP width', () => {
-            expect(cmp2Module.hp).toBe(8);
+            expect(cmp2Module.hp).toBe(6);
         });
 
         it('should have UI definition', () => {

@@ -152,3 +152,11 @@ Copper's saved mix measured 0.598 dB lower. For a separate Act V comparison, set
   requiring at least a 4.56 dB reduction.
 - The implementation remains allocation-free in `process()` and the strict
   matrix's observed Node diagnostic maximum was 117.6 microseconds per block.
+
+## 2026-11-28 panel-width review
+
+### Implementation Plan
+
+The 4 HP rack capture and a Chromium trial at 3 HP established the layout baseline. The two full-size fold and symmetry knobs already form a vertical pair. Stacking the three inputs below the output frees a rail unit. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
+
+Chromium measured 54 CSS px at 3 HP. Both Factory and plain skins kept all 6 controls and jack targets accessible, with 32 px knob faces and 24 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.

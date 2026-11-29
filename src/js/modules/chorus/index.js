@@ -23,7 +23,7 @@ const MAX_DELAY_MS = 50;    // Maximum total delay
 export default {
     id: 'chorus',
     name: 'CHORUS',
-    hp: 6,
+    hp: 4,
     color: 'module-color-three',
     category: 'effect',
 

@@ -37,6 +37,10 @@ export default {
     color: 'module-color-eleven',
     category: 'midi',
 
+    css: `
+        .module-type-midi-clk > .module-label { letter-spacing: 0; }
+    `,
+
     createDSP({ sampleRate = 44100, bufferSize = 512, services = {} } = {}) {
         const midi = services.midiManager || null;
         const clockOut = new Float32Array(bufferSize);

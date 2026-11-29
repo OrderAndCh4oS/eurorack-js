@@ -66,7 +66,7 @@ function difference(a, b) {
 describe('Fold Percussion', () => {
     it('declares eight knobs, two selectors, Studio, Hit and ten zero-normalled inputs', () => {
         const dsp = definition.createDSP({ bufferSize: 67 });
-        expect(definition).toMatchObject({ id: 'fold-perc', name: 'FOLD PERC', hp: 16, category: 'voice' });
+        expect(definition).toMatchObject({ id: 'fold-perc', name: 'FOLD PERC', hp: 10, category: 'voice' });
         expect(dsp.params).toEqual(defaults);
         expect(definition.ui.knobs.map(k => k.param).sort()).toEqual(['pitch', 'damp', ...timbre].sort());
         for (const knob of definition.ui.knobs) {

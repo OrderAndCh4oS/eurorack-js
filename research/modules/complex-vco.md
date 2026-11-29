@@ -114,3 +114,9 @@ Generate the triangle core analytically. Generate harmonic outputs with additive
   finite output, zero voltage flags, stable buffers, and a maximum 5.000 V
   observed peak. The bounded 31-partial process remains allocation-free; the
   largest Node diagnostic observation was 775.9 microseconds per block.
+
+## Panel layout plan (2026-11-28)
+
+Two tuning controls lead the modulation trimmers. Three columns of sockets can carry all five oscillator outputs and nine inputs below the switches. The baseline is the 12 HP panel in the November 28 rack capture. Check the 6 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 108 px (6 HP) with 25 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

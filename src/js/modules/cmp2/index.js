@@ -21,9 +21,14 @@
 export default {
     id: 'cmp2',
     name: 'CMP2',
-    hp: 8,
+    hp: 6,
     color: 'module-color-eleven',
     category: 'utility',
+    css: `
+        .module-type-cmp2 { --knob-size: 28px; --jack-size: 20px; }
+        .module-type-cmp2 .jack-row:has(.knob) { display: grid; grid-template-columns: repeat(2, 28px); }
+        .module-type-cmp2 .jack-row:has(.jack.input) { max-width: 70px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         // Flip-flop state - toggles on XOR rising edge per manual

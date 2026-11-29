@@ -220,7 +220,7 @@ describe('Mult Module', () => {
         });
 
         it('should have correct HP width', () => {
-            expect(multModule.hp).toBe(4);
+            expect(multModule.hp).toBe(2);
         });
 
         it('should have UI definition', () => {

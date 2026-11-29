@@ -220,3 +220,11 @@ Retain the original filter and drive as Classic. Add an opt-in Studio voicing wi
 ## DSP Audit (2026-11-28)
 
 Feeding a full-level 15 kHz tone at 48 kHz and measuring the reflected 3 kHz band gave 0.397 V in Classic and 0.00230 V in Studio. Drive and the dry mix share 24 samples of delay in Studio. Stereo isolation, the right jack normal, and repeated live mode changes are covered by regressions, including re-enabling Studio after silence. Sixty-second stereo sweeps at three sample rates settled to digital zero. [Focused assertions](../../tests/dsp/formant.test.js) · [One-minute fixtures](../experiments/performance-controls-stress.mjs)
+
+## 2026-11-28 panel-width review
+
+### Implementation Plan
+
+The 6 HP rack capture and a Chromium trial at 4 HP established the layout baseline. Place the five vowel controls in two columns and group the audio and modulation jacks so both stereo pairs remain visible. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
+
+Chromium measured 72 CSS px at 4 HP. Both Factory and plain skins kept all 13 controls and jack targets accessible, with 32 px knob faces and 24 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.

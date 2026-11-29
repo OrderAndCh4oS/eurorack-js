@@ -94,3 +94,7 @@ The Studio switch will run reflection at twice the host rate with the shared hal
 At 48 kHz, folding a 5.6 kHz sine at half Fold produced 1.167 V at the unwanted 20 kHz reflection in Classic and 0.0217 V in Studio. The comparison uses a Hann window from samples 1200–14399. Damping reduces upper-operator energy in Liquid and Metal before FM. Extreme strikes and control changes stayed within ±5 V, and all measured tails reached zero. [Focused assertions](../../tests/dsp/fold-perc.test.js) · [One-minute fixtures](../experiments/performance-controls-stress.mjs)
 
 The panel uses the rack’s standard 7 px knob labels. Socket lettering retains its existing size for patching.
+
+## Panel layout review
+
+Use 10 HP. Place damping beside pitch and the envelope knobs, then align the four timbre knobs below them. Keep the nine modulation jacks in a 3 × 3 block and the trigger and output in their separate strip.

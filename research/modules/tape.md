@@ -387,3 +387,11 @@ Run a 60-second Studio sequence with transport and recording-mode changes, dark 
 A 4 V impulse into the Studio record path left 6,354 float32 subnormal samples in the first 1.6 seconds of one output. The feedback and clipping-error memories now clear residuals below 10⁻²⁴ V once Studio has been used. This also cleans the decaying tail after returning to Classic. A processor that only uses Classic keeps its original arithmetic. The isolated impulse and 60-second automation test both returned digital silence with zero subnormal samples. The settled dry path was sample-exact. After a recording-mode change in silence the test captured zero output on both channels. Classic-only operation matched 1,693,056 historical audio/clock samples at three rates. [Impulse regression](../../tests/dsp/tape.test.js) · [60-second stereo test](../experiments/studio-bus-stress.mjs)
 
 The 48 kHz maximum-feedback Studio run applies +0.25 and −0.25 V simultaneously to separate channels for 60 seconds. The last 30 seconds measured −0.423 and +0.423 mV mean, 2.535 V RMS and 4.164 V peak. Short-window means can vary with the phase of this sustained feedback oscillation. At feedback 0.4 the settled signed means were below 0.000001 mV. A 3 V peak, 10 kHz source with full drive gave an 18 kHz alias of −78.05 dBc in Studio and −16.84 dBc in Classic. [Reproducible drive, bandwidth and DC fixtures](../experiments/studio-bus-stress.mjs)
+
+## 2026-11-28 panel-width review
+
+### Implementation Plan
+
+The 10 HP rack capture and a Chromium trial at 8 HP established the layout baseline. Keep the nine trim pots, transport menu, three head choices and both existing jack groups. The narrower columns bring stereo inputs and outputs closer together. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
+
+Chromium measured 144 CSS px at 8 HP. Both Factory and plain skins kept all 26 controls and jack targets accessible, with 20 px knob faces and 24 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.

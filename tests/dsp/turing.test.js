@@ -516,7 +516,7 @@ describe('Turing Module', () => {
         });
 
         it('should have correct HP width', () => {
-            expect(turingModule.hp).toBe(8);
+            expect(turingModule.hp).toBe(4);
         });
 
         it('should have UI definition', () => {

@@ -1713,6 +1713,16 @@
         .module-type-comp .socket-split { gap: 2px; justify-content: space-evenly; }
         .module-type-comp .socket-grid { gap: 3px 1px; }
 
+        body:not(.skin-factory) :is(.module-type-tape, .module-type-dj-filter, .module-type-mutes) .switch {
+            width: 16px;
+            height: 24px;
+        }
+        body:not(.skin-factory) :is(.module-type-tape, .module-type-dj-filter, .module-type-mutes) .switch::after {
+            width: 12px;
+            height: 10px;
+        }
+        body:not(.skin-factory) :is(.module-type-tape, .module-type-dj-filter, .module-type-mutes) .switch.on::after { top: 11px; }
+
         .module-type-anvil { --knob-columns: 4; }
         :is(.module-type-clap, .module-type-strip) { --knob-columns: 2; }
         :is(.module-type-bd9, .module-type-snare-pro, .module-type-warm) { --knob-columns: 3; }

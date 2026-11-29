@@ -363,7 +363,7 @@ describe('Fold Module', () => {
         });
 
         it('should have correct HP width', () => {
-            expect(foldModule.hp).toBe(4);
+            expect(foldModule.hp).toBe(3);
         });
 
         it('should have UI definition', () => {

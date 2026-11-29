@@ -16,9 +16,14 @@
 export default {
     id: 'midi-cc',
     name: 'MIDI-CC',
-    hp: 4,
+    hp: 3,
     color: 'module-color-eleven',
     category: 'midi',
+
+    css: `
+        .module-type-midi-cc > .module-label { letter-spacing: 0; }
+        .module-type-midi-cc .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512, services = {} } = {}) {
         const midi = services.midiManager || null;

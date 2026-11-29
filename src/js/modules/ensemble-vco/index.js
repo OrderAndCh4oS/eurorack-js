@@ -177,7 +177,7 @@ function renderPanel(container, { instance, toolkit, onParamChange }) {
         id: param, label, param, min, max, value: dsp?.params[param], small: true
     })));
     root.appendChild(toolkit.createSwitch({
-        id: 'wave', label: 'Sine / Brass', param: 'wave', value: dsp?.params.wave || 0
+        id: 'wave', label: 'Sine/Brass', param: 'wave', value: dsp?.params.wave || 0
     }));
     container.appendChild(root);
 
@@ -230,7 +230,7 @@ function renderPanel(container, { instance, toolkit, onParamChange }) {
 export default {
     id: 'ensemble-vco',
     name: 'ENSEMBLE',
-    hp: 16,
+    hp: 10,
     color: 'module-color-seven',
     category: 'source',
     telemetry: { fields: [], methods: [] },
@@ -288,6 +288,7 @@ export default {
             width: 100%;
         }
         .ensemble-actions {
+            flex-wrap: wrap;
             gap: 3px;
         }
         .ensemble-actions .action-btn {
@@ -309,7 +310,7 @@ export default {
         }
         .ensemble-input-grid {
             display: grid;
-            grid-template-columns: repeat(10, minmax(0, 1fr));
+            grid-template-columns: repeat(5, minmax(0, 1fr));
             gap: 2px;
         }
         .ensemble-output-row .jack,

@@ -78,9 +78,13 @@ export function getGranulitaGrainTiming(
 export default {
     id: 'granulita',
     name: 'GRANULITA',
-    hp: 10,
+    hp: 8,
     color: 'module-color-three',
     category: 'effect',
+    css: `
+        .module-type-granulita .knob { width: var(--knob-size); height: var(--knob-size); }
+        .module-type-granulita .jack { width: var(--jack-size); height: var(--jack-size); }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const outL = new Float32Array(bufferSize);
@@ -630,6 +634,12 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            columns: [
+                { label: 'Audio / Hit', columns: 2, ports: ['inL', 'inR', 'outL', 'outR', 'hit'] },
+                { label: 'CV', columns: 2, ports: ['blendCV', 'pitchCV', 'chordCV', 'voiceCV', 'verbCV', 'countCV', 'lengthCV'] }
+            ]
+        },
         leds: ['active'],
         knobs: [
             { id: 'blend', label: 'Blend', param: 'blend', min: 0, max: 1, default: 0.5 },

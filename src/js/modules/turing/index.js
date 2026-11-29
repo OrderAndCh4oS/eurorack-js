@@ -22,9 +22,13 @@ import { clamp } from '../../utils/math.js';
 export default {
     id: 'turing',
     name: 'TURING',
-    hp: 8,
+    hp: 4,
     color: 'module-color-four',
     category: 'sequencer',
+    css: `
+        .module-type-turing { --knob-size: 28px; --jack-size: 20px; }
+        .module-type-turing .jack-row:has(.led) { gap: 2px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         // 16-bit shift register

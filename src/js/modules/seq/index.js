@@ -26,7 +26,7 @@ const RANGE_MULTIPLIERS = [1, 2, 4]; // 1V, 2V, 4V
 export default {
     id: 'seq',
     name: 'SEQ',
-    hp: 6,
+    hp: 4,
     color: 'module-color-three',
     category: 'sequencer',
     telemetry: { fields: [], methods: [] },
@@ -46,9 +46,10 @@ export default {
             justify-content: center;
         }
         .seq-column {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
+            display: grid;
+            grid-auto-rows: var(--knob-sm);
+            align-content: start;
+            place-items: center;
             gap: 6px;
         }
         .seq-step-row {

@@ -67,3 +67,7 @@ A mono-normalled filter evaluates identical left/right state once. Connecting R 
 | Six filters, separate saw and triangle per L/R | 1/2/2 ms | 1/1/1 ms |
 
 Run `node research/experiments/analog-filter-comparison.mjs DIRECTORY` to export the dry takes, two legacy VCFs and three stereo topology renders. The four-second acid phrase required whole-pair RMS corrections of +6.74/+7.05/+3.27 dB relative to legacy for Diode/Ladder/SEM. On ENSEMBLE's held stereo brass fifth these were +0.73/+1.72/−4.17 dB. Each phrase uses common headroom after matching. Listener preference and hardware listening comparison are pending.
+
+## Panel layout review
+
+Use 6 HP. Give Cutoff a centered row above two pairs of 28 px knobs. Group the jacks into three horizontal rows for stereo input, cutoff/resonance/drive modulation and stereo output.

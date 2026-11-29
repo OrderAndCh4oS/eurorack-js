@@ -121,6 +121,33 @@ async function measurePanelGeometry(panel) {
     };
 }
 
+test('joystick and granulita bottom jack labels fit and MUTES hold pads stay separated', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForFunction(() => window.eurorackApp?.host);
+    await page.evaluate(() => window.eurorackApp.loadPatchState({
+        version: 3, plugins: { core: 1 }, midiMappings: {}, params: {}, cables: [],
+        modules: ['joystick', 'granulita', 'mutes'].map((type, index) => ({ type, id: type, row: 1, index }))
+    }, { managed: true }));
+    for (const factory of [true, false]) {
+        await page.evaluate(factory => document.body.classList.toggle('skin-factory', factory), factory);
+        for (const id of ['joystick', 'granulita']) {
+            const panel = page.locator(`#module-${id}`);
+            const geometry = await panel.evaluate(measurePanelGeometry);
+            expect(geometry.outside, id).toEqual([]);
+        }
+        const pads = page.locator('#module-mutes .action-row button');
+        await expect(pads).toHaveCount(4);
+        const boxes = await pads.evaluateAll(buttons => buttons.map(button => {
+            const { left, right, top } = button.getBoundingClientRect();
+            return { left, right, top };
+        }));
+        for (let channel = 1; channel < boxes.length; channel++) {
+            expect(boxes[channel].top).toBe(boxes[0].top);
+            expect(boxes[channel].left).toBeGreaterThan(boxes[channel - 1].right);
+        }
+    }
+});
+
 const compactPanelLayouts = [
     {
         type: 'warm',

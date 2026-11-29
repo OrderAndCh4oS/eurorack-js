@@ -66,3 +66,7 @@ Both engines passed the strict sample-rate/block-size matrix. At 48 kHz/128 fram
 On an Apple M2 Max, Node 22.22.2 median DSP cost was 74–76 µs and p99 was 96–133 µs per 128 frames in these runs. These times exclude graph scheduling. The eight-second stereo Swarm/Metal audition takes use seed 11 and close the VCA at six seconds. Matching the whole excerpts' stereo RMS required −3.34 dB on Swarm. The maker demo provides the listening target. No controlled listener preference is claimed. [Module guide and playable demo](../../docs/modules/drone-voice.md)
 
 A mixed block of NaN and ±Infinity at every input falls back to the declared normal before touching oscillator or delay state. Subsequent finite notes recover without a reset.
+
+## Panel layout review
+
+Use 10 HP. Stack the twelve full-size controls into three rows of four, center the engine switch, and place the stereo pairs in single columns to either side of the six modulation jacks.

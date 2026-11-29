@@ -78,3 +78,11 @@ feedbackSample = wet * feedback;
   completed nine scenarios with no errors or voltage flags, stable buffers, and
   a 4.986 V peak.
 - **Status**: complete for the documented six-stage stereo phaser model.
+
+## 2026-11-28 panel-width review
+
+### Implementation Plan
+
+The 6 HP rack capture and a Chromium trial at 4 HP established the layout baseline. Use a vertical row of four full-size knobs above the stereo inputs and outputs, matching the adjacent compact stereo effects. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
+
+Chromium measured 72 CSS px at 4 HP. Both Factory and plain skins kept all 8 controls and jack targets accessible, with 32 px knob faces and 24 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.

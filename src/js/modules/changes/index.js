@@ -65,9 +65,18 @@ export function computeChangesIndex(changes, changesCV) {
 export default {
     id: 'changes',
     name: 'CHANGES',
-    hp: 8,
+    hp: 4,
     color: 'module-color-nine',
     category: 'sequencer',
+
+    css: `
+        .module-type-changes .knob { width: 28px; height: 28px; }
+        .module-type-changes .jack { width: 20px; height: 20px; }
+        .module-type-changes .jack-row { gap: 3px 2px; }
+        .module-type-changes .jack-row:has(.knob) { display: grid; grid-template-columns: repeat(2, 32px); }
+        .module-type-changes .jack-row:has(.jack.output) { display: grid; grid-template-columns: repeat(3, 21px); column-gap: 1px; }
+        .module-type-changes .jack-row:has(.jack.input) { display: grid; grid-template-columns: repeat(2, 24px); column-gap: 4px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const clock = new Float32Array(bufferSize);

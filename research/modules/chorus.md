@@ -69,3 +69,11 @@ Linear interpolation for fractional delay reads is sufficient for chorus.
   44.1/48/96 kHz by 128/512 matrix completed seven scenarios with no errors or
   voltage flags, stable buffers, and a 4.926 V peak.
 - **Status**: complete for the documented generic stereo-chorus model.
+
+## 2026-11-28 panel-width review
+
+### Implementation Plan
+
+The 6 HP rack capture and a Chromium trial at 4 HP established the layout baseline. Rate, Depth and Mix can form a single accessible column above the existing left/right audio pairs. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
+
+Chromium measured 72 CSS px at 4 HP. Both Factory and plain skins kept all 7 controls and jack targets accessible, with 32 px knob faces and 24 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.

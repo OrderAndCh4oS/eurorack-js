@@ -119,9 +119,13 @@ export default {
     id: 'tape',
     insertionDefaults: { recordMode: 1 },
     name: 'TAPE',
-    hp: 10,
+    hp: 8,
     color: 'module-color-three',
     category: 'effect',
+    css: `
+        .module-type-tape .knob.knob-sm { width: var(--knob-sm); height: var(--knob-sm); }
+        .module-type-tape .jack { width: var(--jack-size); height: var(--jack-size); }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const out = new Float32Array(bufferSize);

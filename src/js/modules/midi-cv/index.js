@@ -21,9 +21,13 @@
 export default {
     id: 'midi-cv',
     name: 'MIDI-CV',
-    hp: 4,
+    hp: 3,
     color: 'module-color-eleven',
     category: 'midi',
+
+    css: `
+        .module-type-midi-cv .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512, services = {} } = {}) {
         const midi = services.midiManager || null;

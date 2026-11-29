@@ -224,3 +224,9 @@
 - The strict 44.1/48/96 kHz by 128/512 matrix completes 20 scenarios with
   finite output, zero voltage flags, stable buffers, exact 10.000V peaks, and a
   maximum diagnostic time below 0.284ms per block.
+
+## Panel layout plan (2026-11-28)
+
+The 106 px square gesture pad and six transport buttons set the useful width. Tighter vertical gutters recover the four clipped input captions. The baseline is the 10 HP panel in the November 28 rack capture. Check the 10 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 180 px (10 HP) with 27 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

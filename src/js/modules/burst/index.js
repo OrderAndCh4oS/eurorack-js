@@ -54,9 +54,16 @@ function curvePosition(t, distribution) {
 export default {
     id: 'burst',
     name: 'BURST',
-    hp: 8,
+    hp: 6,
     color: 'module-color-five',
     category: 'clock',
+
+    css: `
+        .module-type-burst .knob { width: 28px; height: 28px; }
+        .module-type-burst .jack { width: 20px; height: 20px; }
+        .module-type-burst .jack-row { gap: 3px 2px; }
+        .module-type-burst .jack-row:has(.knob) { display: grid; grid-template-columns: repeat(3, 28px); gap: 4px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512, random = Math.random } = {}) {
         const trig = new Float32Array(bufferSize);

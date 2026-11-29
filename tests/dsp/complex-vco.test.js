@@ -35,7 +35,7 @@ function amplitudeAt(values, sampleRate, frequency) {
 describe('complex-vco', () => {
     it('declares its oscillator, modulation, and harmonic contracts', () => {
         const dsp = create({ bufferSize: 64 });
-        expect(complexVcoModule).toMatchObject({ id: 'complex-vco', category: 'source', hp: 12 });
+        expect(complexVcoModule).toMatchObject({ id: 'complex-vco', category: 'source', hp: 6 });
         expect(Object.keys(dsp.inputs)).toEqual([
             'vOct', 'expFm', 'tzFm', 'phase', 'reset', 'flip', 'fundAm', 'evenAm', 'oddAm'
         ]);

@@ -955,3 +955,7 @@ remains.
 The coordinator owns the separate `research/module-queue.md` transition. This
 research branch intentionally does not edit the queue board and does not contain
 module code or tests.
+
+## Panel layout review
+
+Use 10 HP for the two equal recording lanes. Arrange the four transport actions in two pairs so their full labels fit. Keep both CV/gate lane grids and the full status display. Check the running display as well as the empty state.

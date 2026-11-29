@@ -32,3 +32,9 @@ This utility maps MIDI notes to eight trigger outputs plus a velocity CV. It is 
 - The strict matrix completes nineteen scenarios with finite output, zero
   voltage flags, stable buffers, and maximum Node diagnostic time below
   0.210ms/block.
+
+## Panel layout plan (2026-11-28)
+
+Two columns of MIDI note controls above a three-column trigger bank replace the large empty center. The baseline is the 8 HP panel in the November 28 rack capture. Check the 4 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 72 px (4 HP) with 18 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

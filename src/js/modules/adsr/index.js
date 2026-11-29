@@ -10,9 +10,12 @@ import { clamp } from '../../utils/math.js';
 export default {
     id: 'adsr',
     name: 'ADSR',
-    hp: 6,
+    hp: 4,
     color: 'module-color-eight',
     category: 'modulation',
+    css: `
+        .module-type-adsr .jack-row:has(.knob) { display: grid; grid-template-columns: repeat(2, 32px); gap: 4px 2px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const gateInput = new Float32Array(bufferSize);
@@ -176,6 +179,13 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            className: 'socket-rows',
+            columns: [
+                { label: 'Gate / CV', columns: 2, ports: ['gate', 'retrig', 'attackCV', 'decayCV', 'releaseCV'] },
+                { label: 'Out', columns: 2, ports: ['env', 'inv', 'eoc'] }
+            ]
+        },
         leds: ['env'],
         knobs: [
             { id: 'attack', label: 'Atk', param: 'attack', min: 0, max: 1, default: 0.2 },

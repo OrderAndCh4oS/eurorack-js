@@ -21,9 +21,13 @@ export { CHORDS, CHORD_NAMES, ARP_MODE_NAMES, buildArpSequence };
 export default {
     id: 'arp',
     name: 'ARP',
-    hp: 4,
+    hp: 3,
     color: 'module-color-four',
     category: 'sequencer',
+
+    css: `
+        .module-type-arp .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const output = new Float32Array(bufferSize);

@@ -889,3 +889,11 @@ audible without changing its researched 5 kHz path or gain law.
   - eurorack-js utilities, accessed 2026-07-31.
   - Establish final soft-limiter and live-control smoothing behavior for the
     implementation plan.
+
+## 2026-11-28 panel-width review
+
+### Implementation Plan
+
+The 10 HP rack capture and a Chromium trial at 6 HP established the layout baseline. Two columns hold the seven analysis, synthesis and mix controls. The output and four input jacks remain physically separate. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
+
+Chromium measured 108 CSS px at 6 HP. Both Factory and plain skins kept all 12 controls and jack targets accessible, with 32 px knob faces and 24 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.

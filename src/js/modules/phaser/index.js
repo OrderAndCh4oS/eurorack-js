@@ -21,7 +21,7 @@ const NUM_STAGES = 6;
 export default {
     id: 'phaser',
     name: 'PHASER',
-    hp: 6,
+    hp: 4,
     color: 'module-color-ten',
     category: 'effect',
 

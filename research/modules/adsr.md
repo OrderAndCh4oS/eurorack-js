@@ -141,3 +141,11 @@ time = 0.002 * Math.pow(5000, knobValue)  // 2ms to 10s
 - The strict 44.1/48/96kHz by 128/512 matrix completes nine scenarios with
   finite output, zero voltage flags, stable buffers, exact 10.000V peaks, and a
   maximum Node diagnostic time below 0.373ms per block.
+
+## 2026-11-28 panel-width review
+
+### Implementation Plan
+
+The 6 HP rack capture and a Chromium trial at 4 HP established the layout baseline. Pair Attack/Decay and Sustain/Release above a two-column patch field for triggers, modulation and outputs. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
+
+Chromium measured 72 CSS px at 4 HP. Both Factory and plain skins kept all 12 controls and jack targets accessible, with 32 px knob faces and 24 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.

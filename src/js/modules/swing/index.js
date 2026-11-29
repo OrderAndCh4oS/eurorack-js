@@ -22,9 +22,13 @@ const RANDOM_SEED = 0x5eed1234;
 export default {
     id: 'swing',
     name: 'SWING',
-    hp: 4,
+    hp: 3,
     color: 'module-color-five',
     category: 'clock',
+
+    css: `
+        .module-type-swing .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const clock = new Float32Array(bufferSize);

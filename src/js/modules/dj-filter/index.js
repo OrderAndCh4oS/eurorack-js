@@ -55,7 +55,21 @@ function createStage(sampleRate, highpass) {
 export default {
     id: 'dj-filter',
     name: 'DJ FILTER',
-    hp: 12,
+    hp: 8,
+    css: `
+        .module-type-dj-filter .jack-row:has(.knob) {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            width: 100%;
+        }
+        .module-type-dj-filter .knob-container:has([data-param="sweep"]) { grid-column: 1 / -1; }
+        .module-type-dj-filter .knob { width: var(--knob-size); height: var(--knob-size); }
+        .module-type-dj-filter .knob-sm { width: var(--knob-sm); height: var(--knob-sm); }
+        .module-type-dj-filter .jack { width: var(--jack-size); height: var(--jack-size); }
+        .module-type-dj-filter .socket-split { gap: 2px; }
+        .module-type-dj-filter .socket-grid { column-gap: 2px; }
+        .module-type-dj-filter .socket-grid .jack-container { width: 24px; }
+    `,
     color: 'module-color-ten',
     category: 'filter',
 
@@ -137,9 +151,9 @@ export default {
         inputs: inputPorts.map(([id, label, signal]) => ({ id, port: id, label, signal })),
         outputs: ['L', 'R'].map(label => ({ id: 'out' + label, port: 'out' + label, label, signal: 'audio' })),
         socketLayout: { columns: [
-            { label: 'In', ports: ['inL', 'inR'] },
+            { label: 'In', columns: 1, ports: ['inL', 'inR'] },
             { label: 'Modulation', columns: 3, ports: ['masterCV', 'lpCV', 'hpCV', 'tiltCV', 'resCV'] },
-            { label: 'Out', ports: ['outL', 'outR'] }
+            { label: 'Out', columns: 1, ports: ['outL', 'outR'] }
         ] }
     }
 };

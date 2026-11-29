@@ -249,3 +249,9 @@ This document has primary citations, practical secondary sources, demo/context s
 - The strict 44.1/48/96kHz by 128/512 matrix completes seven scenarios with
   finite output, zero voltage flags, stable buffers, exact 5.000V peaks, and a
   maximum Node diagnostic time below 0.219ms per block.
+
+## Panel layout plan (2026-11-28)
+
+Three controls fit over two-by-two banks of phase outputs and FM, reset and hold inputs. The baseline is the 8 HP panel in the November 28 rack capture. Check the 4 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 72 px (4 HP) with 11 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

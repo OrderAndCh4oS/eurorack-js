@@ -21,9 +21,13 @@ export { SCALES, SCALE_NAMES, quantizeVoltage };
 export default {
     id: 'quant',
     name: 'QUANT',
-    hp: 4,
+    hp: 3,
     color: 'module-color-nine',
     category: 'quantizer',
+
+    css: `
+        .module-type-quant .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const cvInput = new Float32Array(bufferSize);

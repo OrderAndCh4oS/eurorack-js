@@ -349,9 +349,16 @@ function readMorphedWave(tables, bankIndex, tablePosition, replicaIndex, phase, 
 export default {
     id: 'wavetable',
     name: 'WAVE',
-    hp: 8,
+    hp: 4,
     color: 'module-color-seven',
     category: 'source',
+
+    css: `
+        .module-type-wavetable .knob { width: 28px; height: 28px; }
+        .module-type-wavetable .jack { width: 20px; height: 20px; }
+        .module-type-wavetable .jack-row { gap: 3px 2px; }
+        .module-type-wavetable .socket-split { justify-content: center; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const out = new Float32Array(bufferSize);
@@ -579,6 +586,10 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            label: 'I/O',
+            columns: [{ columns: 2, ports: ['vOct', 'fm', 'position', 'bankCv', 'sync', 'out'] }]
+        },
         leds: ['level', 'sync'],
         knobs: [
             { id: 'coarse', label: 'Coarse', param: 'coarse', min: 0, max: 1, default: 0.4 },

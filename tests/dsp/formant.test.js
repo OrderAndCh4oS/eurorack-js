@@ -99,7 +99,7 @@ describe('FORMANT module', () => {
         it('matches the researched module contract', () => {
             expect(formantModule.id).toBe('formant');
             expect(formantModule.name).toBe('FORMANT');
-            expect(formantModule.hp).toBe(6);
+            expect(formantModule.hp).toBe(4);
             expect(formantModule.color).toBe('module-color-ten');
             expect(formantModule.category).toBe('filter');
 

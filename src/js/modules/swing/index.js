@@ -27,7 +27,8 @@ export default {
     category: 'clock',
 
     css: `
-        .module-type-swing .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
+        .module.module-type-swing .module-content { gap: 2px; }
+        .module-type-swing .jack-row:has(.knob) { row-gap: 5px; }
     `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
@@ -245,6 +246,10 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            className: 'socket-stagger-pairs',
+            columns: [{ columns: 2, ports: ['clock', 'reset', 'swingCV', 'humanCV', 'swung', 'straight'] }]
+        },
         leds: ['in', 'out'],
         knobs: [
             { id: 'swing', label: 'Swing', param: 'swing', min: 0, max: 1, default: 0 },

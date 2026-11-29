@@ -138,3 +138,9 @@ output = noise × envelopeLevel
 - The strict 44.1/48/96kHz by 128/512 matrix completes five scenarios with
   finite output, zero voltage flags, stable buffers, peaks within 0.002V of the
   +/-5V rails, and a maximum Node diagnostic time below 0.124ms per block.
+
+## Industrial control spacing plan (2026-11-29)
+
+Check the common 2 HP rate dial against the neighboring panel edge while preserving its existing drag target. In the native v6 reference, the closest jack pair had 28 px. Compare both Industrial appearances against the [module renderer](../../src/js/ui/renderer.js) at 18 px per HP. Measure closest painted-circle edges including diagonal and cross-row pairs, with 8 px as the dial spacing target. Check caption and socket visibility while retaining the existing rack width and patch bindings.
+
+Native Chromium captures of the 2 HP panel in Industrial light and dark measured 28 px between jacks at the closest pair. All 4 interactive targets stayed reachable and the panel contained every visible caption.

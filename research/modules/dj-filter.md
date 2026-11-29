@@ -40,3 +40,9 @@ At 48 kHz, Chromium captured independent left and right audio on the demo and sw
 ## Panel layout review
 
 Use 8 HP. Center the full-size Sweep above the four trim knobs. Put L/R inputs and outputs on the sides of a three-column modulation group. Keep the bypass and range controls clear of the patch field.
+
+## Control spacing review, 2026-11-29
+
+Keep the left and right audio lanes around the modulation jacks and use two CV columns for cable clearance. Compare Industrial light and dark against release `1b3c5e7` at native size.
+
+At 8 HP the closest gap between jack rims went from 2.00 to 9.25 CSS pixels. [Rack comparison](../topics/panel-layout-audit.md#industrial-knob-spacing)

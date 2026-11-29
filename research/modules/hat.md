@@ -282,3 +282,9 @@ Four open strikes per second at default settings, 48 kHz, produced 0.039/0.087/0
 A freshly inserted HAT should play Metal on the first trigger. Use a host insertion setting of `model: 1`. Changing the DSP or patch default would reinterpret old v3 shares and compact Patch Script sources. Verify the sidebar switch, saved parameters, explicit Classic insertion, copying and reloading an old patch, and formatted script round trips. Audio processing and gate timing use the existing model selector.
 
 The sidebar click regression verifies the rendered switch and live DSP mirror, and save, import, paste and Patch Script round trips retain the chosen model. See [drum insertion tests](../../tests/app/drum-insertion.test.js).
+
+## Control spacing review, 2026-11-29
+
+Arrange the four patch points vertically or staggered within 3 HP and inspect the space beneath the Model switch. Compare Industrial light and dark against release `1b3c5e7` at native size.
+
+At 3 HP the closest gap between jack rims went from 0.50 to 12.00 CSS pixels. [Rack comparison](../topics/panel-layout-audit.md#industrial-knob-spacing)

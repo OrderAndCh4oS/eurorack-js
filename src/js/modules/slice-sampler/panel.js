@@ -255,6 +255,7 @@ export const css = `
 .slice-editor[hidden] { display:none; }
 .slice-tabs,.slice-source,.slice-edit-tools,.slice-knobs,.slice-actions,.slice-jacks { display:flex; align-items:center; gap:4px; }
 .slice-tabs,.slice-knobs,.slice-actions,.slice-jacks { justify-content:space-around; }
+.slice-knobs { padding-top:6px; }
 .slice-tabs { border-bottom:1px solid currentColor; padding-bottom:3px; }
 .slice-tabs button { flex:1; }
 .slice-panel button,.slice-panel select,.slice-position,.slice-field { font:inherit; }

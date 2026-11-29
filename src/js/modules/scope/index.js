@@ -91,7 +91,7 @@ export default {
         }
         .scope-jack-row {
             display: flex;
-            gap: 4px;
+            gap: var(--control-column-gap);
             justify-content: center;
         }
         .scope-knob-row {
@@ -108,8 +108,9 @@ export default {
         }
         .scope-knob-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 2px;
+            grid-template-columns: repeat(3, max-content);
+            justify-content: center;
+            gap: 4px var(--control-column-gap);
         }
     `,
 

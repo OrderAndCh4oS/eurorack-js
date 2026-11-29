@@ -160,7 +160,7 @@ export default {
         .module-type-resbank .jack-row:has(.knob) {
             display: grid;
             grid-template-columns: repeat(2, 32px 20px);
-            gap: 4px 6px;
+            gap: 4px 10px;
         }
         .module-type-resbank .module-content {
             min-height: 0;
@@ -169,14 +169,15 @@ export default {
         }
         .resbank-sockets {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+            grid-template-columns: auto 1fr auto;
             align-items: flex-start;
             gap: 3px;
             flex-shrink: 0;
         }
         .resbank-sockets .socket-grid {
-            gap: 3px 2px;
+            gap: 3px 10px;
         }
+        .module-type-resbank .button-bank { gap: 4px; }
         .resbank-sockets .jack-container {
             min-width: 0;
             width: auto;
@@ -451,7 +452,7 @@ export default {
             label: 'I/O',
             className: 'resbank-sockets',
             columns: [
-                { label: 'Out', ports: ['mix', 'odd', 'even'], columns: 3 },
+                { label: 'Out', ports: ['mix', 'odd', 'even'], columns: 1 },
                 {
                     label: 'CV',
                     ports: ['vOct', 'frequencyCv', 'structureCv', 'brightnessCv', 'dampingCv', 'positionCv'],

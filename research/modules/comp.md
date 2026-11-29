@@ -255,3 +255,11 @@ Exercise the four explicit Color positions against Follow, including raised make
 A +3 V DC input built a normal DBX color correction. After 1.6 seconds of bypassed silence, reopening that path replayed its old estimate as a 2.924 V spike. Reopening the parallel Mix produced a 0.158 V spike, and reselecting Color carried 0.110 mV. The idle estimator now releases during bypass and whenever its wet contribution is inactive. Re-engagement stays below 1 µV in all three cases. Fully engaged stereo bypass matched both input arrays, including DC. The 60-second 48 kHz test exercises positive and negative DC, hard compression, changing gain-law and color, bypass and reactivation. It checks actual stereo outputs for ±5 V rails, settled silence, finite values and subnormals. Follow under the legacy Vari-Mu gain law matched 2,257,408 historical output samples across the audio and CV ports at three sample rates. [Stress and transfer measurements](../experiments/studio-bus-stress.mjs) · [Focused regression](../../tests/dsp/comp.test.js)
 
 At 1 kHz and 4.5 V peak with unity gain and full Mix, Clean/DBX/Vari-Mu put the third harmonic at −163.8, −31.8 and −40.9 dBc. Fundamental gain was 0.00, −0.49 and −0.13 dB respectively. At 12 and 18 kHz with a 1 V peak input, DBX gain was +0.13 dB and Vari-Mu stayed within +0.006 dB. Both stereo polarities in the sustained-DC test measured below 0.000001 mV after settling. [Measurement fixture](../experiments/studio-bus-stress.mjs)
+
+## 2026-11-29 panel spacing
+
+### Implementation Plan
+
+The v6 Chromium panel capture measured knob-body edges 2 px apart and jack bodies 9 px apart. The Factory skin adds a 1 px outer rim to knobs and output jacks. Allow a third knob row if necessary and keep detector menus and stereo/sidechain sockets reachable. Compare circular edge distances, including diagonal neighbors, in the Industrial light and dark themes. Check surrounding controls and captions, detect clipped or blocked targets, and retain the existing port and parameter IDs. [Panel styles](../../src/index.html)
+
+Both Industrial captures retained 25 targets at 8 HP. The closest painted knob edges measured 8 px apart, and the closest jack edges measured 8 px apart. Both colors passed the panel-boundary, collision and target-center checks.

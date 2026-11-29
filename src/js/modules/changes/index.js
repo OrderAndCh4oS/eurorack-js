@@ -72,10 +72,10 @@ export default {
     css: `
         .module-type-changes .knob { width: 28px; height: 28px; }
         .module-type-changes .jack { width: 20px; height: 20px; }
-        .module-type-changes .jack-row { gap: 3px 2px; }
-        .module-type-changes .jack-row:has(.knob) { display: grid; grid-template-columns: repeat(2, 32px); }
-        .module-type-changes .jack-row:has(.jack.output) { display: grid; grid-template-columns: repeat(3, 21px); column-gap: 1px; }
-        .module-type-changes .jack-row:has(.jack.input) { display: grid; grid-template-columns: repeat(2, 24px); column-gap: 4px; }
+        .module-type-changes .jack-row:has(.knob) { display: grid; grid-template-columns: repeat(2, 28px); gap: 5px 5px; padding-bottom: 20px; }
+        .module-type-changes .jack-row:has(.knob) > :nth-child(even) { transform: translateY(20px); }
+        .module-type-changes .jack-row:has(.jack.output) { max-width: 62px; }
+        .module-type-changes .jack-row:has(.jack.input) { display: grid; grid-template-columns: repeat(2, 20px); column-gap: 10px; }
     `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {

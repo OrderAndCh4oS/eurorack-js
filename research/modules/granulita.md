@@ -339,3 +339,11 @@ const lengthMs = 16 * Math.pow(250, length);
 The 10 HP rack capture and a Chromium trial at 8 HP established the layout baseline. Retain both grain mode menus and all seven full-size knobs. Place the seven CV inputs in their own jack bank beside the stereo and Hit jacks so their captions clear the lower rail. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
 
 Chromium measured 144 CSS px at 8 HP. Both Factory and plain skins kept all 21 controls and jack targets accessible, with 32 px knob faces and 24 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.
+
+## 2026-11-29 panel spacing
+
+### Implementation Plan
+
+The v6 Chromium panel capture measured knob-body edges 2 px apart and jack bodies 10 px apart. The Factory skin adds a 1 px outer rim to knobs and output jacks. Wrap the seven full-size knobs across three rows and preserve the grain menus and the stereo/CV patch field. Compare circular edge distances, including diagonal neighbors, in the Industrial light and dark themes. Check surrounding controls and captions, detect clipped or blocked targets, and retain the existing port and parameter IDs. [Panel styles](../../src/index.html)
+
+Both Industrial captures retained 21 targets at 8 HP. The closest painted knob edges measured 8 px apart, and the closest jack edges measured 8 px apart. Both colors passed the panel-boundary, collision and target-center checks.

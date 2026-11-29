@@ -33,3 +33,9 @@ Real-time FFT analyzer with audio passthrough. The display is diagnostic telemet
   peak behavior, exact valid passthrough, LED bounds, and reset are covered.
 - The strict matrix completes seven scenarios with zero voltage flags, stable
   buffers, and maximum Node diagnostic time below 0.581ms/block.
+
+## Control spacing review, 2026-11-29
+
+Increase separation between Floor and Decay beneath the frequency display. Compare Industrial light and dark against release `1b3c5e7` at native size.
+
+At 12 HP the closest gap between knob rims went from 2.00 to 8.00 CSS pixels. [Rack comparison](../topics/panel-layout-audit.md#industrial-knob-spacing)

@@ -14,7 +14,9 @@ export default {
     color: 'module-color-eight',
     category: 'modulation',
     css: `
-        .module-type-adsr .jack-row:has(.knob) { display: grid; grid-template-columns: repeat(2, 32px); gap: 4px 2px; }
+        .module-type-adsr .jack-row:has(.knob) { flex-direction: column; align-items: center; gap: 2px; }
+        .module-type-adsr .socket-split { justify-content: center; }
+        .module-type-adsr .socket-grid { column-gap: 6px; }
     `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
@@ -180,11 +182,10 @@ export default {
 
     ui: {
         socketLayout: {
-            className: 'socket-rows',
-            columns: [
-                { label: 'Gate / CV', columns: 2, ports: ['gate', 'retrig', 'attackCV', 'decayCV', 'releaseCV'] },
-                { label: 'Out', columns: 2, ports: ['env', 'inv', 'eoc'] }
-            ]
+            columns: [{
+                columns: 2,
+                ports: ['gate', 'retrig', 'attackCV', 'decayCV', 'releaseCV', 'eoc', 'env', 'inv']
+            }]
         },
         leds: ['env'],
         knobs: [

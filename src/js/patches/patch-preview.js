@@ -1,7 +1,7 @@
 import { createPersistentPreviewCache, hashPreviewKey } from './preview-cache.js';
 import { PATCH_LIMITS } from './limits.js';
 
-export const PATCH_PREVIEW_RENDERER_VERSION = 'rack-industrial-v6';
+export const PATCH_PREVIEW_RENDERER_VERSION = 'rack-industrial-v7';
 export const PATCH_PREVIEW_MODES = Object.freeze(['light', 'dark']);
 export const PATCH_THUMBNAIL_OPTIONS = Object.freeze({ maxWidth: 640, maxHeight: 480 });
 export const PATCH_PREVIEW_LIMITS = Object.freeze({

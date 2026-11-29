@@ -84,3 +84,9 @@ Clock simultaneous loud kick and ghost snare, then swing, rotate, mute, ratchet,
 Added held 0–10 V outputs VA–VD, 64 voltages per track, and keyboard-accessible Soft (3 V), Normal (7 V), Accent (10 V) and custom voltages. The decoded pattern and preset slots supply 10 V for missing cells. Only an actual low-to-high gate transition installs a new voltage. The scheduler captures the level with the delayed/ratcheted group so a later edit cannot change an already scheduled strike. A reset or mute cancels pending starts. The held CV remains until the next real onset. The live `edit_gate_velocity` tool edits a single addressed cell using the rack revision.
 
 At 48 kHz and 128 frames, eight seconds of every original gate output in all 21 sequencer instances matched f9ef573 byte for byte, including Fracture 168 r1 and Doppelgänger Acid r3. These gates and the three drum stems amounted to 136 unchanged streams in 19 public racks. Focused tests cover a tie, missing velocities, delayed ratchets, track mute, independent lanes, editing track D step 64 and restoring preset memory after a patch round-trip. The 16 HP panel's Velocity view and all ten jacks fit in the browser. The strict matrix passed 131 scenarios per configuration. The factory patch uses separate cables for the kick and ghost-snare velocities. [Factory audition generator](../experiments/drum-model-audition.mjs)
+
+## Control spacing review, 2026-11-29
+
+Place clock and reset beside matching rows of gates and velocities, inspect every editor tab and keep the 16-step pad grid available. Compare Industrial light and dark against release `1b3c5e7` at native size.
+
+At 16 HP the closest gap between jack rims went from 1.19 to 10.59 CSS pixels. [Rack comparison](../topics/panel-layout-audit.md#industrial-knob-spacing)

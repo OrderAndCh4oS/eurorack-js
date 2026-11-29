@@ -389,3 +389,11 @@ strike tails, mode switching, and safe rack-level output.
 - The strict 44.1/48/96 kHz by 128/512 matrix completes all 11 scenarios with
   finite output, zero voltage flags, stable buffers, and a maximum observed
   4.969 V peak. `process()` performs no dynamic allocation.
+
+## 2026-11-29 panel spacing
+
+### Implementation Plan
+
+The v6 Chromium panel capture measured knob-body edges 4 px apart and jack bodies 4 px apart. The Factory skin adds a 1 px outer rim to knobs and output jacks. Keep both pairs of knobs and the three latching mode buttons. Give the buttons a separate gap above the patch field. Compare circular edge distances, including diagonal neighbors, in the Industrial light and dark themes. Check surrounding controls and captions, detect clipped or blocked targets, and retain the existing port and parameter IDs. [Panel styles](../../src/index.html)
+
+Both Industrial captures retained 12 targets at 6 HP. The closest painted knob edges measured 8 px apart, and the closest jack edges measured 10 px apart. Both colors passed the panel-boundary, collision and target-center checks.

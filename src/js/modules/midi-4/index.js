@@ -23,7 +23,9 @@ export default {
     category: 'midi',
 
     css: `
-        .module-type-midi-4 .jack-row:has(.knob) { display: grid; grid-template-columns: repeat(2, 32px); gap: 4px 3px; }
+        .module-type-midi-4 .socket-split { justify-content: center; }
+        .module-type-midi-4 .socket-grid { row-gap: 2px; }
+        .module-type-midi-4 .jack-row:has(.knob) { flex-direction: column; gap: 5px; }
     `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512, services = {} } = {}) {
@@ -223,6 +225,9 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            columns: [{ columns: 2, ports: ['pitch1', 'gate1', 'pitch2', 'gate2', 'pitch3', 'gate3', 'pitch4', 'gate4'] }]
+        },
         leds: ['v1', 'v2', 'v3', 'v4'],
         knobs: [
             { id: 'channel', label: 'Chan', param: 'channel', min: 0, max: 15, default: 0, step: 1 },

@@ -123,6 +123,7 @@ export default {
     telemetry: { fields: [], methods: [] },
 
     css: `
+        .lpg-mode-bank { gap: 4px; }
         .lpg-mode-bank .octave-btn {
             min-width: 30px;
             padding-left: 4px;

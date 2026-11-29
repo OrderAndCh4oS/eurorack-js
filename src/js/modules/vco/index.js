@@ -25,10 +25,6 @@ export default {
     color: 'module-color-six',
     category: 'source',
 
-    css: `
-        .module-type-vco .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
-    `,
-
     createDSP({ sampleRate = 44100, bufferSize = 512, fmVoltsPerHz = 200 } = {}) {
         const coarseHz = { min: 4.3, max: 22000 };
         let phase = 0;
@@ -111,6 +107,11 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            label: 'I/O',
+            className: 'socket-stagger-pairs',
+            columns: [{ columns: 2, ports: ['vOct', 'fm', 'pwm', 'sync', 'triangle', 'ramp', 'pulse'] }]
+        },
         knobs: [
             { id: 'coarse', label: 'Coarse', param: 'coarse', min: 0, max: 1, default: 0.4 },
             { id: 'fine', label: 'Fine', param: 'fine', min: -6, max: 6, default: 0 },

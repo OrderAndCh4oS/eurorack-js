@@ -354,9 +354,13 @@ export default {
     category: 'source',
 
     css: `
+        .module.module-type-wavetable .module-content { gap: 3px; }
         .module-type-wavetable .knob { width: 28px; height: 28px; }
         .module-type-wavetable .jack { width: 20px; height: 20px; }
-        .module-type-wavetable .jack-row { gap: 3px 2px; }
+        .module-type-wavetable .jack-row:has(.knob) {
+            display: grid; grid-template-columns: repeat(2, 28px); gap: 5px;
+        }
+        .module-type-wavetable .jack-row:has(.knob) > :nth-child(even) { transform: translateY(20px); }
         .module-type-wavetable .socket-split { justify-content: center; }
     `,
 
@@ -587,7 +591,6 @@ export default {
 
     ui: {
         socketLayout: {
-            label: 'I/O',
             columns: [{ columns: 2, ports: ['vOct', 'fm', 'position', 'bankCv', 'sync', 'out'] }]
         },
         leds: ['level', 'sync'],

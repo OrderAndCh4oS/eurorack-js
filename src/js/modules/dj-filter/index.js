@@ -66,8 +66,8 @@ export default {
         .module-type-dj-filter .knob { width: var(--knob-size); height: var(--knob-size); }
         .module-type-dj-filter .knob-sm { width: var(--knob-sm); height: var(--knob-sm); }
         .module-type-dj-filter .jack { width: var(--jack-size); height: var(--jack-size); }
-        .module-type-dj-filter .socket-split { gap: 2px; }
-        .module-type-dj-filter .socket-grid { column-gap: 2px; }
+        .module-type-dj-filter .socket-split { gap: 6px; justify-content: space-evenly; }
+        .module-type-dj-filter .socket-grid { column-gap: var(--control-column-gap); }
         .module-type-dj-filter .socket-grid .jack-container { width: 24px; }
     `,
     color: 'module-color-ten',
@@ -152,7 +152,7 @@ export default {
         outputs: ['L', 'R'].map(label => ({ id: 'out' + label, port: 'out' + label, label, signal: 'audio' })),
         socketLayout: { columns: [
             { label: 'In', columns: 1, ports: ['inL', 'inR'] },
-            { label: 'Modulation', columns: 3, ports: ['masterCV', 'lpCV', 'hpCV', 'tiltCV', 'resCV'] },
+            { label: 'Modulation', columns: 2, ports: ['masterCV', 'lpCV', 'hpCV', 'tiltCV', 'resCV'] },
             { label: 'Out', columns: 1, ports: ['outL', 'outR'] }
         ] }
     }

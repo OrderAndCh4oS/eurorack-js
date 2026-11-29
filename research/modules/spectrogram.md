@@ -37,3 +37,9 @@ columns fill the display. Freeze preserves their positions while zooming.
   and telemetry LED.
 - The strict matrix completes seven scenarios with zero voltage flags, stable
   buffers, and maximum Node diagnostic time below 0.203ms/block.
+
+## Control spacing review, 2026-11-29
+
+Give Time and Floor a full control gap beneath the history display. Compare Industrial light and dark against release `1b3c5e7` at native size.
+
+At 14 HP the closest gap between knob rims went from 2.00 to 8.00 CSS pixels. [Rack comparison](../topics/panel-layout-audit.md#industrial-knob-spacing)

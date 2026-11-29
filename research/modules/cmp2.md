@@ -252,3 +252,11 @@ remain centered at approximately -0.333 V and -1.267 V with widths 2.73 V and
 The 8 HP rack capture and a Chromium trial at 6 HP established the layout baseline. Pair Shift and Size once per comparator, then give comparator outputs and the four logic outputs their own four-jack rows. The input rows keep one comparator per row. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
 
 Chromium measured 108 CSS px at 6 HP. Both Factory and plain skins kept all 18 controls and jack targets accessible, with 28 px knob faces and 20 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.
+
+## 2026-11-29 panel spacing
+
+### Implementation Plan
+
+The v6 Chromium panel capture measured knob-body edges 4 px apart and jack bodies 4 px apart. The Factory skin adds a 1 px outer rim to knobs and output jacks. Keep Shift paired with Size on each comparator. Allow input and logic output rows to reflow where the added clear space needs another row. Compare circular edge distances, including diagonal neighbors, in the Industrial light and dark themes. Check surrounding controls and captions, detect clipped or blocked targets, and retain the existing port and parameter IDs. [Panel styles](../../src/index.html)
+
+Both Industrial captures retained 18 targets at 6 HP. The closest painted knob edges measured 8 px apart, and the closest jack edges measured 8 px apart. Both colors passed the panel-boundary, collision and target-center checks.

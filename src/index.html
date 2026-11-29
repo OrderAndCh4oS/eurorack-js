@@ -39,6 +39,7 @@
             --jack-size: 24px;
             --knob-size: 32px;
             --knob-sm: 20px;
+            --control-column-gap: 10px;
         }
 
         * {
@@ -289,9 +290,41 @@
             width: 28px;
         }
 
+        /* A 3 HP panel fits full-size jacks on two staggered columns. Their
+           centers are 26 px apart horizontally and 22 px apart vertically. */
+        .socket-stagger-pairs { justify-content: center; }
+        .socket-stagger-pairs .socket-grid {
+            width: 50px;
+            grid-auto-rows: 44px;
+            align-items: start;
+            gap: 0 2px;
+        }
+        .socket-stagger-pairs .socket-grid:has(> :last-child:nth-child(even)) { padding-bottom: 12px; }
+        .socket-stagger-pairs .jack-container { width: 24px; }
+        .socket-stagger-pairs .jack-container:nth-child(even) { transform: translateY(22px); }
+
         /* Compact elements for wider modules */
         .module-8hp .jack-row {
             gap: 2px;
+        }
+
+        /* Leave clear panel between the 1px outer rings on neighbouring controls. */
+        .jack-row:has(> :is(.knob-container, .jack-container)) {
+            column-gap: var(--control-column-gap);
+        }
+
+        /* A 2 HP panel is 36px wide. Keep room for the next panel's dial,
+           while retaining the standard knob's footprint and pointer target. */
+        body.skin-factory .module-2hp .knob:not(.knob-sm) {
+            width: 24px;
+            height: 24px;
+            margin: 4px;
+        }
+        body.skin-factory .module-2hp .knob:not(.knob-sm)::before {
+            content: '';
+            position: absolute;
+            inset: -5px;
+            border-radius: 50%;
         }
 
         .module-8hp .jack {
@@ -1724,8 +1757,8 @@
         body:not(.skin-factory) :is(.module-type-tape, .module-type-dj-filter, .module-type-mutes) .switch.on::after { top: 11px; }
 
         .module-type-anvil { --knob-columns: 4; }
-        :is(.module-type-clap, .module-type-strip) { --knob-columns: 2; }
-        :is(.module-type-bd9, .module-type-snare-pro, .module-type-warm) { --knob-columns: 3; }
+        :is(.module-type-clap, .module-type-strip, .module-type-bd9, .module-type-snare-pro) { --knob-columns: 2; }
+        .module-type-warm { --knob-columns: 3; }
         :is(.module-type-bd9, .module-type-snare-pro, .module-type-anvil,
             .module-type-warm, .module-type-clap, .module-type-strip) .jack-row:has(.knob) {
             display: grid;
@@ -1752,7 +1785,7 @@
             gap: 6px;
         }
         .socket-rows .socket-grid,
-        :is(.module-type-bd9, .module-type-snare-pro, .module-type-clap) .socket-grid { column-gap: 4px; }
+        :is(.module-type-bd9, .module-type-snare-pro, .module-type-clap) .socket-grid { column-gap: 6px; }
 
         body .module .hardware-button:focus-visible,
         body .module .hardware-select:focus-visible,

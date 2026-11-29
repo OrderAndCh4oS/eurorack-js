@@ -304,6 +304,13 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            className: 'socket-rows',
+            columns: [
+                { label: 'In', columns: 3, ports: ['in', 'trig', 'cycleCV', 'riseCV', 'fallCV'] },
+                { label: 'Out', columns: 2, ports: ['out', 'inv', 'eor', 'eoc'] }
+            ]
+        },
         leds: ['level'],
         knobs: [
             { id: 'rise', label: 'Rise', param: 'rise', min: 0, max: 1, default: 0.3 },

@@ -67,6 +67,14 @@ export default {
     color: 'module-color-ten',
     category: 'utility',
 
+    css: `
+        .module-type-matrix .jack-row:has(.knob) {
+            display: grid; grid-template-columns: repeat(4, 28px);
+            gap: 5px 7px; padding-bottom: 16px;
+        }
+        .module-type-matrix .jack-row:has(.knob) > :nth-child(even) { transform: translateY(16px); }
+    `,
+
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const ownIn1 = new Float32Array(bufferSize);
         const ownIn2 = new Float32Array(bufferSize);

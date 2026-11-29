@@ -2,138 +2,138 @@
   "sourceName": "Introduction",
   "sourceFile": "src/js/config/patches/demo-introduction.js",
   "stateHash": "a8b6ebd9982047524ce0a52f71e9f87a0f9c64134bb744d3cbf51a4175ddc93a",
-  "rendererVersion": "rack-industrial-v6",
+  "rendererVersion": "rack-industrial-v7",
   "capture": {
     "deviceScaleFactor": 3,
     "padding": 8,
     "rackWidth": 643,
-    "rackHeight": 776,
+    "rackHeight": 794,
     "uncroppedWidth": 643,
-    "uncroppedHeight": 837,
+    "uncroppedHeight": 830,
     "width": 1929,
-    "height": 2328
+    "height": 2382
   },
   "variants": [
     {
       "width": 640,
-      "height": 772,
-      "bytes": 136178,
-      "file": "76b3658a48b051242f5c158119d2ab507c4932334b3df2d6bf1d8ba67e70277a.webp",
+      "height": 790,
+      "bytes": 135152,
+      "file": "86e2e791b51bc3e0c36668d80c6eae55359deb2134b7a994eff25888095146ea.webp",
       "encoding": "quality-90",
       "comparedBytes": {
-        "lossless": 368096,
-        "quality90": 136178,
-        "quality88": 127438
+        "lossless": 368684,
+        "quality90": 135152,
+        "quality88": 126458
       }
     },
     {
       "width": 960,
-      "height": 1159,
-      "bytes": 232386,
-      "file": "16738640247b0e54d2b023879b04bf510b50429a1bb0b16d25e5d0c2efae34da.webp",
+      "height": 1185,
+      "bytes": 233768,
+      "file": "36a0a47b108898b985e5904e7f0c317322d1457e0533bab25e5d9a79cf788a76.webp",
       "encoding": "quality-90",
       "comparedBytes": {
-        "lossless": 631694,
-        "quality90": 232386,
-        "quality88": 217730
+        "lossless": 627186,
+        "quality90": 233768,
+        "quality88": 215732
       }
     },
     {
       "width": 1280,
-      "height": 1545,
-      "bytes": 341000,
-      "file": "5fdc396380ccbeb9b86f31389185087359bae402bf95418ce4b090fd60f8eb07.webp",
+      "height": 1581,
+      "bytes": 337734,
+      "file": "9d42201ad6e1ab65065f308c8720556c5314a2d46281bb16e46990d2ce70f68a.webp",
       "encoding": "quality-90",
       "comparedBytes": {
-        "lossless": 892238,
-        "quality90": 341000,
-        "quality88": 319308
+        "lossless": 886528,
+        "quality90": 337734,
+        "quality88": 316308
       }
     },
     {
       "width": 1600,
-      "height": 1931,
-      "bytes": 460312,
-      "file": "b1458a833dee098add4b16bfd96c779da4b7af519b6e5bcf9a9612614f0cee0e.webp",
+      "height": 1976,
+      "bytes": 451814,
+      "file": "6af8240acccf7caa1a2f7d8efd75c972324a0c9eabc137008bb2279df1ed7b1b.webp",
       "encoding": "quality-90",
       "comparedBytes": {
-        "lossless": 1172874,
-        "quality90": 460312,
-        "quality88": 428150
+        "lossless": 1163026,
+        "quality90": 451814,
+        "quality88": 425152
       }
     },
     {
       "width": 1920,
-      "height": 2317,
-      "bytes": 580800,
-      "file": "02a7c985a3a1a316625980a746e37621885634700b520b8ab3e33f1d64670772.webp",
+      "height": 2371,
+      "bytes": 575652,
+      "file": "bff67e7a5248b88f4598de4a8b18de8efc297ff3ef7f4b66ac666beb5e8cdc7b.webp",
       "encoding": "quality-90",
       "comparedBytes": {
-        "lossless": 1523666,
-        "quality90": 580800,
-        "quality88": 540616
+        "lossless": 1509708,
+        "quality90": 575652,
+        "quality88": 535186
       }
     }
   ],
   "darkVariants": [
     {
       "width": 640,
-      "height": 772,
-      "bytes": 135732,
-      "file": "cdbcea975ae3eb92cc71825e5b0b35b8868b0052383eb877632b7df3f521e81a.webp",
+      "height": 790,
+      "bytes": 134388,
+      "file": "af877eedb09c4ee37671c385758634126e924d167babb49d113fcea53b092432.webp",
       "encoding": "quality-90",
       "comparedBytes": {
-        "lossless": 349622,
-        "quality90": 135732,
-        "quality88": 126896
+        "lossless": 347658,
+        "quality90": 134388,
+        "quality88": 125750
       }
     },
     {
       "width": 960,
-      "height": 1159,
-      "bytes": 230456,
-      "file": "cd022611f24870056585a6ff07f5cd4131fedf1e12f64f6c30a4fe105b0c8b43.webp",
+      "height": 1185,
+      "bytes": 229646,
+      "file": "bf8a54c5402bf22935023188cc93e1b024131eb1a0f10c177d9d33ed53aadd52.webp",
       "encoding": "quality-90",
       "comparedBytes": {
-        "lossless": 606592,
-        "quality90": 230456,
-        "quality88": 215296
+        "lossless": 602582,
+        "quality90": 229646,
+        "quality88": 212190
       }
     },
     {
       "width": 1280,
-      "height": 1545,
-      "bytes": 333408,
-      "file": "6a49c98daabfd4dcd69f8dc6f740f8ccbe85b4f93c6ff3909ef9d650751da40c.webp",
+      "height": 1581,
+      "bytes": 330004,
+      "file": "ded7aaf0e56812781d23388a8bccc8085d88e1aa8b27471d03421c725453e1ef.webp",
       "encoding": "quality-90",
       "comparedBytes": {
-        "lossless": 864892,
-        "quality90": 333408,
-        "quality88": 312026
+        "lossless": 859934,
+        "quality90": 330004,
+        "quality88": 308490
       }
     },
     {
       "width": 1600,
-      "height": 1931,
-      "bytes": 444492,
-      "file": "ff43121bd2bdc4eb66d6a59070a128153af0e71ab1823c7802828782624b37ed.webp",
+      "height": 1976,
+      "bytes": 435850,
+      "file": "bd5df3b4ef5122a925338913c088d9a0efc3acfc35dfacc4db488138c32a9daf.webp",
       "encoding": "quality-90",
       "comparedBytes": {
-        "lossless": 1141036,
-        "quality90": 444492,
-        "quality88": 412870
+        "lossless": 1137984,
+        "quality90": 435850,
+        "quality88": 409230
       }
     },
     {
       "width": 1920,
-      "height": 2317,
-      "bytes": 558892,
-      "file": "61528fc80392d535da0253556820fdc63112e6dac57cb57fed28a844faf75c81.webp",
+      "height": 2371,
+      "bytes": 552760,
+      "file": "4c47aec16e9959c37bd225716ce43b662927572f9bd46354e55e28eaa1547974.webp",
       "encoding": "quality-90",
       "comparedBytes": {
-        "lossless": 1486156,
-        "quality90": 558892,
-        "quality88": 519090
+        "lossless": 1472720,
+        "quality90": 552760,
+        "quality88": 513570
       }
     }
   ]

@@ -77,3 +77,9 @@ All external references were accessed 2026-11-25.
 ## Panel layout review
 
 Use 4 HP and keep the same two-column lane order and LINK position as OCTO SEND. OCTO RX fits the one-line header.
+
+## Control spacing review, 2026-11-29
+
+Mirror the sender socket spacing on each numbered pair. Compare Industrial light and dark against release `1b3c5e7` at native size.
+
+At 4 HP the closest gap between jack rims went from 6.00 to 8.00 CSS pixels. [Rack comparison](../topics/panel-layout-audit.md#industrial-knob-spacing)

@@ -61,8 +61,8 @@ export default {
     css: `
         .module-type-burst .knob { width: 28px; height: 28px; }
         .module-type-burst .jack { width: 20px; height: 20px; }
-        .module-type-burst .jack-row { gap: 3px 2px; }
-        .module-type-burst .jack-row:has(.knob) { display: grid; grid-template-columns: repeat(3, 28px); gap: 4px; }
+        .module-type-burst .jack-row { row-gap: 3px; }
+        .module-type-burst .jack-row:has(.knob) { display: grid; grid-template-columns: repeat(2, 28px); gap: 3px 10px; }
     `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512, random = Math.random } = {}) {
@@ -411,6 +411,10 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            label: 'I/O',
+            columns: [{ columns: 3, ports: ['quantityCv', 'distributionCv', 'timeCv', 'probabilityCv', 'trig', 'ping', 'out', 'tempo', 'eoc'] }]
+        },
         leds: ['active', 'out', 'tempo', 'eoc'],
         knobs: [
             { id: 'tempo', label: 'Tempo', param: 'tempo', min: 20, max: 300, default: 120, step: 1 },

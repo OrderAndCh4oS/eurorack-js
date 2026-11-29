@@ -1121,3 +1121,9 @@ compilation leaves the prior worklet module instances intact.
 This historical audit predates the v2 Seed CV, trigger/gate inputs, lane mask,
 custom display, cell-boundary actions, and change auto guard documented in the
 current audit above.
+
+## Industrial control spacing plan (2026-11-29)
+
+Add space above the outputs and between the dedicated action buttons without reducing their hit areas. In the native v6 reference, the closest knob pair (amount/chance) had 30 px of clear space, and the closest jack pair had 12 px. Compare both Industrial appearances against the [module renderer](../../src/js/ui/renderer.js) at 18 px per HP. Measure closest painted-circle edges including diagonal and cross-row pairs, with 8 px as the dial spacing target. Check caption and socket visibility while retaining the existing rack width and patch bindings.
+
+Native Chromium captures of the 12 HP panel in Industrial light and dark measured 30 px between knobs and 16.91 px between jacks at the closest pair. All 21 interactive targets stayed reachable and the panel contained every visible caption.

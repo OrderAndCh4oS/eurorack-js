@@ -32,10 +32,6 @@ export default {
     color: 'module-color-eleven',
     category: 'sequencer',
 
-    css: `
-        .module-type-euclid .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
-    `,
-
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const clock = new Float32Array(bufferSize);
         const reset = new Float32Array(bufferSize);
@@ -157,6 +153,11 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            label: 'I/O',
+            className: 'socket-stagger-pairs',
+            columns: [{ columns: 2, ports: ['clock', 'reset', 'lenCV', 'hitsCV', 'trig'] }]
+        },
         leds: ['active'],
         knobs: [
             { id: 'length', label: 'Length', param: 'length', min: 1, max: 16, default: 8, step: 1 },

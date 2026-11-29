@@ -32,10 +32,18 @@ export default {
     category: 'midi',
 
     css: `
+        .module.module-type-midi-drum .module-content { gap: 2px; }
+        .module-type-midi-drum .jack-row:has(> .led) { column-gap: 2px; }
         .module-type-midi-drum .knob { width: 28px; height: 28px; }
         .module-type-midi-drum .jack { width: 20px; height: 20px; }
-        .module-type-midi-drum .jack-row { gap: 3px 2px; }
-        .module-type-midi-drum .jack-row:has(.jack) { display: grid; grid-template-columns: repeat(3, 21px); column-gap: 1px; }
+        .module-type-midi-drum .jack-row:has(.knob) {
+            display: grid; grid-template-columns: repeat(2, 28px); gap: 5px;
+        }
+        .module-type-midi-drum .jack-row:has(.knob) > :nth-child(even) { transform: translateY(19px); }
+        .module-type-midi-drum .jack-container:nth-child(3n+2) { transform: translateY(19px); }
+        .module-type-midi-drum .socket-split { justify-content: center; }
+        .module-type-midi-drum .socket-grid { width: 68px; grid-auto-rows: 39px; gap: 0 4px; align-items: start; padding-bottom: 10px; }
+        .module-type-midi-drum .socket-grid .jack-container { width: 20px; }
     `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512, services = {} } = {}) {
@@ -168,6 +176,9 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            columns: [{ columns: 3, ports: ['trig1', 'trig2', 'trig3', 'trig4', 'trig5', 'trig6', 'trig7', 'trig8', 'velocity'] }]
+        },
         leds: ['pad1', 'pad2', 'pad3', 'pad4', 'pad5', 'pad6', 'pad7', 'pad8'],
         knobs: [
             { id: 'channel', label: 'Chan', param: 'channel', min: 0, max: 16, default: 0, step: 1 },

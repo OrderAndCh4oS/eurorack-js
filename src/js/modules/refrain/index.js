@@ -453,7 +453,7 @@ export default {
             display: flex;
             flex-direction: column;
             align-items: stretch;
-            gap: 3px;
+            gap: 8px;
             width: 100%;
             height: 100%;
             min-height: 0;
@@ -550,7 +550,7 @@ export default {
         .refrain-action-row {
             display: grid;
             width: 100%;
-            gap: 3px;
+            gap: 4px;
         }
         .refrain-lane-row {
             grid-template-columns: repeat(4, minmax(0, 1fr));

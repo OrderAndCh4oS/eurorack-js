@@ -230,3 +230,9 @@
 The 106 px square gesture pad and six transport buttons set the useful width. Tighter vertical gutters recover the four clipped input captions. The baseline is the 10 HP panel in the November 28 rack capture. Check the 10 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
 
 Chromium rendered the revised panel at 180 px (10 HP) with 27 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.
+
+## Industrial control spacing plan (2026-11-29)
+
+Increase the gutters between the two trims, socket rows and mode selections while retaining the full gesture pad. In the native v6 reference, the closest knob pair (cv1Amt/cv2Amt) had 2 px of clear space, and the closest jack pair had 2 px. Compare both Industrial appearances against the [module renderer](../../src/js/ui/renderer.js) at 18 px per HP. Measure closest painted-circle edges including diagonal and cross-row pairs, with 8 px as the dial spacing target. Check caption and socket visibility while retaining the existing rack width and patch bindings.
+
+Native Chromium captures of the 10 HP panel in Industrial light and dark measured 8 px between knobs and 8 px between jacks at the closest pair. All 27 interactive targets stayed reachable and the panel contained every visible caption.

@@ -109,3 +109,11 @@ Use an exponential cutoff map and two cascaded low-pass poles after the quantize
 ## DSP Audit (2026-11-28)
 
 The wet return has two low-pass poles and the Tone control bypasses both at its clockwise endpoint. An alternating full-band test at 48 kHz falls below 10 mV at minimum Tone. Moving Mix with a held crushed code slews from the existing dry value. One-minute stereo runs at three sample rates stayed below 5 V and recovered to zero. Deliberate sample-rate and amplitude reduction retain their characteristic reflected components. [Focused assertions](../../tests/dsp/crush.test.js) · [One-minute fixtures](../experiments/performance-controls-stress.mjs)
+
+## 2026-11-29 panel spacing
+
+### Implementation Plan
+
+The v6 Chromium panel capture measured knob-body edges 14 px apart and jack bodies 4 px apart. The Factory skin adds a 1 px outer rim to knobs and output jacks. Try the shared row spacing first, preserving the control order and panel width. Check the bottom socket captions after the row reflows. Compare circular edge distances, including diagonal neighbors, in the Industrial light and dark themes. Check surrounding controls and captions, detect clipped or blocked targets, and retain the existing port and parameter IDs. [Panel styles](../../src/index.html)
+
+Both Industrial captures retained 8 targets at 4 HP. The closest painted knob edges measured 12 px apart, and the closest jack edges measured 8 px apart. Both colors passed the panel-boundary, collision and target-center checks.

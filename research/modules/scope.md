@@ -244,3 +244,9 @@ const y = centerY - ((sample + offset) / range) * (height / 2);
   long as the requested canvas window.
 - Validation passes all 34 focused Scope tests, the six strict matrix
   configurations, all 2,311 repository tests, and all 21 Chromium tests.
+
+## Control spacing review, 2026-11-29
+
+Separate the two gain controls and their channel sockets while keeping trigger controls under the display. Compare Industrial light and dark against release `1b3c5e7` at native size.
+
+At 16 HP the closest gap between knob rims went from 6.33 to 8.00 CSS pixels. [Rack comparison](../topics/panel-layout-audit.md#industrial-knob-spacing)

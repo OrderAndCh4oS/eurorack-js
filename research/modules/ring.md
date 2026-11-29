@@ -100,3 +100,11 @@ modulator. Oversampling is not included in this compact utility.
 The 4 HP rack capture and a Chromium trial at 2 HP established the layout baseline. Mix is the only knob. Place X and Y in the available vertical space beneath the output. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
 
 Chromium measured 36 CSS px at 2 HP. Both Factory and plain skins kept all 4 controls and jack targets accessible, with 32 px knob faces and 24 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.
+
+## 2026-11-29 panel spacing
+
+### Implementation Plan
+
+The v6 Chromium panel capture measured jack bodies 13 px apart. The Factory skin adds a 1 px outer rim to knobs and output jacks. Measure the single knob against a neighboring 2 HP module. Preserve the rack footprint and pointer target while checking the shared compact-panel paint treatment. Compare circular edge distances, including diagonal neighbors, in the Industrial light and dark themes. Check surrounding controls and captions, detect clipped or blocked targets, and retain the existing port and parameter IDs. [Panel styles](../../src/index.html)
+
+Both Industrial captures retained 4 targets at 2 HP. The single Mix knob retained its 24 px pointer target, and the closest jack edges measured 13 px apart. Both colors passed the panel-boundary, collision and target-center checks.

@@ -127,7 +127,7 @@ body.rack-player #rack-container {
     width: auto;
     height: auto;
     max-width: 100%;
-    max-height: min(48svh, 30rem);
+    max-height: min(52svh, 30rem);
     margin-inline: auto;
 }
 @media (max-height: 480px) {

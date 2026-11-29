@@ -25,7 +25,7 @@ function renderStrike(dsp, blocks = 16) {
 describe('resbank', () => {
     it('declares the complete resonator contract', () => {
         const dsp = create({ bufferSize: 64 });
-        expect(resbankModule).toMatchObject({ id: 'resbank', category: 'filter', hp: 14 });
+        expect(resbankModule).toMatchObject({ id: 'resbank', category: 'filter', hp: 10 });
         expect(Object.keys(dsp.inputs)).toEqual([
             'vOct', 'frequencyCv', 'structureCv', 'brightnessCv', 'dampingCv', 'positionCv', 'strum', 'audio'
         ]);

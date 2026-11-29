@@ -18,9 +18,13 @@
 export default {
     id: 'midi-4',
     name: 'MIDI-4',
-    hp: 6,
+    hp: 4,
     color: 'module-color-eleven',
     category: 'midi',
+
+    css: `
+        .module-type-midi-4 .jack-row:has(.knob) { display: grid; grid-template-columns: repeat(2, 32px); gap: 4px 3px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512, services = {} } = {}) {
         const midi = services.midiManager || null;

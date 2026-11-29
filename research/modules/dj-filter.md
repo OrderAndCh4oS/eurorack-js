@@ -36,3 +36,7 @@ Sources consulted 2026-11-25.
 All 19 scenarios passed at 44.1, 48 and 96 kHz with 128- and 512-frame blocks. Both outputs stayed within ±5 V and retained their buffer identities. In the limited range, the LP endpoint passed more than 90% of an 80 Hz tone and less than 2% of a 4 kHz tone. The HP endpoint passed more than 90% at 8 kHz and less than 2% at 80 Hz. A patch saved in Bypass returned its exact dry samples from frame one. [Filter response and switching tests](../../tests/dsp/dj-filter.test.js)
 
 At 48 kHz, Chromium captured independent left and right audio on the demo and switched bypass from the panel while the patch ran. [Browser test](../../tests/e2e/composition-modules.spec.js)
+
+## Panel layout review
+
+Use 8 HP. Center the full-size Sweep above the four trim knobs. Put L/R inputs and outputs on the sides of a three-column modulation group. Keep the bypass and range controls clear of the patch field.

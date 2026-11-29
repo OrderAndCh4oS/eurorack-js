@@ -84,7 +84,7 @@ const inputs = [
 export default {
     id: 'fold-perc',
     name: 'FOLD PERC',
-    hp: 16,
+    hp: 10,
     color: 'module-color-seven',
     category: 'voice',
     css: `
@@ -93,9 +93,6 @@ export default {
             grid-template-columns: repeat(4, minmax(0, 1fr));
             width: 90%;
             row-gap: 6px;
-        }
-        .module-type-fold-perc .knob-container:has([data-param="morph"]) {
-            grid-column: 1;
         }
         .module-type-fold-perc .jack-label,
         .module-type-fold-perc .socket-column-label {
@@ -334,7 +331,7 @@ export default {
 
     ui: {
         leds: ['active'],
-        knobs: ['pitch', 'attack', 'decay', 'morph', 'harmonic', 'spread', 'fold', 'damp'].map(name => ({
+        knobs: ['pitch', 'attack', 'decay', 'damp', 'morph', 'harmonic', 'spread', 'fold'].map(name => ({
             id: name, param: name, label: title(name), min: 0, max: 1, default: defaults[name], small: true
         })),
         switches: [

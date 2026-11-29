@@ -192,3 +192,9 @@ Reset suppresses a simultaneous clock edge; the next clock advances to step 0.
   The strict six-configuration matrix completes seven scenarios with zero
   errors/voltage flags and stable buffers; its generic stimulus does not clock
   a hit, while focused fixtures verify the exact 10V pulse.
+
+## Panel layout plan (2026-11-28)
+
+Three vertical controls need one knob width. Pair clock/reset and length/hits under the trigger outlet. The baseline is the 4 HP panel in the November 28 rack capture. Check the 3 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 54 px (3 HP) with 8 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

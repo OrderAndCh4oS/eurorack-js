@@ -22,9 +22,13 @@ function quantizeSteps(value) {
 export default {
     id: 'seq-switch',
     name: 'SEQ-SW',
-    hp: 6,
+    hp: 4,
     color: 'module-color-five',
     category: 'sequencer',
+
+    css: `
+        .module-type-seq-switch .socket-split { justify-content: center; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const clockIn = new Float32Array(bufferSize);
@@ -177,6 +181,10 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            label: 'I/O',
+            columns: [{ columns: 2, ports: ['clock', 'reset', 'commonIn', 'commonOut', 'in1', 'out1', 'in2', 'out2', 'in3', 'out3', 'in4', 'out4'] }]
+        },
         leds: ['stage1', 'stage2', 'stage3', 'stage4'],
         knobs: [
             { id: 'steps', label: 'Steps', param: 'steps', min: 2, max: 4, step: 1, default: 4 }

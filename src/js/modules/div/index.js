@@ -23,7 +23,7 @@ export const DIV_RATIO_NAMES = [
 export default {
     id: 'div',
     name: 'DIV',
-    hp: 4,
+    hp: 2,
     color: 'module-color-five',
     category: 'clock',
 

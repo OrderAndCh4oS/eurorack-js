@@ -20,9 +20,13 @@ function createChannel() {
 export default {
     id: 'gate-delay',
     name: 'GATE DELAY',
-    hp: 6,
+    hp: 4,
     color: 'module-color-five',
     category: 'clock',
+
+    css: `
+        .module-type-gate-delay > .module-label { letter-spacing: 0; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const trig1 = new Float32Array(bufferSize);

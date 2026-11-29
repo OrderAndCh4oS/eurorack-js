@@ -44,3 +44,7 @@ Using the same 2 V peak 10 kHz Tube fixture at maximum Drive, a single 2× stage
 A 5 V peak, 50 Hz sine at full Drive and +6 dB Output, Tone −1 and Bias ±1 exposed about 0.116 V settled mean in Tape mode. The asymmetric excursion can require more than the existing 1 V of rail correction. Measure both signs across all modes after widening the servo's bounded correction range while retaining exact dry gain. [Output headroom criteria](../topics/dsp-upgrade-review.md#acceptance-criteria-for-implementation)
 
 The final servo can correct up to 5 V. On this fixture all three modes pass the 2 mV limit at both polarities. With positive bias their means were below 0.000000002 V, including Tape with 66.7% of samples on a rail. The fully dry endpoint remains exact.
+
+## Bias-step measurement
+
+At 48 kHz with 128-frame blocks, a 4 V peak sine, full drive and wet mix, flat tone and +6 dB trim, switch Bias from +0.8 to −0.9 after two seconds. Measure whole cycles in each window. Across the three modes at 50 Hz and 1 kHz, the first 100 ms averaged +0.461 to +0.605 V. The following 100 ms averaged +0.00125 to +0.00165 V, and the last second of a two-second tail had less than 0.000001 V absolute mean. The bias step can produce a substantial low-frequency transient at these extreme settings. Measure sustained DC after the transition, and report the transient separately.

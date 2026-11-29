@@ -152,26 +152,30 @@ function processStrings(voice, input, sampleRate, structure, brightness, damping
 export default {
     id: 'resbank',
     name: 'RESBANK',
-    hp: 14,
+    hp: 10,
     color: 'module-color-three',
     category: 'filter',
 
     css: `
+        .module-type-resbank .jack-row:has(.knob) {
+            display: grid;
+            grid-template-columns: repeat(2, 32px 20px);
+            gap: 4px 6px;
+        }
         .module-type-resbank .module-content {
             min-height: 0;
             gap: 3px;
             overflow: hidden;
         }
         .resbank-sockets {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
             align-items: flex-start;
-            gap: 8px;
+            gap: 3px;
             flex-shrink: 0;
         }
-        .resbank-sockets .socket-column {
-            flex: 1 1 0;
-        }
         .resbank-sockets .socket-grid {
-            gap: 3px;
+            gap: 3px 2px;
         }
         .resbank-sockets .jack-container {
             min-width: 0;
@@ -453,7 +457,7 @@ export default {
                     ports: ['vOct', 'frequencyCv', 'structureCv', 'brightnessCv', 'dampingCv', 'positionCv'],
                     columns: 3
                 },
-                { label: 'Excite', ports: ['strum', 'audio'], columns: 2 }
+                { label: 'Excite', ports: ['strum', 'audio'], columns: 1 }
             ]
         }
     }

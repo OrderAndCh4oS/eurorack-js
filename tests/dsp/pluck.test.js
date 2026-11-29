@@ -101,7 +101,7 @@ describe('PLUCK (four-voice plucked string)', () => {
             expect(pluckModule.id).toBe('pluck');
             expect(pluckModule.name).toBe('PLUCK');
             expect(pluckModule.category).toBe('voice');
-            expect(pluckModule.hp).toBe(6);
+            expect(pluckModule.hp).toBe(4);
             expect(pluckModule.ui.inputs.map(input => input.port)).toEqual([
                 'trigger',
                 'vOct',

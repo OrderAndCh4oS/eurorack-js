@@ -144,7 +144,7 @@ describe('pitch-track', () => {
             expect(pitchTrackModule).toMatchObject({
                 id: 'pitch-track',
                 name: 'PITCH TRACK',
-                hp: 6,
+                hp: 4,
                 color: 'module-color-twelve',
                 category: 'utility'
             });

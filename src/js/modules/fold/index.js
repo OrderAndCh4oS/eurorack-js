@@ -36,7 +36,7 @@ const DC_CUTOFF_HZ = 18;
 export default {
     id: 'fold',
     name: 'FOLD',
-    hp: 4,
+    hp: 3,
     color: 'module-color-six',
     category: 'effect',
 

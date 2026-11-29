@@ -702,7 +702,7 @@ describe('GRANULITA (Granular Chord Generator)', () => {
         });
 
         it('should have correct HP size', () => {
-            expect(granulitaModule.hp).toBe(10);
+            expect(granulitaModule.hp).toBe(8);
         });
 
         it('should have correct category', () => {

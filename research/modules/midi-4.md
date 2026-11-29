@@ -32,3 +32,9 @@ This is a four-voice MIDI-to-CV utility inspired by the polyphonic modes of Muta
   four voice LEDs.
 - The strict matrix completes nine scenarios with finite output, zero voltage
   flags, stable buffers, and maximum Node diagnostic time below 0.150ms/block.
+
+## Panel layout plan (2026-11-28)
+
+Two columns of channel controls and four pitch/gate pairs use the space between the old top controls and bottom sockets. The baseline is the 6 HP panel in the November 28 rack capture. Check the 4 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 72 px (4 HP) with 12 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

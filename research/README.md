@@ -33,6 +33,7 @@ The harness measures runtime invariants, levels, basic signal statistics, broad 
 
 ## Topic Guides
 
+- [Rack panel layout audit](topics/panel-layout-audit.md)
 - [Anti-aliasing](topics/anti-aliasing.md)
 - [Evaluating a module before changing its sound](topics/evaluating-module-sound.md)
 - [Sound engine upgrade portfolio and per-module plans](topics/dsp-upgrade-review.md)

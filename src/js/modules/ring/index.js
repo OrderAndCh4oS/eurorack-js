@@ -26,7 +26,7 @@ import { softLimitVoltage } from '../../utils/voltage.js';
 export default {
     id: 'ring',
     name: 'RING',
-    hp: 4,
+    hp: 2,
     color: 'module-color-six',
     category: 'effect',
 

@@ -196,3 +196,9 @@ output = (rootNote + sequenceNote) / 12;
 - [2hp Arp Manual (2023)](https://static1.squarespace.com/static/573b5370b09f9524489340f2/t/65ef359fff75066fbf454858/1710175647589/2hp_Arp_Manual_2023.pdf)
   - 2hp, 2023, accessed 2026-07-30. Primary cross-check for the 0-5 V Chord CV
     range and 0.4 V trigger/reset thresholds.
+
+## Panel layout plan (2026-11-28)
+
+Three knobs and the octave switch sit over a pair of outputs and two pairs of trigger and note inputs. The baseline is the 4 HP panel in the November 28 rack capture. Check the 3 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 54 px (3 HP) with 10 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

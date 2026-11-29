@@ -60,7 +60,7 @@ describe('CASCADE panel and initialization', () => {
         expect(cascadeModule).toMatchObject({
             id: 'cascade',
             name: 'CASCADE',
-            hp: 6,
+            hp: 4,
             color: 'module-color-five',
             category: 'clock'
         });

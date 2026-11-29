@@ -78,8 +78,8 @@ export default {
             flex-direction: column;
             align-items: center;
             height: 100%;
-            padding: 4px 3px;
-            gap: 4px;
+            padding: 0 3px;
+            gap: 2px;
         }
         .joystick-led-grid {
             display: grid;

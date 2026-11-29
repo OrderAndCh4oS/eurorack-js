@@ -21,9 +21,13 @@ function finite(value, fallback = 0) {
 export default {
     id: 'vco',
     name: 'VCO',
-    hp: 4,
+    hp: 3,
     color: 'module-color-six',
     category: 'source',
+
+    css: `
+        .module-type-vco .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512, fmVoltsPerHz = 200 } = {}) {
         const coarseHz = { min: 4.3, max: 22000 };

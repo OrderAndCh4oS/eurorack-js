@@ -14,7 +14,7 @@ describe('Logic module', () => {
         expect(logicModule).toMatchObject({
             id: 'logic',
             name: 'LOGIC',
-            hp: 4,
+            hp: 2,
             category: 'utility'
         });
         expect(Object.keys(dsp.inputs)).toEqual(['andA', 'andB', 'orA', 'orB']);

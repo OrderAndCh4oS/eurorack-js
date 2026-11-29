@@ -136,3 +136,11 @@ for (let i = 0; i < bufferSize; i++) {
 - The strict 44.1/48/96 kHz by 128/512 matrix completes all five scenarios
   with finite output, zero voltage flags, stable buffers, exact 5.000 V rails,
   and a largest Node diagnostic observation of 81.9 microseconds per block.
+
+## 2026-11-28 panel-width review
+
+### Implementation Plan
+
+The 4 HP rack capture and a Chromium trial at 3 HP established the layout baseline. The pulse-width and modulation controls are already vertical. The normal and inverted outputs and both inputs can occupy a single patching column. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
+
+Chromium measured 54 CSS px at 3 HP. Both Factory and plain skins kept all 6 controls and jack targets accessible, with 32 px knob faces and 24 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.

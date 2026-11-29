@@ -3,7 +3,8 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 export default {
     id: 'midi-out',
     name: 'MIDI OUT',
-    hp: 4,
+    hp: 3,
+    css: `.module-type-midi-out .module-label { letter-spacing: 0; white-space: nowrap; }`,
     color: 'module-color-eleven',
     category: 'midi',
     diagnostics: { terminalInputs: ['gate'] },
@@ -75,6 +76,7 @@ export default {
     },
 
     ui: {
+        socketLayout: { className: 'socket-rows', columns: [{ label: 'In', columns: 1, ports: ['pitch', 'gate', 'velocity'] }] },
         leds: ['gate'],
         knobs: [{ id: 'channel', label: 'Chan', param: 'channel', min: 1, max: 16, step: 1, default: 1 }],
         inputs: [

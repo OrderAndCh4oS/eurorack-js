@@ -31,3 +31,9 @@ This utility converts MIDI timing and transport events into Eurorack triggers an
   clears transport, pulse counters, stable outputs, and both LEDs.
 - The strict matrix completes three scenarios with finite output, zero voltage
   flags, stable buffers, and maximum Node diagnostic time below 0.049ms/block.
+
+## Panel layout plan (2026-11-28)
+
+The single knob and three stacked sockets already fill the narrowest standard rail. The M‑CLK heading needs tighter tracking in the plain skin. The baseline is the 2 HP panel in the November 28 rack capture. Check the 2 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 36 px (2 HP) with 4 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

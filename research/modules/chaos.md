@@ -501,3 +501,11 @@ paths stay aligned indefinitely across sample rates.
 - Reviews and videos are appropriate evidence for observed workflow and sound;
   they do not override manufacturer electrical data or the normative contracts
   in this document.
+
+## 2026-11-28 panel-width review
+
+### Implementation Plan
+
+The 8 HP rack capture and a Chromium trial at 4 HP established the layout baseline. Rate, Character and Depth fit above two rows of Lorenz coordinates and lobe output, keeping the three input jacks beneath. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
+
+Chromium measured 72 CSS px at 4 HP. Both Factory and plain skins kept all 10 controls and jack targets accessible, with 28 px knob faces and 20 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.

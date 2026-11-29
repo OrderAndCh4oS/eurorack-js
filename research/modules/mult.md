@@ -78,3 +78,9 @@ Passive 2-input, 6-output signal splitter. Duplicates CV or audio signals to mul
 - The strict 44.1/48/96 kHz by 128/512 matrix completes its transparent-copy
   scenario with finite output, zero voltage flags, stable buffers, and exact
   5.000 V stimulus peaks.
+
+## Panel layout plan (2026-11-28)
+
+There are no knobs. Two groups of three outputs and two inputs fit a single 2 HP column. The baseline is the 4 HP panel in the November 28 rack capture. Check the 2 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 36 px (2 HP) with 8 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

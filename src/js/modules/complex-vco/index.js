@@ -40,10 +40,16 @@ function bandlimitedTriangle(phase, frequency, sampleRate) {
 export default {
     id: 'complex-vco',
     name: 'CPLX VCO',
-    hp: 12,
+    hp: 6,
     color: 'module-color-six',
     category: 'source',
     frequencyToCoarse,
+
+    css: `
+        .module.module-type-complex-vco .module-content { gap: 2px; }
+        .module-type-complex-vco .socket-split { justify-content: center; }
+        .module-type-complex-vco .socket-grid { row-gap: 2px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         let phase = 0;
@@ -215,6 +221,10 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            label: 'I/O',
+            columns: [{ columns: 3, ports: ['vOct', 'expFm', 'tzFm', 'phase', 'reset', 'flip', 'fundAm', 'evenAm', 'oddAm', 'core', 'fund', 'even', 'odd', 'full'] }]
+        },
         leds: ['positive', 'negative'],
         knobs: [
             { id: 'coarse', label: 'Coarse', param: 'coarse', min: 0, max: 1, default: 0.42 },

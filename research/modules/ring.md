@@ -92,3 +92,11 @@ modulator. Oversampling is not included in this compact utility.
 - The strict 44.1/48/96 kHz by 128/512 matrix completed all three scenarios
   with no errors or voltage flags, stable buffers, and a 4.926 V peak.
 - **Status**: complete for the compact four-quadrant multiplier contract.
+
+## 2026-11-28 panel-width review
+
+### Implementation Plan
+
+The 4 HP rack capture and a Chromium trial at 2 HP established the layout baseline. Mix is the only knob. Place X and Y in the available vertical space beneath the output. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
+
+Chromium measured 36 CSS px at 2 HP. Both Factory and plain skins kept all 4 controls and jack targets accessible, with 32 px knob faces and 24 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.

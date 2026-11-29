@@ -28,7 +28,7 @@ describe('PWM - Pulse Width Modulation Generator', () => {
         });
 
         it('should have correct HP width', () => {
-            expect(pwmModule.hp).toBe(4);
+            expect(pwmModule.hp).toBe(3);
         });
 
         it('should have utility category', () => {

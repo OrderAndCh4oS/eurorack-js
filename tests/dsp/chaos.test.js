@@ -87,7 +87,7 @@ describe('Chaos', () => {
         expect(chaosModule).toMatchObject({
             id: 'chaos',
             name: 'Chaos',
-            hp: 8,
+            hp: 4,
             color: 'module-color-ten',
             category: 'modulation'
         });

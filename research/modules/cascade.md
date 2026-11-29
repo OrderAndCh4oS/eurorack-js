@@ -402,3 +402,9 @@ Access date for web sources: 2026-07-30.
   rhythm practice; it is not copied from Multi Repetitor.
 - Listening validation may change default Fill or output-lane choice in the
   combined patch, but invariant tables and tests must change with it.
+
+## Panel layout plan (2026-11-28)
+
+The two central knobs and reset action fit above a two-by-two output bank and three clock inputs. The baseline is the 6 HP panel in the November 28 rack capture. Check the 4 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 72 px (4 HP) with 10 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

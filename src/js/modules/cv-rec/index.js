@@ -65,7 +65,7 @@ function isTypedRuntimeState(state, length) {
 export default {
     id: 'cv-rec',
     name: 'CV REC',
-    hp: 12,
+    hp: 10,
     color: 'module-color-seven',
     category: 'modulation',
 
@@ -127,6 +127,10 @@ export default {
             max-width: 42px;
             font-size: 6px;
             text-align: center;
+        }
+        .cv-rec-action-row {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
         .cv-rec-action-row .action-btn {
             min-width: 35px;

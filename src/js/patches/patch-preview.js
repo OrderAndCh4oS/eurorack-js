@@ -1,7 +1,7 @@
 import { createPersistentPreviewCache, hashPreviewKey } from './preview-cache.js';
 import { PATCH_LIMITS } from './limits.js';
 
-export const PATCH_PREVIEW_RENDERER_VERSION = 'rack-industrial-v5';
+export const PATCH_PREVIEW_RENDERER_VERSION = 'rack-industrial-v6';
 export const PATCH_PREVIEW_MODES = Object.freeze(['light', 'dark']);
 export const PATCH_THUMBNAIL_OPTIONS = Object.freeze({ maxWidth: 640, maxHeight: 480 });
 export const PATCH_PREVIEW_LIMITS = Object.freeze({
@@ -18,12 +18,7 @@ function aborted(signal) {
 }
 
 function previewKey(state, options) {
-    let version = state.modules.some(module => module.type === 'spacer')
-        ? PATCH_PREVIEW_RENDERER_VERSION + '/spacer-prints-2' : PATCH_PREVIEW_RENDERER_VERSION;
-    if (state.modules.some(module => module.type === 'verb' || module.type === 'comp')) version += '/desk-color';
-    if (state.modules.some(module => ['warm', 'bd9', 'snare-pro', 'anvil', 'clap', 'strip'].includes(module.type))) version += '/compact-panels';
-    if (state.modules.some(module => ['anvil', 'fold-perc', 'tgate'].includes(module.type))) version += '/knob-labels';
-    return JSON.stringify([version, options.mode || 'light', options.maxWidth, options.maxHeight, options.maxPixels, state]);
+    return JSON.stringify([PATCH_PREVIEW_RENDERER_VERSION, options.mode || 'light', options.maxWidth, options.maxHeight, options.maxPixels, state]);
 }
 
 export async function getTestPatchPreview(state, name, mode = 'light') {

@@ -417,3 +417,9 @@ The division change latches at the next phrase start or reset. Measure gate indi
 ## DSP Audit (2026-11-28)
 
 Clocked the four division settings at 44.1, 48 and 96 kHz. Pitch continues at each step and the dedicated Change trigger occurs every 4, 8, 16 or 32 clock edges. The setting latches at the next phrase or reset. The one-minute sweep stayed within declared CV and gate ranges, with the last pitch held after the clock stopped. [Focused assertions](../../tests/dsp/changes.test.js) · [One-minute fixtures](../experiments/performance-controls-stress.mjs)
+
+## Panel layout plan (2026-11-28)
+
+Four harmony controls fit a two-by-two bank. The three outputs share a row above paired control inputs. The baseline is the 8 HP panel in the November 28 rack capture. Check the 4 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 72 px (4 HP) with 13 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

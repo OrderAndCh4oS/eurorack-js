@@ -16,9 +16,13 @@ import { wrapPhase } from '../../utils/oscillator.js';
 export default {
     id: 'lfo',
     name: 'LFO',
-    hp: 4,
+    hp: 3,
     color: 'module-color-four',
     category: 'modulation',
+
+    css: `
+        .module-type-lfo .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const TWO_PI = 2 * Math.PI;

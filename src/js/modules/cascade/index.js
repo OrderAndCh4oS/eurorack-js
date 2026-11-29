@@ -47,7 +47,7 @@ export function createCascadeMask(fill, rotate, lane) {
 export default {
     id: 'cascade',
     name: 'CASCADE',
-    hp: 6,
+    hp: 4,
     color: 'module-color-five',
     category: 'clock',
 

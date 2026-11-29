@@ -128,7 +128,12 @@ function createChannel(sampleRate, factor) {
 }
 
 export default {
-    id: 'analog-vcf', name: 'ANALOG VCF', hp: 8, color: 'module-color-ten', category: 'filter',
+    id: 'analog-vcf', name: 'ANALOG VCF', hp: 6, color: 'module-color-ten', category: 'filter',
+    css: `
+        .module-type-analog-vcf .jack-row:has(.knob) { display: grid; grid-template-columns: repeat(2, 1fr); width: 100%; }
+        .module-type-analog-vcf .knob-container:has([data-param="cutoff"]) { grid-column: 1 / -1; }
+        .module-type-analog-vcf .knob { width: 28px; height: 28px; }
+    `,
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const params = Object.fromEntries(knobs.map(k => [k.id, k.default]));
         params.mode = 0;
@@ -221,10 +226,10 @@ export default {
             signal: index < 2 ? 'audio' : 'cv', voltage: { min: -5, max: 5, normal: 0 }
         })),
         outputs: ['L', 'R'].map(label => ({id: 'out' + label, port: 'out' + label, label, signal: 'audio'})),
-        socketLayout: { columns: [
-            {label: 'In', ports: ['inL', 'inR']},
-            {label: 'Mod', ports: ['cutoffCV', 'resCV', 'driveCV']},
-            {label: 'Out', ports: ['outL', 'outR']}
+        socketLayout: { className: 'socket-rows', columns: [
+            {label: 'In', columns: 2, ports: ['inL', 'inR']},
+            {label: 'Mod', columns: 3, ports: ['cutoffCV', 'resCV', 'driveCV']},
+            {label: 'Out', columns: 2, ports: ['outL', 'outR']}
         ] }
     }
 };

@@ -213,7 +213,7 @@ describe('CHANGES panel and initialization', () => {
         expect(changesModule).toMatchObject({
             id: 'changes',
             name: 'CHANGES',
-            hp: 8,
+            hp: 4,
             color: 'module-color-nine',
             category: 'sequencer'
         });

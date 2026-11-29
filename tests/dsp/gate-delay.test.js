@@ -9,7 +9,7 @@ function create(options = {}) {
 describe('gate-delay', () => {
     it('declares the complete dual-channel contract', () => {
         const dsp = create();
-        expect(gateDelayModule).toMatchObject({ id: 'gate-delay', category: 'clock', hp: 6 });
+        expect(gateDelayModule).toMatchObject({ id: 'gate-delay', category: 'clock', hp: 4 });
         expect(dsp.params).toEqual({ delay1: 0, length1: 0.35, delay2: 0, length2: 0.35 });
         expect(Object.keys(dsp.inputs)).toEqual(['trig1', 'trig2']);
         expect(Object.keys(dsp.outputs)).toEqual(['gate1', 'gate2']);

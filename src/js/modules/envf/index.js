@@ -24,7 +24,7 @@
 export default {
     id: 'envf',
     name: 'ENVF',
-    hp: 4,
+    hp: 3,
     color: 'module-color-ten',
     category: 'utility',
 

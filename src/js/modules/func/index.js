@@ -33,9 +33,12 @@ import { clamp } from '../../utils/math.js';
 export default {
     id: 'func',
     name: 'FUNC',
-    hp: 8,
+    hp: 6,
     color: 'module-color-four',
     category: 'modulation',
+    css: `
+        .module-type-func { --knob-size: 28px; --jack-size: 20px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const signalInput = new Float32Array(bufferSize);

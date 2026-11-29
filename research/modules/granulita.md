@@ -331,3 +331,11 @@ const lengthMs = 16 * Math.pow(250, length);
 - [Granulita Versio product page](https://noiseengineering.us/products/granulita-versio/)
   - Noise Engineering, accessed 2026-07-30. Cross-checks the 16 harmonies,
   stereo platform, complete CV control, and mode descriptions.
+
+## 2026-11-28 panel-width review
+
+### Implementation Plan
+
+The 10 HP rack capture and a Chromium trial at 8 HP established the layout baseline. Retain both grain mode menus and all seven full-size knobs. Place the seven CV inputs in their own jack bank beside the stereo and Hit jacks so their captions clear the lower rail. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
+
+Chromium measured 144 CSS px at 8 HP. Both Factory and plain skins kept all 21 controls and jack targets accessible, with 32 px knob faces and 24 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.

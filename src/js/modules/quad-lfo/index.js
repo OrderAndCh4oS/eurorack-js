@@ -30,9 +30,16 @@ function getRange(params) {
 export default {
     id: 'quad-lfo',
     name: 'Quad LFO',
-    hp: 8,
+    hp: 4,
     color: 'module-color-eight',
     category: 'modulation',
+
+    css: `
+        .module-type-quad-lfo .knob { width: 28px; height: 28px; }
+        .module-type-quad-lfo .jack { width: 20px; height: 20px; }
+        .module-type-quad-lfo .jack-row { gap: 3px 2px; }
+        .module-type-quad-lfo .jack-row:has(.jack) { display: grid; grid-template-columns: repeat(2, 24px); column-gap: 4px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const rateCV = new Float32Array(bufferSize);

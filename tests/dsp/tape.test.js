@@ -129,7 +129,7 @@ describe('TAPE module', () => {
             expect(tapeModule).toMatchObject({
                 id: 'tape',
                 name: 'TAPE',
-                hp: 10,
+                hp: 8,
                 color: 'module-color-three',
                 category: 'effect'
             });

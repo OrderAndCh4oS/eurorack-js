@@ -24,7 +24,7 @@ const MAX_DELAY_MS = 10;    // Maximum total delay
 export default {
     id: 'flanger',
     name: 'FLANGER',
-    hp: 6,
+    hp: 4,
     color: 'module-color-seven',
     category: 'effect',
 

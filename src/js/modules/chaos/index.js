@@ -22,9 +22,12 @@ function finite(value, fallback) {
 export default {
     id: 'chaos',
     name: 'Chaos',
-    hp: 8,
+    hp: 4,
     color: 'module-color-ten',
     category: 'modulation',
+    css: `
+        .module-type-chaos { --knob-size: 28px; --jack-size: 20px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const safeSampleRate = Number.isFinite(sampleRate) && sampleRate > 0

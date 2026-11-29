@@ -21,7 +21,7 @@
 export default {
     id: 'mult',
     name: 'MULT',
-    hp: 4,
+    hp: 2,
     color: 'module-color-one',
     category: 'utility',
 

@@ -35,3 +35,7 @@ All 13 scenarios passed at 44.1, 48 and 96 kHz with 128- and 512-frame blocks. A
 The Chromium demo captured audio on both outputs with the stems open and measured silence with both closed. Each of the twelve jacks has a separate pointer target at normal zoom. [Browser test](../../tests/e2e/composition-modules.spec.js)
 
 At 48 kHz, applying +5 V signal and +10 V mute immediately after a DSP reset previously produced +4.9913 V on the first frame. The regression exercises all four stems and checks silence from frame one, including at the 1 V switching threshold.
+
+## Panel layout review
+
+Use 8 HP with four channel columns running from lights and switches to Hold pads and the three jacks. Retain 24 px jacks and align each column center vertically so a player can follow one channel.

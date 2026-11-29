@@ -170,9 +170,19 @@ function clearTypedBuffers(buffers) {
 export default {
     id: 'shimmer',
     name: 'SHIMMER',
-    hp: 16,
+    hp: 10,
     color: 'module-color-eight',
     category: 'effect',
+    css: `
+        .module-type-shimmer .jack-row:has(.knob) {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            width: 100%;
+            gap: 4px 2px;
+        }
+        .module-type-shimmer .socket-grid { column-gap: 4px; }
+        .module-type-shimmer .socket-grid .jack-container { width: auto; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
@@ -882,9 +892,8 @@ export default {
             label: 'STEREO / CV',
             columns: [
                 { label: 'AUDIO', columns: 2, ports: ['inL', 'inR', 'outL', 'outR'] },
-                { label: 'SPACE', columns: 2, ports: ['decayCV', 'dampCV', 'freezeGate'] },
-                { label: 'PITCH', columns: 2, ports: ['shimmerCV', 'intervalCV', 'clearTrig'] },
-                { label: 'MIX', ports: ['mixCV'] }
+                { label: 'SPACE', columns: 2, ports: ['decayCV', 'dampCV', 'freezeGate', 'clearTrig'] },
+                { label: 'PITCH / MIX', columns: 2, ports: ['shimmerCV', 'intervalCV', 'mixCV'] }
             ]
         }
     }

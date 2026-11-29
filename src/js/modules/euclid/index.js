@@ -28,9 +28,13 @@ import { clamp } from '../../utils/math.js';
 export default {
     id: 'euclid',
     name: 'EUCLID',
-    hp: 4,
+    hp: 3,
     color: 'module-color-eleven',
     category: 'sequencer',
+
+    css: `
+        .module-type-euclid .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const clock = new Float32Array(bufferSize);

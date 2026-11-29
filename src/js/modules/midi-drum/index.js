@@ -27,9 +27,16 @@ const PAD_NAMES = ['Kick', 'Snare', 'CHat', 'OHat', 'LTom', 'MTom', 'Clap', 'Rid
 export default {
     id: 'midi-drum',
     name: 'MIDI-DRUM',
-    hp: 8,
+    hp: 4,
     color: 'module-color-eleven',
     category: 'midi',
+
+    css: `
+        .module-type-midi-drum .knob { width: 28px; height: 28px; }
+        .module-type-midi-drum .jack { width: 20px; height: 20px; }
+        .module-type-midi-drum .jack-row { gap: 3px 2px; }
+        .module-type-midi-drum .jack-row:has(.jack) { display: grid; grid-template-columns: repeat(3, 21px); column-gap: 1px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512, services = {} } = {}) {
         const midiManager = services.midiManager || null;

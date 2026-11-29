@@ -77,7 +77,7 @@ function createLowPassCoefficients(sampleRate) {
 export default {
     id: 'pitch-track',
     name: 'PITCH TRACK',
-    hp: 6,
+    hp: 4,
     color: 'module-color-twelve',
     category: 'utility',
 
@@ -353,6 +353,7 @@ export default {
     },
 
     ui: {
+        panelLabel: 'P-TRACK',
         leds: ['signal', 'lock'],
         knobs: [
             { id: 'level', label: 'MIN LEVEL', param: 'level', min: 0, max: 1, default: 0.5 },

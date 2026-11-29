@@ -87,3 +87,9 @@ The manufacturer manual specifies strictly above 2.5V as HIGH.
 - Contract, factory-patch, and patch-format validation pass. The strict
   44.1/48/96 kHz by 128/512 matrix is finite and stable with zero voltage flags
   and an exact 5.000 V peak.
+
+## Panel layout plan (2026-11-28)
+
+There are no knobs. Two output jacks and four labeled inputs fit one accessible vertical column. The baseline is the 4 HP panel in the November 28 rack capture. Check the 2 HP layout at native scale in both skins for complete labels, clear socket separation, and unchanged control hit sizes. The [rack renderer](../../src/js/ui/renderer.js) supplies the existing controls and bindings. This change is confined to panel presentation and retains the saved patch and audio contracts.
+
+Chromium rendered the revised panel at 36 px (2 HP) with 6 control and socket targets. All four light/dark and skin combinations passed the bounds, overlap, and pointer-center checks. The [catalogue audit](../topics/panel-layout-audit.md) records the original and revised widths.

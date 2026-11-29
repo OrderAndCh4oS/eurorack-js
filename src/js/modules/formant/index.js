@@ -48,10 +48,14 @@ function softLimitVolts(value) {
 export default {
     id: 'formant',
     name: 'FORMANT',
-    hp: 6,
+    hp: 4,
     color: 'module-color-ten',
     category: 'filter',
     css: `
+        .module-type-formant .jack-row:has(.knob) { display: grid; grid-template-columns: repeat(2, 32px); gap: 4px 2px; }
+        .module-type-formant .jack-row:has(.knob) > :last-child { grid-column: 1 / -1; justify-self: center; }
+        .module-type-formant .socket-grid { row-gap: 2px; }
+        .module-type-formant .socket-column:last-child .jack-container:last-child { grid-column: 1 / -1; }
         body:not(.skin-factory) .module-type-formant .module-content { gap: 2px; }
     `,
 
@@ -236,6 +240,13 @@ export default {
     },
 
     ui: {
+        socketLayout: {
+            className: 'socket-rows',
+            columns: [
+                { label: 'Audio', columns: 2, ports: ['audio', 'inR', 'out', 'outR'] },
+                { label: 'CV', columns: 2, ports: ['vowelCV', 'shiftCV', 'resCV'] }
+            ]
+        },
         leds: ['level'],
         knobs: [
             { id: 'vowel', label: 'Vowel', param: 'vowel', min: 0, max: 1, default: 0.25 },

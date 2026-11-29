@@ -14,9 +14,13 @@ import { createSlew } from '../../utils/slew.js';
 export default {
     id: 'sh',
     name: 'S+H',
-    hp: 4,
+    hp: 3,
     color: 'module-color-twelve',
     category: 'utility',
+
+    css: `
+        .module-type-sh .jack-row:has(.jack) { width: 50px; column-gap: 2px; }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const in1 = new Float32Array(bufferSize);

@@ -187,3 +187,11 @@ blocks: all outputs are finite, all buffers remain stable, no voltage flags are
 reported, and the largest diagnostic time is 72.8 microseconds per block. All
 15 Chromium end-to-end tests pass, including production AudioWorklet loading of
 the shared PCG utility.
+
+## 2026-11-28 panel-width review
+
+### Implementation Plan
+
+The 4 HP rack capture and a Chromium trial at 3 HP established the layout baseline. The three controls already form a vertical strip. Put Step, Smoothed and Gate above the clock input in the same patching column. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
+
+Chromium measured 54 CSS px at 3 HP. Both Factory and plain skins kept all 7 controls and jack targets accessible, with 32 px knob faces and 24 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.

@@ -98,7 +98,7 @@ describe('Vocoder', () => {
         expect(vocoderModule).toMatchObject({
             id: 'vocoder',
             name: 'VOCODER',
-            hp: 10,
+            hp: 6,
             color: 'module-color-eight',
             category: 'effect'
         });

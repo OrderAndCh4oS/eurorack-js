@@ -486,7 +486,7 @@ describe('Rnd Module', () => {
         });
 
         it('should have correct HP width', () => {
-            expect(rndModule.hp).toBe(4);
+            expect(rndModule.hp).toBe(3);
         });
 
         it('should have UI definition', () => {

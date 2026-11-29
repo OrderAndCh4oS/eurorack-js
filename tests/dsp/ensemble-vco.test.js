@@ -42,7 +42,7 @@ describe('ensemble-vco', () => {
 
     it('declares the complete oscillator bank contract', () => {
         const dsp = create({ bufferSize: 64 });
-        expect(ensembleModule).toMatchObject({ id: 'ensemble-vco', category: 'source', hp: 16 });
+        expect(ensembleModule).toMatchObject({ id: 'ensemble-vco', category: 'source', hp: 10 });
         expect(Object.keys(dsp.inputs)).toEqual([
             'root', 'pitch', 'scaleCv', 'spreadCv', 'balanceCv', 'crossFmCv', 'twistCv', 'warpCv', 'learn', 'freeze'
         ]);

@@ -8,7 +8,24 @@ const channels = [1, 2, 3, 4].map(n => ({
 export default {
     id: 'mutes',
     name: 'MUTES',
-    hp: 10,
+    hp: 8,
+    css: `
+        .module-type-mutes :is(.jack-row, .action-row, .socket-split) {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            justify-items: center;
+            align-items: start;
+            gap: 2px;
+            width: 100%;
+        }
+        .module.module-type-mutes .action-btn {
+            min-width: 0;
+            width: 100%;
+            padding-inline: 1px;
+            white-space: nowrap;
+        }
+        .module-type-mutes .jack { width: var(--jack-size); height: var(--jack-size); }
+    `,
     color: 'module-color-one',
     category: 'utility',
 

@@ -17,7 +17,7 @@
 export default {
     id: 'pwm',
     name: 'PWM',
-    hp: 4,
+    hp: 3,
     color: 'module-color-nine',
     category: 'utility',
 

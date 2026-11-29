@@ -89,7 +89,7 @@ describe('cv-rec', () => {
         expect(cvRecorder).toMatchObject({
             id: 'cv-rec',
             name: 'CV REC',
-            hp: 12,
+            hp: 10,
             color: 'module-color-seven',
             category: 'modulation',
             telemetry: {

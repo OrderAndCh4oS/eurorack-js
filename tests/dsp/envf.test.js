@@ -456,7 +456,7 @@ describe('ENVF Module', () => {
         });
 
         it('should have correct HP width', () => {
-            expect(envfModule.hp).toBe(4);
+            expect(envfModule.hp).toBe(3);
         });
 
         it('should have UI definition', () => {

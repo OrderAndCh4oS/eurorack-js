@@ -244,3 +244,11 @@ remain centered at approximately -0.333 V and -1.267 V with widths 2.73 V and
 - **Status**: complete for the app utility-adaptation contract. The intentional
   0/10 V output adaptation remains different from the hardware's documented
   +5 V logic level.
+
+## 2026-11-28 panel-width review
+
+### Implementation Plan
+
+The 8 HP rack capture and a Chromium trial at 6 HP established the layout baseline. Pair Shift and Size once per comparator, then give comparator outputs and the four logic outputs their own four-jack rows. The input rows keep one comparator per row. The existing controls, port IDs, voltage behavior and real-time processing remain the reference contract. Compare both skins at native size, including every knob and jack diameter, caption bounds and the complete patch field, then run the module and rack-contract tests. [Panel schema](../../docs/creating-modules.md#ui-schema)
+
+Chromium measured 108 CSS px at 6 HP. Both Factory and plain skins kept all 18 controls and jack targets accessible, with 28 px knob faces and 20 px jacks as before. Text and controls fit within the panel without collisions. The focused module and contract run passed all 597 checks.

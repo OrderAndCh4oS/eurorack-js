@@ -130,7 +130,7 @@ describe('shimmer', () => {
         expect(shimmerModule).toMatchObject({
             id: 'shimmer',
             name: 'SHIMMER',
-            hp: 16,
+            hp: 10,
             color: 'module-color-eight',
             category: 'effect'
         });

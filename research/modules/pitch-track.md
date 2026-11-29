@@ -846,3 +846,7 @@ The approved contract is implemented with committed focused tests, bounded
 incremental work, static core registration, an audible factory patch, and the
 validation evidence recorded in the dated DSP audit. The queue remains under
 coordinator ownership and is intentionally unchanged by this implementation.
+
+## Panel layout review
+
+Use 4 HP. The two large controls already stack vertically. Keep Pitch and Gate side by side above the signal input and use a one-line P-TRACK heading with the full catalogue name on hover.

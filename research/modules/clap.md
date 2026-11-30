@@ -1,5 +1,11 @@
 # Clap
 
+## Idle processing plan (2026-11-30)
+
+Preserve all scheduled sub-bursts, both band-pass filters, velocity gain smoothing, independent noise sequences, output FIR tails and DC decay. Skip the generators only after all of those states can no longer change the next sample. Keep exact trigger-edge timing and knob slews through silent blocks. Simply testing the two audio outputs for zero would skip the space between scheduled bursts and change the next hand strike. Compare a post-release hit to the existing sample stream at 44.1/48/96 kHz with CV moving and Wide/Slap selected. Measure idle, active and released costs at 48 kHz/128. All three modes retain the same persisted parameters and audio contract. [Voice implementation](../../src/js/modules/clap/index.js) · [Drive and filter state](../../src/js/modules/drum-synthesis.js)
+
+All three modes and both outputs matched the previous Float32 renders byte for byte over 15-second phrases at 44.1, 48 and 96 kHz. At 48 kHz/128 frames, idle Wide/Slap fell from 99.72 to 2.14 µs per block, released Wide/Slap from 118.16 to 3.45 µs, and active Wide/Slap from 134.12 to 128.91 µs. Active Tight measured 190.51 to 199.38 µs and Snappy 167.72 to 161.13 µs. These are interleaved Node 22 medians on an M2 Max. All six strict-voltage configurations passed. A second active-only run on the same revised oversampling helper measured process CPU time of 66.8 to 72.5 µs per block. [Paired timing and render fixture](../experiments/drum-resting-profile.mjs)
+
 ## Circuit and listening reference
 
 The TR-808 service notes show three short sawtooth envelopes together with an independent reverberation envelope around a 1 kHz band-pass-filtered noise source. The TR-909 owner's panel gives Clap a level control. Tiptop's CP909 adds control of its noise source. Three/four strikes, selectable spacing, the Stereo Slap tail, velocity sensing and editable resonance are extensions for this rack. These model names describe envelope families. [Roland, TR-808 service notes, Fig. 13 and CP circuit (1981)](https://privat.bahnhof.se/wb447909/dinsync/service_manuals/TR-808.pdf) · [Roland, TR-909 owner's manual, sound controls (1983)](https://cdn.roland.com/assets/media/pdf/TR-909_OM.pdf) · [Tiptop Audio, CP909 and demonstration (accessed 2026-11-28)](https://tiptopaudio.com/909-2/)

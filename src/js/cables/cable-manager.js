@@ -7,6 +7,18 @@
 
 import { CABLE_COLORS } from '../config/constants.js';
 
+// Imported module IDs are literal data and can contain quotes or CSS punctuation.
+export function indexCableJacks(root) {
+    const jacks = new Map();
+    const key = (direction, moduleId, port) => JSON.stringify([direction, moduleId, port]);
+    for (const jack of root.querySelectorAll('.jack.input, .jack.output')) {
+        const direction = jack.classList.contains('output') ? 'output' : 'input';
+        const endpoint = key(direction, jack.dataset.module, jack.dataset.port);
+        if (!jacks.has(endpoint)) jacks.set(endpoint, jack);
+    }
+    return (direction, moduleId, port) => jacks.get(key(direction, moduleId, port));
+}
+
 /**
  * Create a cable manager instance
  * @returns {Object} Cable manager

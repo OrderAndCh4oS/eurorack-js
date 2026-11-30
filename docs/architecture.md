@@ -172,7 +172,8 @@ telemetry: {
 }
 ```
 
-- LEDs synchronize on every snapshot. By default, snapshots include all DSP params. An optional `telemetry.params` array limits that return traffic to the listed control or state paths. Use `params: []` when the host owns all parameter edits. Gate Seq uses this for its working pattern and eight preset memories.
+- LEDs synchronize on every snapshot. By default every DSP parameter is observed. `telemetry.params` can select the parameter paths changed on the audio thread. Use `params: []` when all edits originate in the host. Gate Seq uses this for its working pattern and eight preset memories.
+- The browser receives the full selected parameters at the first periodic update of each topology revision, followed by changed values at the same paths. In-place edits to nested patch data are detected. A skipped revision or an in-flight host edit that suppresses part of a packet requests another complete parameter update. Explicit runtime capture always reports the declared DSP-owned paths. Worklet clients that do not acknowledge periodic telemetry retain full snapshots.
 - Host edits still update the rack state, UI mirror and worklet immediately. Select every DSP-modified parameter the UI or saved patch needs to observe.
 - `fields` are structured-cloned snapshots and must stay bounded.
 - `methods` are evaluated in the worklet; the mirror exposes a zero-argument function returning the latest result.
@@ -208,7 +209,7 @@ The main thread maps each raw MIDI message to an AudioContext timestamp before f
 
 ### Worklet Profiling
 
-`AudioWorkletEngine.setProfiling(enabled, { reset })` enables bounded, opt-in timing capture. `requestProfilingReport()` returns render deadline plus block and per-module p50/p95/p99 milliseconds and p99 utilization. Profiling is disabled by default and its machine-dependent values are diagnostic, not CI pass/fail thresholds.
+`AudioWorkletEngine.setProfiling(enabled, { reset })` enables bounded, opt-in timing capture. `requestProfilingReport()` returns the render deadline, mean, p50/p95/p99 block and module times in milliseconds, and p99 utilization. On browsers with integer worklet clocks, use the mean for attribution and a Chrome audio trace for sub-millisecond percentiles. Profiling is disabled by default and its machine-dependent values are diagnostic, not CI pass/fail thresholds.
 
 ## Compiled Signal Graph
 
@@ -317,3 +318,9 @@ Modules marked `role: 'audio-output'` are worklet sinks. The processor routes th
 - **Add a test patch**: add one file under `config/patches/` and register it in `config/test-patches.js` for the Module demos directory and complete regression catalogue.
 - **Update an archived example**: edit its retained source under `config/patches/` and update `archive/demo-patches/patches.json`; keep the archive round-trip tests passing.
 - **Change the public API**: edit `src/js/index.js` and update the architecture/module-authoring documentation.
+
+### Playback load and rack profiling
+
+While audio runs, the worklet times one in sixteen quanta and publishes a mean DSP load about once per second. The transport shows an overload warning for missed playout, slow audio-clock progress or sustained processing above budget. Activating a topology starts a fresh worklet sampling window and clears the previous rack’s load and recovery history. Browser underruns can trigger a warning before the first DSP percentage for the new revision arrives. The optional device underrun counter belongs to the browser. The measured load covers work inside the callback. `get_rack` and a completed `measure_audio` expose the latest `playbackHealth` sample. UI telemetry uses one outstanding periodic snapshot so a stalled view can resume with current meter and playhead values. Gesture ticks deliver their ordered panel and MIDI changes together.
+
+To profile any exported built-in rack or a factory patch offline, run `npm run profile:rack -- path/to/patch.json` or `npm run profile:rack -- "Test - Shimmer" --modules`. The command warms the production processor, replays its actual cables, and reports high-resolution whole-block timings including telemetry construction and a synchronous clone. `--sample-rate`, `--block-size` and `--blocks` set the measurement conditions. Optional per-instance profiling adds measurement overhead. For a live release check, record the browser and hardware, take device underrun deltas after warmup, and measure control round trips and animation frames alongside callback timing.

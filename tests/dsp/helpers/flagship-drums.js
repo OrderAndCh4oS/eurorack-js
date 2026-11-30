@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 export const sampleRate = 48000;
 export function render(module, params = {}, cv = {}, port = 'trig', frames = 24000) {
     const d = module.createDSP({ sampleRate, bufferSize: frames });
@@ -14,6 +14,71 @@ export function rms(data, start = 0, end = data.length) {
     return Math.sqrt(energy / (end - start));
 }
 export function drumContract(module, output) {
+    it('rests the drive during silence and wakes on the same sample after its tail', () => {
+        const blockSize = 128;
+        const total = blockSize * 1000;
+        const chunked = module.createDSP({ sampleRate, bufferSize: blockSize });
+        const continuous = module.createDSP({ sampleRate, bufferSize: total });
+        for (const voice of [chunked, continuous]) {
+            for (const name of ['decay', 'body', 'wireDecay']) {
+                if (name in voice.params) voice.params[name] = 0;
+            }
+            if ('mode' in voice.params) voice.params.mode = 2;
+        }
+        const sqrt = vi.spyOn(Math, 'sqrt');
+        try {
+            chunked.process();
+            expect(sqrt.mock.calls.length).toBe(0);
+        } finally {
+            sqrt.mockRestore();
+        }
+        // A single long render keeps processing through the quiet interval between these hits.
+        // Move each CV, include a held gate, and restart with a different velocity on the last block.
+        const lastHit = total - blockSize + 7;
+        const cvInputs = Object.entries(continuous.inputs)
+            .filter(([name]) => name.endsWith('CV') || name === 'vOct')
+            .map(([, buffer]) => buffer);
+        for (let i = 0; i < total; i++) {
+            continuous.inputs.trig[i] = (i >= 11 && i < 20) || i >= lastHit ? 10 : 0;
+            if (continuous.inputs.rimTrig) continuous.inputs.rimTrig[i] = i === lastHit - 23 ? 10 : 0;
+            continuous.inputs.vel[i] = i < lastHit ? 2 : 8;
+            for (const input of cvInputs) input[i] = ((i % 97) / 97 - 0.5) * 1.5;
+        }
+        continuous.process();
+        for (let i = 0; i < total; i += blockSize) {
+            for (const name of Object.keys(chunked.inputs)) {
+                chunked.inputs[name].set(continuous.inputs[name].subarray(i, i + blockSize));
+            }
+            chunked.process();
+            for (const name of Object.keys(chunked.outputs)) {
+                const reference = continuous.outputs[name].subarray(i, i + blockSize);
+                expect(chunked.outputs[name].every((v, j) => v === reference[j])).toBe(true);
+            }
+        }
+        expect(rms(chunked.outputs[output])).toBeGreaterThan(0.001);
+    });
+    it('preserves panel slew during silence before a mid-block strike', () => {
+        const resting = module.createDSP({ sampleRate, bufferSize: 128 });
+        const reference = module.createDSP({ sampleRate, bufferSize: 128 });
+        for (const voice of [resting, reference]) {
+            voice.process();
+            for (const knob of module.ui.knobs) voice.params[knob.param] = 1 - knob.default;
+            voice.inputs.vel.fill(0);
+        }
+        // A silent zero-velocity edge exercises the active sample loop in the reference.
+        reference.inputs.trig[0] = 10;
+        for (let i = 0; i < 3; i++) {
+            resting.process();
+            reference.process();
+        }
+        for (const voice of [resting, reference]) {
+            voice.inputs.trig.fill(0);
+            voice.inputs.trig[3] = 10;
+            voice.inputs.vel.fill(8);
+            voice.process();
+        }
+        for (const name of Object.keys(reference.outputs)) expect(resting.outputs[name]).toEqual(reference.outputs[name]);
+    });
     it('latches velocity on an exact threshold edge, resets deterministically and fills finite voltage buffers', () => {
         const d = module.createDSP({ sampleRate, bufferSize: 128 });
         const out = d.outputs[output];

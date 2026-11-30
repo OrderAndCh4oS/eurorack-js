@@ -318,6 +318,7 @@ export class RackHost {
                 audioCtx,
                 registry: this.registry,
                 onTelemetry: telemetry => this.applyTelemetry(telemetry),
+                onPlaybackHealth: health => this.emit({ type: 'playback-health', health }),
                 onModuleEvent: ({ moduleId, event }) => {
                     if (this.audioCtx !== audioCtx) return;
                     const moduleState = this.state.getModule(moduleId);

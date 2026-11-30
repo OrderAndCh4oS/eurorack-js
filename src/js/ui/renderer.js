@@ -176,21 +176,10 @@ export function syncParamToModuleUI(panel, moduleId, param, value) {
         else if (element) syncParamElement(element, value);
     });
 
-    const knob = panel?.querySelector?.(`.knob[data-module="${moduleId}"][data-param="${param}"]`);
-    if (knob) {
-        knob.dataset.value = value;
-        updateKnobRotation(knob);
+    const rendered = panel?.querySelectorAll?.('.knob, .switch, .switch-positions, .button-bank, .toggle-btn, .action-btn') || [];
+    for (const element of rendered) {
+        if (element.dataset.module === moduleId && element.dataset.param === param) syncParamElement(element, value);
     }
-    const sw = panel?.querySelector?.(`:is(.switch, .switch-positions)[data-module="${moduleId}"][data-param="${param}"]`);
-    if (sw) setSwitchValue(sw, value);
-    const bank = panel?.querySelector?.(`.button-bank[data-module="${moduleId}"][data-param="${param}"]`);
-    if (bank) {
-        bank.querySelectorAll('.octave-btn').forEach(btn => {
-            btn.classList.toggle('active', Number(btn.dataset.value) === value);
-        });
-    }
-    const toggle = panel?.querySelector?.(`.toggle-btn[data-module="${moduleId}"][data-param="${param}"], .action-btn[data-module="${moduleId}"][data-param="${param}"]`);
-    if (toggle) toggle.classList.toggle('active', value === 1 || value === true);
 }
 
 /**
@@ -581,34 +570,14 @@ export function applyParamsToUI(moduleId, params) {
             return;
         }
 
-        // Try to find a knob
-        const knob = document.querySelector(`#knob-${moduleId}-${param}, .knob[data-module="${moduleId}"][data-param="${param}"]`);
+        // Older standalone controls may have only an element ID.
+        const knob = document.getElementById(`knob-${moduleId}-${param}`);
         if (knob) {
             knob.dataset.value = value;
-            // Trigger rotation update
-            import('./toolkit/components.js').then(({ updateKnobRotation }) => {
-                updateKnobRotation(knob);
-            });
-            return;
+            updateKnobRotation(knob);
         }
-
-        // Try to find a switch
-        const sw = document.querySelector(`#switch-${moduleId}-${param}, :is(.switch, .switch-positions)[data-module="${moduleId}"][data-param="${param}"]`);
-        if (sw) {
-            setSwitchValue(sw, value);
-            return;
-        }
-
-        // Try to find a button bank
-        const bank = document.querySelector(`.button-bank[data-module="${moduleId}"][data-param="${param}"]`);
-        if (bank) {
-            bank.querySelectorAll('.octave-btn').forEach(btn => {
-                btn.classList.toggle('active', parseInt(btn.dataset.value) === value);
-            });
-            return;
-        }
-
-        const toggle = document.querySelector(`.toggle-btn[data-module="${moduleId}"][data-param="${param}"], .action-btn[data-module="${moduleId}"][data-param="${param}"]`);
-        if (toggle) toggle.classList.toggle('active', value === 1 || value === true);
+        const sw = document.getElementById(`switch-${moduleId}-${param}`);
+        if (sw) setSwitchValue(sw, value);
+        syncParamToModuleUI(document, moduleId, param, value);
     });
 }

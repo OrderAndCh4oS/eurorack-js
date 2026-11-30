@@ -87,6 +87,7 @@ export class PatchDraftService {
         const state = this.app.host.state;
         const rows = state.getRowNumbers().map(row => state.getRowSpace(row, this.registry));
         return {patch: copy(patch), rows, revision, audioRunning: !!this.app.host.engine?.running && this.app.host.audioCtx?.state === 'running',
+            playbackHealth: this.app.host.engine?.playbackHealth ?? null,
             hasUnsavedChanges: this.app.patchLibrary?.isDirty(patch) ?? false,
             source: formatPatchScript(patch, this.registry),
             diagnostics: analyseRackConnections(patch, this.registry)};

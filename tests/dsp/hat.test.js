@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import hatModule from '../../src/js/modules/hat/index.js';
 
 const createHat = (options = {}) => hatModule.createDSP(options);
@@ -8,6 +8,21 @@ describe('2hp Hat - Hi-Hat Cymbal Synthesizer', () => {
 
     beforeEach(() => {
         hat = createHat();
+    });
+
+    it('keeps the resting oscillators running without applying the output shaper to silence', () => {
+        const shape = vi.spyOn(Math, 'tanh');
+        try {
+            hat.process();
+            expect(shape.mock.calls.length).toBe(0);
+        } finally {
+            shape.mockRestore();
+        }
+        const fresh = createHat();
+        hat.inputs.trigClosed[0] = fresh.inputs.trigClosed[0] = 10;
+        hat.process();
+        fresh.process();
+        expect(hat.outputs.out).not.toEqual(fresh.outputs.out);
     });
 
     describe('initialization', () => {

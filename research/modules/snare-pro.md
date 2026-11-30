@@ -27,3 +27,9 @@ The 60-second driven ±5 V CV and rapid 2/10 V retrigger fixture ran separately 
 Place the six shell and wire knobs in three pairs at 6 HP. Compare Industrial light and dark against release `1b3c5e7` at native size.
 
 At 6 HP the closest gap between knob rims went from 4.33 to 14.00 CSS pixels. [Rack comparison](../topics/panel-layout-audit.md#industrial-knob-spacing)
+
+## Idle processing plan (2026-11-30)
+
+Head and rim have separate reset-on-strike phases, join ramps and envelopes. Sample the idle state once per block and wake on either edge, at its original sample. Require both articulations, the wire filter and the output chain to have drained. Wire noise advances only while the wire envelope is active. Keep this sequence and continue control smoothing while idle. A block-peak gate would miss late rim entries or prematurely cut tails. Compare head/rim retriggers with moving CV and zero velocity to the original 44.1/48/96 kHz sample streams, and measure idle, active and released costs at 48 kHz/128. Existing patch ports, voltages and timing remain the reference. [Voice implementation](../../src/js/modules/snare-pro/index.js) · [Drive and filter state](../../src/js/modules/drum-synthesis.js)
+
+Both channels of excitation, including separate rim strikes and simultaneous head/rim, produced byte-identical Float32 output against the previous voice across 15-second phrases at 44.1, 48 and 96 kHz. At 48 kHz/128, median time per idle block fell from 195.72 to 4.19 µs and after release from 259.60 to 4.13 µs. The active retrigger fixture measured 278.89 to 321.68 µs in this interleaved Node 22 run on a heavily loaded M2 Max. All six strict-voltage configurations passed. A second active-only run on the same revised oversampling helper measured process CPU time of 67.4 to 70.2 µs per block. [Paired timing and render fixture](../experiments/drum-resting-profile.mjs)

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import warm from '../../src/js/modules/warm/index.js';
 import {
     rate,
@@ -194,4 +194,98 @@ it('clears inaudible wet filter tails before they enter the Float32 subnormal ra
     dsp.inputs.inL[0] = 1;
     dsp.process();
     expect(Math.max(...dsp.outputs.outL)).toBeGreaterThan(0.1);
+});
+
+it('keeps both channel waveforms continuous across block boundaries as the external key crosses the knee', () => {
+    function run(frames) {
+        const dsp = warm.createDSP({ sampleRate: 48000, bufferSize: frames });
+        Object.assign(dsp.params, { distType: 1, drive: .44, comp: .48, hiCut: .66, mix: .74, outLvl: .96 });
+        dsp.onInputConnected('inR');
+        dsp.onInputConnected('sidechain');
+        const result = new Float32Array(8192 * 2);
+        for (let offset = 0; offset < 8192; offset += frames) {
+            for (let i = 0; i < frames; i++) {
+                const sample = offset + i;
+                dsp.inputs.inL[i] = 3 * Math.sin(sample * .097);
+                dsp.inputs.inR[i] = 2.5 * Math.cos(sample * .21);
+                dsp.inputs.sidechain[i] = (1 + Math.sin(sample * .001)) * 2 * Math.sin(sample * .074);
+                dsp.inputs.driveCV[i] = Math.sin(sample * .007);
+            }
+            dsp.process();
+            result.set(dsp.outputs.outL, offset);
+            result.set(dsp.outputs.outR, 8192 + offset);
+        }
+        return result;
+    }
+    expect(run(128)).toEqual(run(512));
+});
+
+async function createReferencePair() {
+    const { createNativeDspKernel } = await import('../../src/js/utils/native-dsp-kernel.js');
+    expect(createNativeDspKernel()).not.toBeNull();
+    const native = warm.createDSP({ sampleRate: 48000, bufferSize: 128 });
+    let fallback;
+    try {
+        vi.resetModules();
+        vi.stubGlobal('WebAssembly', undefined);
+        const withoutWasm = (await import('../../src/js/modules/warm/index.js')).default;
+        fallback = withoutWasm.createDSP({ sampleRate: 48000, bufferSize: 128 });
+    } finally {
+        vi.unstubAllGlobals();
+        vi.resetModules();
+    }
+
+    return [native, fallback];
+}
+
+it('matches the reference Tube bias cancellation down to float32 tail samples', async () => {
+    const [native, fallback] = await createReferencePair();
+    for (const dsp of [native, fallback]) {
+        dsp.params.distType = 1;
+        dsp.params.drive = 0.44;
+        dsp.onInputConnected('inR');
+        for (let i = 0; i < 128; i++) {
+            const amplitude = 10 ** (-16 + 10 * i / 128);
+            dsp.inputs.inL[i] = amplitude * Math.sin(0.35 * i);
+            dsp.inputs.inR[i] = amplitude * Math.cos(0.52 * i);
+        }
+        dsp.process();
+    }
+    for (const port of ['outL', 'outR']) {
+        expect(Array.from(native.outputs[port])).toEqual(Array.from(fallback.outputs[port]));
+    }
+});
+
+it('matches the JavaScript fallback through interrupted color fades, key changes and reset', async () => {
+    const voices = await createReferencePair();
+    const [native, fallback] = voices;
+    let largestDifference = 0;
+    for (let b = 0; b < 180; b++) {
+        for (const dsp of voices) {
+            if (b === 0) dsp.onInputConnected('inR');
+            if (b === 36) dsp.onInputConnected('sidechain');
+            if (b === 88) dsp.onInputDisconnected('inR');
+            if (b === 120) dsp.reset();
+            // Several changes land within the eight-millisecond color crossfade.
+            dsp.params.distType = b < 40 ? Math.floor(b / 8) % 4 : Math.floor(b / 2) % 4;
+            dsp.params.comp = .75;
+            dsp.params.hiCut = .65;
+            for (let i = 0; i < 128; i++) {
+                const sample = 128 * b + i;
+                dsp.inputs.inL[i] = 4 * Math.sin(sample * .035);
+                dsp.inputs.inR[i] = 4 * Math.cos(sample * .29);
+                dsp.inputs.sidechain[i] = 5 * Math.sin(sample * .14);
+                dsp.inputs.driveCV[i] = 5 * Math.sin(sample * .071);
+                dsp.inputs.mixCV[i] = -2 + 2 * Math.cos(sample * .11);
+            }
+            dsp.process();
+        }
+        for (const output of ['outL', 'outR']) {
+            for (let i = 0; i < 128; i++) {
+                largestDifference = Math.max(largestDifference,
+                    Math.abs(native.outputs[output][i] - fallback.outputs[output][i]));
+            }
+        }
+    }
+    expect(largestDifference).toBe(0);
 });

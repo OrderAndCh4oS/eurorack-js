@@ -67,6 +67,12 @@ On an Apple M2 Max, Node 22.22.2 median DSP cost was 74–76 µs and p99 was 96�
 
 A mixed block of NaN and ±Infinity at every input falls back to the declared normal before touching oscillator or delay state. Subsequent finite notes recover without a reset.
 
+## Repeated coefficient calculations (2026-11-30)
+
+The running Swarm and Metal patches repeatedly calculate identical partial weights and ratios, pitch increments and delay targets. Keep the same sine function, fractional reads, four physical lines per channel and existing 8-sample target sampling. Cache only calculations with unchanged numerical inputs. Advance smoothing, fractional delay reads and oscillator phases on the original sample schedule. Reset and seed changes must invalidate the affected caches. Replacing the oscillator or feedback network with a lower-order version would change its spectrum or tail. Compare both engines at 44.1/48/96 kHz against the current JavaScript and measure steady, Scan-modulated and fully moving CV costs. Include a mid-tail engine change, edits while source is closed, seed changes, audio-rate pitch jumps, a one-sided external input and reset. The public control and timing contract stays the same. [Original voice](../../src/js/modules/drone-voice/index.js) · [Existing stress and reference renders](../experiments/drone-strings-measurements.mjs)
+
+Both engines produced byte-identical Float32 stereo samples against the original JavaScript at 44.1, 48 and 96 kHz. Each of the six conditions ran 1,800 blocks of 128 frames with engine and seed changes, full control-voltage movement, VCA closure, one-channel external excitation and reset. All 162 strict audit scenarios passed. At 48 kHz/128 frames the median of seven interleaved 500-block Node 22 trials on a heavily loaded M2 Max fell from 290 to 217 µs for steady Swarm and from 272 to 235 µs for steady Metal. With all CVs active the same pairs measured 316 to 277 and 287 to 261 µs. With Scan alone modulated, they measured 267 to 273 and 298 to 316 µs. Each arm warmed for 512 blocks. The worklet retains the same source, tap interpolation, saturation, delay tails and control rates. [Automation and sample-scheduling regressions](../../tests/dsp/drone-voice.test.js)
+
 ## Panel layout review
 
 Use 10 HP. Stack the twelve full-size controls into three rows of four, center the engine switch, and place the stereo pairs in single columns to either side of the six modulation jacks.

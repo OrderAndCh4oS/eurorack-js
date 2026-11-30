@@ -806,3 +806,27 @@ it('returns a Studio impulse tail to digital silence without emitting subnormal 
     expect(subnormals).toBe(0);
     expect(dsp.outputs.out.every(x => x === 0)).toBe(true);
 });
+
+it('reads both Studio head histories independently through wraparound and head changes', () => {
+    const options = { sampleRate: 4000, bufferSize: 64 };
+    const stereo = createTape(options), left = createTape(options), right = createTape(options);
+    const voices = [stereo, left, right];
+    for (const dsp of voices) Object.assign(dsp.params, { recordMode: 1, drive: .8, time: .4,
+        mix: 1, feedback: .7, age: .3, hiss: 0, crinkle: 0, wow: .5, headMode: 1 });
+    stereo.onInputConnected('inR');
+    for (let b = 0; b < 280; b++) {
+        if (b === 88 || b === 258) for (const dsp of voices) {
+            dsp.params.headMode = b === 88 ? 2 : 0;
+            dsp.params.drive = b === 88 ? .35 : .95;
+        }
+        for (let i = 0; i < options.bufferSize; i++) {
+            const n = b * options.bufferSize + i;
+            stereo.inputs.audio[i] = left.inputs.audio[i] = 3 * Math.sin(.115 * n);
+            stereo.inputs.inR[i] = right.inputs.audio[i] = n % 79 < 7 ? -3.2 : 1.3;
+            for (const dsp of voices) dsp.inputs.timeCV[i] = 1.8 * Math.sin(n * .0021);
+        }
+        for (const dsp of voices) dsp.process();
+        expect(stereo.outputs.out).toEqual(left.outputs.out);
+        expect(stereo.outputs.outR).toEqual(right.outputs.out);
+    }
+});

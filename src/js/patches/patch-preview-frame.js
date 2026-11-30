@@ -4,7 +4,7 @@ import { pluginRegistry } from '../rack/registry.js';
 import { LocalModuleStore } from '../local-modules/store.js';
 import { LocalModuleRuntime } from '../local-modules/runtime.js';
 import { renderModule, syncParamToModuleUI, cleanupRenderedModule } from '../ui/renderer.js';
-import { createCablePath, getJackCenter } from '../cables/cable-manager.js';
+import { createCablePath, getJackCenter, indexCableJacks } from '../cables/cable-manager.js';
 import { CABLE_COLORS } from '../config/constants.js';
 import { PATCH_PREVIEW_RENDERER_VERSION, getPreviewDimensions, snapshotPatchPreview } from './patch-preview.js';
 
@@ -81,12 +81,7 @@ export function drawPreviewCables(root, state, documentRef = document) {
     const origin = root.getBoundingClientRect();
     let bottom = root.scrollHeight || origin.height;
     let right = root.scrollWidth || origin.width;
-    const inputs = new Map();
-    const outputs = new Map();
-    for (const jack of root.querySelectorAll('.jack')) {
-        const ports = jack.classList.contains('output') ? outputs : inputs;
-        ports.set(JSON.stringify([jack.dataset.module, jack.dataset.port]), jack);
-    }
+    const getJack = indexCableJacks(root);
     const centers = new Map();
     const center = jack => {
         if (!jack) throw new Error('A patch cable could not be rendered');
@@ -94,8 +89,8 @@ export function drawPreviewCables(root, state, documentRef = document) {
         return centers.get(jack);
     };
     state.cables.forEach((cable, index) => {
-        const source = center(outputs.get(JSON.stringify([cable.fromModule, cable.fromPort])));
-        const destination = center(inputs.get(JSON.stringify([cable.toModule, cable.toPort])));
+        const source = center(getJack('output', cable.fromModule, cable.fromPort));
+        const destination = center(getJack('input', cable.toModule, cable.toPort));
         const x1 = source.x - origin.left;
         const y1 = source.y - origin.top;
         const x2 = destination.x - origin.left;

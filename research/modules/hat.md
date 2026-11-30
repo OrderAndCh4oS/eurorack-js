@@ -1,5 +1,11 @@
 # Hi-Hat Synthesizer (hat)
 
+## Resting voice plan (2026-11-30)
+
+HAT keeps six oscillators, noise and the band-pass filter running between strikes. Pausing these would change the next cymbal attack. Hoist the six phase increments out of the sample loop because Sizzle is read once per block. Preserve the oscillator addition order, random sequence, filter and air histories, choke and model latching. Both signs of zero pass unchanged through the existing shaping function, so a silent sample can bypass its hyperbolic tangent. Compare the existing code and revision at 44.1/48/96 kHz with different idle lengths, model and Sizzle edits, and open/closed hits. Retain the change only when the sample comparison and local timing support it. [HAT signal path](../../src/js/modules/hat/index.js)
+
+Both HAT models matched the previous Float32 outputs byte for byte over 15-second phrases at 44.1, 48 and 96 kHz, with open/closed hits, model changes and Sizzle automation. At 48 kHz/128, interleaved Node 22 medians on an M2 Max fell from 23.75 to 19.69 µs per idle block and 28.76 to 24.64 µs per active block in Classic. Metal fell from 25.92 to 20.45 µs idle and 28.46 to 25.72 µs active. All six strict-voltage configurations passed. [Paired timing and render fixture](../experiments/drum-resting-profile.mjs)
+
 ## Implementation Plan for the November 2026 correction
 
 The `hat` voice needs bounded 32-bit noise and both input taps of its existing band-pass biquad. The previous generator reached infinity after about 1 ms. The missing negative input tap passed the resulting DC through every open hit. Retain two input history samples, clear them on reset, and exercise repeated open/closed hits at the Blend extremes. Preserve choking, Sizzle, the free-running oscillators, the LED and the ±5 V output. [Robert Bristow-Johnson, *Audio EQ Cookbook*, band-pass filters](https://www.w3.org/TR/audio-eq-cookbook/)

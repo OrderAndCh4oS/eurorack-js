@@ -1,5 +1,5 @@
 import { clamp } from '../../utils/math.js';
-import { createLinearCircularReader } from '../../utils/interpolation.js';
+import { createLinearCircularReader, linearInterpolate } from '../../utils/interpolation.js';
 import { createSlew } from '../../utils/slew.js';
 import { softLimitVoltage } from '../../utils/voltage.js';
 
@@ -72,19 +72,22 @@ export function applyNormalizedHadamard8(values) {
     if (!values || values.length !== 8) {
         throw new RangeError('Shimmer Hadamard transform requires eight values');
     }
-    for (let width = 1; width < 8; width <<= 1) {
-        const stride = width << 1;
-        for (let base = 0; base < 8; base += stride) {
-            for (let offset = 0; offset < width; offset++) {
-                const index = base + offset;
-                const a = values[index];
-                const b = values[index + width];
-                values[index] = a + b;
-                values[index + width] = a - b;
-            }
-        }
+    for (let base = 0; base < 8; base += 4) {
+        const sum0 = values[base] + values[base + 1];
+        const diff0 = values[base] - values[base + 1];
+        const sum1 = values[base + 2] + values[base + 3];
+        const diff1 = values[base + 2] - values[base + 3];
+        values[base] = sum0 + sum1;
+        values[base + 1] = diff0 + diff1;
+        values[base + 2] = sum0 - sum1;
+        values[base + 3] = diff0 - diff1;
     }
-    for (let i = 0; i < 8; i++) values[i] *= H8_SCALE;
+    for (let i = 0; i < 4; i++) {
+        const first = values[i];
+        const second = values[i + 4];
+        values[i] = (first + second) * H8_SCALE;
+        values[i + 4] = (first - second) * H8_SCALE;
+    }
     return values;
 }
 
@@ -121,13 +124,6 @@ function wrapUnit(value) {
     if (value >= 1) return value - 1;
     if (value < 0) return value + 1;
     return value;
-}
-
-function rowProjection(values, row) {
-    const offset = row * 8;
-    let sum = 0;
-    for (let i = 0; i < 8; i++) sum += values[i] * H8_ROWS[offset + i];
-    return sum * H8_SCALE;
 }
 
 function rowValue(row, column) {
@@ -217,24 +213,22 @@ export default {
         }
 
         const fdnBuffers = new Array(8);
-        const fdnReaders = new Array(8);
         const fdnWriteIndices = new Int32Array(8);
         const nominalDelaySamples = new Float64Array(8);
         const liveDelaySamples = new Float64Array(8);
         const activeDelaySamples = new Float64Array(8);
         const frozenDelaySamples = new Float64Array(8);
-        const fdnReadValues = new Float64Array(8);
         const fdnFeedback = new Float64Array(8);
         const highpassInput = new Float64Array(8);
         const highpassOutput = new Float64Array(8);
         const lowpassState = new Float64Array(8);
         const feedbackGains = new Float64Array(8);
         const modPhases = new Float64Array(8);
+        const modIncrements = Float64Array.from(MOD_RATES_HZ, hz => hz / sampleRate);
         for (let i = 0; i < 8; i++) {
             nominalDelaySamples[i] = FDN_DELAY_MS[i] * sampleRate / 1000;
             const maximum = Math.ceil(nominalDelaySamples[i] * Math.SQRT2 + sampleRate * 0.00125) + 4;
             fdnBuffers[i] = new Float32Array(maximum);
-            fdnReaders[i] = createLinearCircularReader(fdnBuffers[i]);
             modPhases[i] = i / 8;
             feedbackGains[i] = 0;
         }
@@ -305,6 +299,9 @@ export default {
         let lastDampCutoff = 0;
         let lastPitchFilteredL = 0;
         let maxFeedbackGain = 0;
+        let cachedSize = NaN, cachedDamp = NaN, cachedDecay = NaN;
+        let dampingCoefficient = 0, feedbackExponent = 0;
+        const logAttenuationPerSample = -3 * Math.LN10 / sampleRate;
 
         function sanitizeParams(dsp) {
             dsp.params.decay = normalizedParam(dsp.params.decay, DEFAULTS.decay);
@@ -338,6 +335,7 @@ export default {
 
         function resetSmoothers(dsp) {
             sanitizeParams(dsp);
+            cachedSize = cachedDamp = cachedDecay = NaN;
             decaySlew.reset(dsp.params.decay);
             sizeSlew.reset(dsp.params.size);
             diffusionSlew.reset(dsp.params.diffusion);
@@ -377,7 +375,6 @@ export default {
             liveDelaySamples.fill(0);
             activeDelaySamples.fill(0);
             frozenDelaySamples.fill(0);
-            fdnReadValues.fill(0);
             fdnFeedback.fill(0);
             highpassInput.fill(0);
             highpassOutput.fill(0);
@@ -604,11 +601,14 @@ export default {
                     const mix = mixSlew.process(mixTarget);
                     const route = routeSlew.process(this.params.route);
 
-                    const sizeScale = Math.pow(2, size - 0.5);
+                    if (size !== cachedSize) {
+                        lastSizeScale = Math.pow(2, size - 0.5);
+                        cachedSize = size;
+                    }
                     const modulationSamples = modDepth * sampleRate * 0.00125;
                     for (let line = 0; line < 8; line++) {
                         liveDelaySamples[line] = clamp(
-                            nominalDelaySamples[line] * sizeScale
+                            nominalDelaySamples[line] * lastSizeScale
                                 + lookupPeriodic(sineTable, modPhases[line]) * modulationSamples,
                             2,
                             fdnBuffers[line].length - 2
@@ -617,11 +617,6 @@ export default {
 
                     const effectiveFreeze = panelFreeze || finite(freezeGate[sample]) >= 1;
                     updateFreeze(effectiveFreeze);
-                    for (let line = 0; line < 8; line++) {
-                        activeDelaySamples[line] = liveDelaySamples[line]
-                            + (frozenDelaySamples[line] - liveDelaySamples[line]) * freezeMorph;
-                    }
-
                     const inputGain = 1 - freezeMorph;
                     preDelayL[preDelayWrite] = tankInputL * inputGain;
                     preDelayR[preDelayWrite] = tankInputR * inputGain;
@@ -636,26 +631,33 @@ export default {
                     const diffusedR = processDiffusers(delayedR, diffuserBuffersR, diffuserIndicesR, diffuserCoefficient);
 
                     for (let line = 0; line < 8; line++) {
-                        const value = fdnReaders[line](fdnWriteIndices[line] - activeDelaySamples[line]);
-                        fdnReadValues[line] = guardInternal(value);
-                        fdnFeedback[line] = fdnReadValues[line];
+                        const delay = liveDelaySamples[line] + (frozenDelaySamples[line] - liveDelaySamples[line]) * freezeMorph;
+                        activeDelaySamples[line] = delay;
+                        // A tank head always lies within one revolution of its writer.
+                        const memory = fdnBuffers[line];
+                        const position = fdnWriteIndices[line] - delay;
+                        const floor = Math.floor(position);
+                        const first = floor < 0 ? floor + memory.length : floor;
+                        const next = first + 1 === memory.length ? 0 : first + 1;
+                        fdnFeedback[line] = guardInternal(linearInterpolate(memory[first], memory[next], position - floor));
                     }
 
-                    const wetL = rowProjection(fdnReadValues, 1);
-                    const wetR = rowProjection(fdnReadValues, 2);
+                    // The stereo output taps are rows 1 and 2 of this same orthogonal transform.
+                    applyNormalizedHadamard8(fdnFeedback);
+                    const wetL = fdnFeedback[1];
+                    const wetR = fdnFeedback[2];
                     const pitchSourceL = diffusedL + (wetL - diffusedL) * route;
                     const pitchSourceR = diffusedR + (wetR - diffusedR) * route;
-                    const dampHz = dampingCutoff(damp, sampleRate);
-                    const pitchCutoff = ratio > 1
-                        ? Math.min(dampHz, sampleRate * 0.45 / ratio)
-                        : dampHz;
-                    processPitch(
-                        pitchSourceL,
-                        pitchSourceR,
-                        ratio,
-                        shiftMorph,
-                        onePoleCoefficient(pitchCutoff, sampleRate, sineTable)
-                    );
+                    if (damp !== cachedDamp) {
+                        lastDampCutoff = dampingCutoff(damp, sampleRate);
+                        dampingCoefficient = onePoleCoefficient(lastDampCutoff, sampleRate, sineTable);
+                        cachedDamp = damp;
+                    }
+                    const pitchLimit = sampleRate * 0.45 / ratio;
+                    const pitchCoefficient = ratio > 1 && pitchLimit < lastDampCutoff
+                        ? onePoleCoefficient(pitchLimit, sampleRate, sineTable)
+                        : dampingCoefficient;
+                    processPitch(pitchSourceL, pitchSourceR, ratio, shiftMorph, pitchCoefficient);
                     const pitchedL = pitchResult[0];
                     const pitchedR = pitchResult[1];
 
@@ -664,16 +666,20 @@ export default {
                     const injectionL = (diffusedL + inputShimmer * pitchedL) * inputNormalization * inputGain;
                     const injectionR = (diffusedR + inputShimmer * pitchedR) * inputNormalization * inputGain;
 
-                    applyNormalizedHadamard8(fdnFeedback);
                     const regenAmount = shimmerAmount * route * (1 - freezeMorph);
-                    const rt60 = 0.4 * Math.pow(75, decay);
-                    const lowpassCoefficient = onePoleCoefficient(dampHz, sampleRate, sineTable);
+                    const injectionSum = H8_SCALE * injectionL + H8_SCALE * injectionR;
+                    const injectionDifference = H8_SCALE * injectionL - H8_SCALE * injectionR;
+                    if (decay !== cachedDecay) {
+                        feedbackExponent = logAttenuationPerSample / (0.4 * Math.pow(75, decay));
+                        cachedDecay = decay;
+                    }
                     maxFeedbackGain = 0;
                     for (let line = 0; line < 8; line++) {
-                        const pitchedFeedback = rowValue(3, line) * pitchedL
-                            + rowValue(5, line) * pitchedR;
-                        const blended = fdnFeedback[line]
-                            + (pitchedFeedback - fdnFeedback[line]) * regenAmount;
+                        let blended = fdnFeedback[line];
+                        if (regenAmount > 0) {
+                            const pitchedFeedback = rowValue(3, line) * pitchedL + rowValue(5, line) * pitchedR;
+                            blended += (pitchedFeedback - blended) * regenAmount;
+                        }
 
                         const highpass = flushTiny(
                             blended - highpassInput[line] + dcPole * highpassOutput[line]
@@ -681,24 +687,22 @@ export default {
                         highpassInput[line] = blended;
                         highpassOutput[line] = highpass;
                         lowpassState[line] = flushTiny(
-                            lowpassState[line] + lowpassCoefficient * (highpass - lowpassState[line])
+                            lowpassState[line] + dampingCoefficient * (highpass - lowpassState[line])
                         );
                         const filtered = lowpassState[line]
                             + (blended - lowpassState[line]) * freezeMorph;
-                        const delaySeconds = activeDelaySamples[line] / sampleRate;
-                        const normalGain = Math.pow(10, -3 * delaySeconds / rt60);
+                        const normalGain = Math.exp(feedbackExponent * activeDelaySamples[line]);
                         const feedbackGain = normalGain + (1 - normalGain) * freezeMorph;
                         feedbackGains[line] = feedbackGain;
                         if (feedbackGain > maxFeedbackGain) maxFeedbackGain = feedbackGain;
 
-                        const injection = rowValue(0, line) * injectionL
-                            + rowValue(4, line) * injectionR;
+                        const injection = line < 4 ? injectionSum : injectionDifference;
                         const write = guardInternal(injection + filtered * feedbackGain);
                         const index = fdnWriteIndices[line];
                         fdnBuffers[line][index] = flushTiny(write);
                         fdnWriteIndices[line] = index + 1 === fdnBuffers[line].length ? 0 : index + 1;
 
-                        modPhases[line] = wrapUnit(modPhases[line] + MOD_RATES_HZ[line] / sampleRate);
+                        modPhases[line] = wrapUnit(modPhases[line] + modIncrements[line]);
                     }
 
                     let dryGain;
@@ -738,9 +742,7 @@ export default {
                     lastRoute = route;
                     lastIntervalSemitones = semitones;
                     lastPitchRatio = ratio;
-                    lastSizeScale = sizeScale;
                     lastPreDelaySamples = delaySamples;
-                    lastDampCutoff = dampHz;
                     updateClearGainAfterSample();
                 }
 

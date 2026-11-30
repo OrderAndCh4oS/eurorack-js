@@ -27,12 +27,39 @@ function partialGain(frequency, sampleRate) {
     return 1 - smooth;
 }
 
-function bandlimitedTriangle(phase, frequency, sampleRate) {
-    let sum = 0;
-    for (let harmonic = 1; harmonic <= MAX_HARMONIC; harmonic += 2) {
-        const gain = partialGain(frequency * harmonic, sampleRate);
+function createPartialWeights() {
+    return { values: new Float64Array(MAX_HARMONIC + 1), last: 1, evenNorm: 0, oddNorm: 0 };
+}
+
+function updatePartialWeights(bank, frequency, sampleRate) {
+    bank.last = 1;
+    bank.evenNorm = bank.oddNorm = 0;
+    for (let h = 2; h <= MAX_HARMONIC; h++) {
+        const gain = partialGain(frequency * h, sampleRate);
         if (gain <= 0) break;
-        sum += Math.cos(2 * Math.PI * phase * harmonic) * gain / (harmonic * harmonic);
+        const weight = gain / h;
+        bank.values[h] = weight;
+        bank.last = h;
+        if (h % 2 === 0) bank.evenNorm += weight;
+        else bank.oddNorm += weight;
+    }
+}
+
+// Below the taper every harmonic has the same weight at every frequency.
+const fullBand = createPartialWeights();
+updatePartialWeights(fullBand, 0, 1);
+
+function bandlimitedTriangle(phase, frequency, sampleRate) {
+    const angle = 2 * Math.PI * phase;
+    let sum = 0;
+    if (frequency * MAX_HARMONIC <= sampleRate * 0.4) {
+        for (let h = 1; h <= MAX_HARMONIC; h += 2) sum += Math.cos(angle * h) / (h * h);
+    } else {
+        for (let h = 1; h <= MAX_HARMONIC; h += 2) {
+            const gain = partialGain(frequency * h, sampleRate);
+            if (gain <= 0) break;
+            sum += Math.cos(angle * h) * gain / (h * h);
+        }
     }
     return sum * 8 / (Math.PI * Math.PI);
 }
@@ -52,6 +79,8 @@ export default {
     `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
+        const tapered = createPartialWeights();
+        let lastTaperFrequency = NaN;
         let phase = 0;
         let corePhase = 0;
         let direction = 1;
@@ -117,6 +146,8 @@ export default {
                 const fundInput = this.inputs.fundAm;
                 const evenInput = this.inputs.evenAm;
                 const oddInput = this.inputs.oddAm;
+                let previousPitch = NaN;
+                let pitched = 0;
 
                 for (let i = 0; i < bufferSize; i++) {
                     const resetValue = finite(resetInput[i]);
@@ -138,33 +169,29 @@ export default {
                     }
 
                     const pitchOctaves = finite(this.inputs.vOct[i]) + finite(this.inputs.expFm[i]) * expAmount;
-                    const pitched = base * (2 ** clamp(pitchOctaves, -10, 10));
+                    if (pitchOctaves !== previousPitch) {
+                        pitched = base * (2 ** clamp(pitchOctaves, -10, 10));
+                        previousPitch = pitchOctaves;
+                    }
                     let frequency = pitched + base * 2 * (linearInput / 5) * tzAmount;
                     frequency = clamp(finite(frequency), -sampleRate * 0.45, sampleRate * 0.45) * direction;
                     const increment = frequency / sampleRate;
                     const modPhase = wrapPhase(phase + finite(this.inputs.phase[i]) / 5 * phaseAmount * 2.5);
 
-                    const fundamental = Math.sin(2 * Math.PI * modPhase);
-                    let evenSum = 0;
-                    let evenWeight = 0;
-                    let oddSum = 0;
-                    let oddWeight = 0;
+                    const angle = 2 * Math.PI * modPhase;
+                    const fundamental = Math.sin(angle);
                     const absFrequency = Math.max(0.001, Math.abs(frequency));
-                    for (let harmonic = 2; harmonic <= MAX_HARMONIC; harmonic++) {
-                        const antialiasGain = partialGain(absFrequency * harmonic, sampleRate);
-                        if (antialiasGain <= 0) break;
-                        const weight = antialiasGain / harmonic;
-                        const sample = Math.sin(2 * Math.PI * modPhase * harmonic) * weight;
-                        if (harmonic % 2 === 0) {
-                            evenSum += sample;
-                            evenWeight += weight;
-                        } else {
-                            oddSum += sample;
-                            oddWeight += weight;
-                        }
+                    const bank = absFrequency * MAX_HARMONIC <= sampleRate * 0.4 ? fullBand : tapered;
+                    if (bank === tapered && absFrequency !== lastTaperFrequency) {
+                        updatePartialWeights(tapered, absFrequency, sampleRate);
+                        lastTaperFrequency = absFrequency;
                     }
-                    if (evenWeight > 0) evenSum /= evenWeight;
-                    if (oddWeight > 0) oddSum /= oddWeight;
+                    let evenSum = 0;
+                    let oddSum = 0;
+                    for (let h = 2; h <= bank.last; h += 2) evenSum += Math.sin(angle * h) * bank.values[h];
+                    for (let h = 3; h <= bank.last; h += 2) oddSum += Math.sin(angle * h) * bank.values[h];
+                    if (bank.evenNorm > 0) evenSum /= bank.evenNorm;
+                    if (bank.oddNorm > 0) oddSum /= bank.oddNorm;
 
                     const fundGain = fundLevel * clamp(finite(fundInput[i], 5) / 5, -2, 2);
                     const evenGain = evenLevel * clamp(finite(evenInput[i], 5) / 5, -2, 2);

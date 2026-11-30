@@ -65,6 +65,8 @@ export default {
             leds,
             process() {
                 controls.begin();
+                let resting = amplitude === 0 && click === 0 && retriggerTail === 0 &&
+                    previousSample === 0 && scoop.silent && output.silent;
                 let peak = 0;
                 for (let i = 0; i < bufferSize; i++) {
                     controls.tick();
@@ -72,9 +74,14 @@ export default {
                         hit = gate >= 1 && lastTrig < 1;
                     lastTrig = gate;
                     if (hit) {
+                        resting = false;
                         velocity = clamp(finite(inputs.vel[i]) / 10);
                         phase = 0;
                         amplitude = beaterPitch = bodyPitch = click = velocity > 0 ? 1 : 0;
+                    }
+                    if (resting) {
+                        outputs.out[i] = 0;
+                        continue;
                     }
                     const decay = clamp(values.decay + finite(inputs.decayCV[i]) / 5);
                     const drive = clamp(values.drive + finite(inputs.driveCV[i]) / 5);

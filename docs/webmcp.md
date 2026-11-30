@@ -38,7 +38,7 @@ Press **Start** in the desktop rack. You can give the agent several moves in a s
 
 > Open the filter slowly over eight seconds. Bring up the delay mix over the first four seconds, then ease the filter back down. Keep the sequencer running.
 
-The agent reads `get_rack` for the instance IDs, current values, `audioRunning` and `revision`. Use `describe_modules` for the parameter IDs, ranges and switch positions. Send `perform_controls` a target `value` for each control. Each move has its own `durationSeconds` and `easing`. For a VCF instance named `filter`, the following call opens the cutoff and lowers the resonance together. Substitute the current revision.
+The agent reads `get_rack` for the instance IDs, current values, `audioRunning` and `revision`. During playback, `playbackHealth` reports sampled render load as a percentage of the real-time budget, the audio-to-wall clock ratio, the latest interval’s device underrun count when available, and an overload flag. A successful `measure_audio` also returns this snapshot. Use `describe_modules` for the parameter IDs, ranges and switch positions. Send `perform_controls` a target `value` for each control. Each move has its own `durationSeconds` and `easing`. For a VCF instance named `filter`, the following call opens the cutoff and lowers the resonance together. Substitute the current revision.
 
 ```json
 {

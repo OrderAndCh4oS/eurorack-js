@@ -11,10 +11,9 @@ import { LocalPatchStore } from '../patches/local-patch-store.js';
 import { LocalModuleStore } from '../local-modules/store.js';
 import { LocalModuleRuntime } from '../local-modules/runtime.js';
 import { parsePatchLocation } from '../patches/cloud-client.js';
-import { createCablePath, getJackCenter } from '../cables/cable-manager.js';
+import { createCablePath, getJackCenter, indexCableJacks } from '../cables/cable-manager.js';
 import { createMidiManager } from '../midi/midi-manager.js';
 import { cleanupRenderedModule, renderModule, syncParamToModuleUI, updateModuleLEDs } from '../ui/renderer.js';
-import { setSwitchValue, updateKnobRotation } from '../ui/toolkit/components.js';
 import { RackPlayer } from '../ui/rack-player.js';
 import { initMidiSetup } from '../ui/midi-setup.js';
 import { RackSelection } from '../ui/rack-selection.js';
@@ -229,6 +228,16 @@ export class EurorackApp {
         this.applySavedCableOpacity();
         this.populateSidebar();
         this.host.subscribe(event => {
+            if (event.type === 'playback-health') {
+                const badge = this.document.getElementById('audioLoadWarning');
+                if (badge) {
+                    badge.hidden = !event.health?.overloaded;
+                    if (!badge.hidden) {
+                        const load = event.health.renderLoadPercent;
+                        badge.textContent = load == null ? 'Audio overload' : `Audio overload · DSP ${load}%`;
+                    }
+                }
+            }
             if (event.type === 'registry') this.populateSidebar();
             if (event.type === 'param-changed') {
                 const module = this.state.getModule(event.moduleId);
@@ -1055,9 +1064,10 @@ export class EurorackApp {
 
     renderStateCables(cables = this.state.cables) {
         const connectedInputs = new Set(this.visualCables.map(cable => cable.toEl));
+        const getJack = indexCableJacks(this.rackContainer || this.document);
         cables.forEach(cable => {
-            const fromJack = this.document.querySelector(`.jack.output[data-module="${cable.fromModule}"][data-port="${cable.fromPort}"]`);
-            const toJack = this.document.querySelector(`.jack.input[data-module="${cable.toModule}"][data-port="${cable.toPort}"]`);
+            const fromJack = getJack('output', cable.fromModule, cable.fromPort);
+            const toJack = getJack('input', cable.toModule, cable.toPort);
             if (fromJack && toJack && !connectedInputs.has(toJack)) {
                 this.addCable(fromJack, toJack, {
                     updateState: false,
@@ -1105,29 +1115,9 @@ export class EurorackApp {
     }
 
     applyParamsToDOM(moduleId) {
-        const params = this.state.getModule(moduleId)?.params || {};
-        const moduleEl = this.state.getModule(moduleId)?.element;
-        Object.entries(params).forEach(([param, value]) => {
-            if (moduleEl) {
-                syncParamToModuleUI(moduleEl, moduleId, param, value);
-                return;
-            }
-
-            const knob = this.document.querySelector(`.knob[data-module="${moduleId}"][data-param="${param}"]`);
-            if (knob) {
-                knob.dataset.value = value;
-                updateKnobRotation(knob);
-            }
-            const sw = this.document.querySelector(`:is(.switch, .switch-positions)[data-module="${moduleId}"][data-param="${param}"]`);
-            if (sw) setSwitchValue(sw, value);
-            const bank = this.document.querySelector(`.button-bank[data-module="${moduleId}"][data-param="${param}"]`);
-            if (bank) {
-                bank.querySelectorAll('.octave-btn').forEach(btn => {
-                    btn.classList.toggle('active', parseInt(btn.dataset.value, 10) === value);
-                });
-            }
-            const toggle = this.document.querySelector(`.toggle-btn[data-module="${moduleId}"][data-param="${param}"], .action-btn[data-module="${moduleId}"][data-param="${param}"]`);
-            if (toggle) toggle.classList.toggle('active', value === 1 || value === true);
+        const module = this.state.getModule(moduleId);
+        Object.entries(module?.params || {}).forEach(([param, value]) => {
+            syncParamToModuleUI(module.element || this.document, moduleId, param, value);
         });
     }
 

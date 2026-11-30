@@ -155,10 +155,14 @@ export function performControls(workbench, { expectedRevision, controls }, signa
                     onMovingControls?.(continuing.filter(({panel}) => panel && panel.from !== panel.to)
                         .map(({panel: {moduleId, paramId}}) => ({moduleId, paramId})));
                 }
-                for (const move of pending) {
-                    const progress = elapsed >= move.durationMs ? 1 : elapsed / move.durationMs;
-                    advanceMove(app, move, move.curve(progress));
-                }
+                const apply = () => {
+                    for (const move of pending) {
+                        const progress = elapsed >= move.durationMs ? 1 : elapsed / move.durationMs;
+                        advanceMove(app, move, move.curve(progress));
+                    }
+                };
+                if (engine.batchControls) engine.batchControls(apply);
+                else apply();
                 pending = continuing;
                 if (pending.length) {
                     const nextEnd = Math.min(...pending.map(move => move.durationMs));

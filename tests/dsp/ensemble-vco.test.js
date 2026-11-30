@@ -486,3 +486,58 @@ it('keeps a coherent high brass note free of folded partials', async () => {
     }
     expect(spur - bins[bin]).toBeLessThan(-68);
 });
+
+it('preserves the prior Brass modulation sample across FM edits and block boundaries', () => {
+    function render(blockSize) {
+        const dsp = create({ sampleRate: 8000, bufferSize: blockSize });
+        Object.assign(dsp.params, { wave: 1, drift: .45, twist: .48, twistMode: 1, warp: .18,
+            oscillatorCount: 6, crossFmMode: 1, crossfade: 0, scale: 9, scaleGroup: 1 });
+        const result = [];
+        for (let start = 0; start < 4096; start += blockSize) {
+            for (let i = 0; i < blockSize; i++) {
+                const n = start + i;
+                dsp.inputs.pitch[i] = Math.sin(n * .013) * .91;
+                dsp.inputs.crossFmCv[i] = n >= 3328 && n < 3455 || n === 3941 ? 4 : 0;
+                dsp.inputs.twistCv[i] = Math.sin(n * .007);
+            }
+            dsp.process();
+            for (let i = 0; i < blockSize; i++) result.push(dsp.outputs.mono[i], dsp.outputs.outA[i], dsp.outputs.outB[i]);
+        }
+        return result;
+    }
+    expect(render(128)).toEqual(render(1));
+});
+
+it.each([
+    [48000, 128, 13017, 'outA', 6.275875534811348e-7],
+    [96000, 512, 149211, 'mono', 2.6152632236480713]
+])('retains the original Float32 Brass interpolation at %i Hz', (sampleRate, bufferSize, frame, port, expected) => {
+    // These two samples straddle rounding boundaries when the sine fade is
+    // replaced with pure Brass. Values come from the 7fc027d signal path.
+    const dsp = create({sampleRate, bufferSize});
+    Object.assign(dsp.params, { root: .3125, spread: .76, scale: 9, detune: .24,
+        oscillatorCount: 6, balance: .44, crossfade: 0, twist: .48, warp: .18,
+        drift: .38, scaleGroup: 1, learnMode: 1 });
+    for (let start = 0; start <= frame; start += bufferSize) {
+        const block = start / bufferSize, t = start / sampleRate;
+        dsp.params.wave = Number(Math.floor(t * 2) % 3 !== 1);
+        dsp.params.warpMode = Math.floor(t * 4) % 3;
+        dsp.params.twistMode = Math.floor(t * 2) % 3;
+        dsp.params.crossFmMode = Math.floor(t * 3) % 3;
+        dsp.params.stereoMode = Math.floor(t * 5) % 3;
+        dsp.inputs.learn[0] = block % 23 === 5 ? 10 : 0;
+        for (let i = 0; i < bufferSize; i++) {
+            const n = start + i;
+            dsp.inputs.pitch[i] = Math.sin(n * .0009) * .6;
+            dsp.inputs.twistCv[i] = Math.sin(n * .0004) * 1.1;
+            const fm = block % 96 > 55 || (block % 25 === 2 && i === 1);
+            dsp.inputs.crossFmCv[i] = fm ? Math.cos(n * .004) * 3.5 : 0;
+            dsp.inputs.root[i] = Math.sin(n * .00011);
+            dsp.inputs.spreadCv[i] = Math.cos(n * .0002) * 1.6;
+            dsp.inputs.scaleCv[i] = Math.cos(n * .00008) * 1.6;
+            dsp.inputs.freeze[i] = n % 9888 < 6 ? 10 : 0;
+        }
+        dsp.process();
+    }
+    expect(dsp.outputs[port][frame % bufferSize]).toBe(expected);
+});

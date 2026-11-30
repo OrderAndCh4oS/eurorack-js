@@ -994,3 +994,17 @@ Chromium measured 180 CSS px at 10 HP. Both Factory and plain skins kept all 24 
 The v6 Chromium panel capture measured knob-body edges 2.6 px apart and jack bodies 3.8 px apart. The Factory skin adds a 1 px outer rim to knobs and output jacks. Reflow the ten knobs and regroup the stereo, freeze/clear and modulation jacks while keeping all trigger and modulation ports accessible. Compare circular edge distances, including diagonal neighbors, in the Industrial light and dark themes. Check surrounding controls and captions, detect clipped or blocked targets, and retain the existing port and parameter IDs. [Panel styles](../../src/index.html)
 
 Both Industrial captures retained 24 targets at 10 HP. The closest painted knob edges measured 8 px apart, and the closest jack edges measured 8 px apart. Both colors passed the panel-boundary, collision and target-center checks.
+
+## 2026-11-30 PYRRHIC real-time processing
+
+### Implementation Plan
+
+The 48 kHz PYRRHIC rack sends independent Studio TAPE channels into SHIMMER at −12 semitones, Input routing, Size 0.82, Decay 0.68 and modulation depth 0.30. Each of eight lines recalculates a base-ten power from its moving delay every sample. The filter, size and RT60 panel maps also repeat when their smoothed inputs hold steady. The production-processor CPU profile ranked this return first. Preserve the eight delay lengths, Hadamard order, pitch-shifter history, stereo normals, sample-level control slews and Freeze/Clear transitions. Cache stationary coefficients and factor constant injection and RT60 terms. Compare algebraically equivalent evaluation of the exponential with the released equations. A slower control clock could change a fast CV gesture and remains outside this change.
+
+Capture a deterministic stereo passage, tail, automated modulation, Freeze/release and Clear with the released code. Recheck the complete output and analytic feedback gains after the change, including extreme decay and zero modulation. Keep the existing spectral, Freeze and voltage tests. Measure the full DSP callback before and after on identical 48 kHz/128-frame stereo input. A patch-format, panel or latency change fails this work. [Feedback law](#eight-line-fdn-tank) · [Evaluation method](../topics/evaluating-module-sound.md)
+
+### Results
+
+The eight feedback lines now supply both stereo output taps directly from their normalized Hadamard transform. Bounded delay-head reads wrap once, so each sample retains the same linear interpolation without a general remainder operation. The damping, size and RT60 maps reuse their coefficients only while the actual smoothed values stay constant. Delay modulation, the eight line gains and the wet tail still advance every sample. The analytic gain regression checks all eight line lengths during CV changes and both Freeze ramps to within 2 × 10⁻¹⁴. [SHIMMER regression tests](../../tests/dsp/shimmer.test.js)
+
+At 44.1, 48 and 96 kHz, 1,400 stereo blocks per rate matched the released float32 samples exactly across CV, routing, Freeze, release, Clear and silence. The strict voltage matrix passed 150 scenarios. On an M2 Max using Node 22, an alternating A/B with 300 warm-up blocks and 18 batches of 64 measured blocks per implementation reduced the 48 kHz/128-frame mean thread CPU from 318 to 165 µs and mean elapsed time from 319 to 166 µs. Both implementations received identical opposing stereo tones, PYRRHIC settings and a populated tank. These results describe the module callback on that host.

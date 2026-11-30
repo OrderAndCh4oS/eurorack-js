@@ -120,3 +120,28 @@ it.each([0,1,2])('preserves both running filter histories as a cable breaks and 
         expect(mono.outputs.outR).toEqual(stereo.outputs.outR);
     }
 });
+
+it('applies identical sample-rate coefficients to both stereo channels during mode and CV changes', () => {
+    const make = () => filter.createDSP({ sampleRate: 48000, bufferSize: 128 });
+    const stereo = make();
+    const left = make();
+    const right = make();
+    stereo.onInputConnected('inR');
+    for (let b = 0; b < 36; b++) {
+        const controls = { mode: Math.floor(b / 12), resonance: b / 35, drive: 1 - b / 45, response: b / 35 };
+        for (const dsp of [stereo, left, right]) Object.assign(dsp.params, controls);
+        for (let i = 0; i < 128; i++) {
+            const sample = 128 * b + i;
+            stereo.inputs.inL[i] = left.inputs.inL[i] = 4 * Math.sin(0.17 * sample);
+            stereo.inputs.inR[i] = right.inputs.inL[i] = 2 * Math.cos(0.41 * sample);
+            for (const dsp of [stereo, left, right]) {
+                dsp.inputs.cutoffCV[i] = 4 * Math.sin(0.059 * sample);
+                dsp.inputs.resCV[i] = 3 * Math.cos(0.023 * sample);
+                dsp.inputs.driveCV[i] = 2 * Math.sin(0.014 * sample);
+            }
+        }
+        for (const dsp of [stereo, left, right]) dsp.process();
+        expect(stereo.outputs.outL).toEqual(left.outputs.outL);
+        expect(stereo.outputs.outR).toEqual(right.outputs.outL);
+    }
+});

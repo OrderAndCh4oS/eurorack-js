@@ -14,25 +14,41 @@ const defaults = {
 function createSpace(sampleRate, side) {
     const lines = Array.from({ length: 4 }, () => {
         const memory = new Float32Array(Math.ceil(sampleRate * 0.55) + 2);
-        return { memory, read: createLinearCircularReader(memory), delay: 2, loss: 0, dc: 0 };
+        return { memory, read: createLinearCircularReader(memory), echoBase: 0, combSpread: 0, target: 2, delay: 2, loss: 0, dc: 0 };
     });
     const diffuser = new Float32Array(Math.max(1, Math.round(sampleRate * (side ? 0.0117 : 0.0079))));
     const saturator = createOversampler2x();
     const dcRate = 1 - Math.exp(-2 * Math.PI * 7 / sampleRate);
     const glide = 1 - Math.exp(-1 / (sampleRate * 0.008));
     let write = 0, diffuseIndex = 0, toneState = 0, outDC = 0;
+    let lastForm = NaN, lastEcho, lastPeriod, lastEngine;
     return {
-        process(input, vca, cutoff, echo, period, engine, form, feedback, mix, seed, level) {
+        setTaps(seed) {
+            for (let i = 0; i < lines.length; i++) {
+                const tap = seed[i + 4 * side];
+                lines[i].echoBase = 0.77 + 0.28 * tap;
+                lines[i].combSpread = i * 0.47 + 0.32 * tap;
+            }
+            lastForm = NaN;
+        },
+        process(input, vca, cutoff, echo, period, engine, form, feedback, mix, level) {
             toneState += cutoff * (input - toneState);
             const dry = toneState * vca;
+            const updateTaps = form !== lastForm || echo !== lastEcho || engine !== lastEngine || (engine !== 0 && period !== lastPeriod);
+            lastForm = form; lastEcho = echo; lastPeriod = period; lastEngine = engine;
             let wet = 0;
             for (let i = 0; i < lines.length; i++) {
                 const line = lines[i];
-                const seedTap = seed[i + 4 * side];
-                const echoDelay = echo * (0.77 + 0.28 * seedTap + form * i * 0.048);
-                const combDelay = period / (1 + form * (i * 0.47 + 0.32 * seedTap));
-                const length = clamp(echoDelay + engine * (combDelay - echoDelay), 2, line.memory.length - 2);
-                line.delay += glide * (length - line.delay);
+                if (updateTaps) {
+                    const echoDelay = echo * (line.echoBase + form * i * 0.048);
+                    let target = echoDelay;
+                    if (engine !== 0) {
+                        const combDelay = period / (1 + form * line.combSpread);
+                        target += engine * (combDelay - echoDelay);
+                    }
+                    line.target = clamp(target, 2, line.memory.length - 2);
+                }
+                line.delay += glide * (line.target - line.delay);
                 const delayed = line.read(write - line.delay);
                 line.loss += cutoff * (delayed - line.loss);
                 line.dc += dcRate * (line.loss - line.dc);
@@ -118,9 +134,11 @@ export default {
         const controls = { ...defaults };
         const leds = { left: 0, right: 0 };
         let seed = -1, tick = 0, initialized = false, vca = 1;
+        let lastMorph = NaN, lastSpread, lastScan = NaN;
 
         function setSeed(value) {
             seed = value;
+            lastMorph = NaN;
             let word = Math.imul(seed + 1, 2654435761) >>> 0;
             for (let i = 0; i < offsets.length; i++) {
                 word = (Math.imul(word, 1664525) + 1013904223) >>> 0;
@@ -128,6 +146,8 @@ export default {
                 word = (Math.imul(word, 1664525) + 1013904223) >>> 0;
                 taps[i] = word / 4294967296;
             }
+            left.setTaps(taps);
+            right.setTaps(taps);
         }
 
         return {
@@ -140,6 +160,8 @@ export default {
                 const base = 16.35 * 2 ** (5 * clamp(p.root));
                 const cutoff = 1 - Math.exp(-2 * Math.PI * Math.min(sampleRate * 0.4, 180 * 100 ** clamp(p.tone)) / sampleRate);
                 const echo = sampleRate * (0.028 + 0.34 * clamp(p.time) ** 2);
+                const feedback = clamp(p.feedback, -1, 1), engine = clamp(p.engine);
+                const source = clamp(p.source), mix = clamp(p.mix), level = clamp(p.level);
                 if (!initialized) {
                     Object.assign(controls, p);
                     controls.root = base; controls.tone = cutoff; controls.time = echo;
@@ -151,20 +173,27 @@ export default {
                     controls.time += k * (echo - controls.time);
                     controls.tone += k * (cutoff - controls.tone);
                     controls.form += k * (clamp(p.form + finite(ports.formCv[i]) / 5) - controls.form);
-                    controls.feedback += k * (clamp(p.feedback, -1, 1) - controls.feedback);
-                    controls.engine += k * (clamp(p.engine) - controls.engine);
-                    controls.source += k * (clamp(p.source) - controls.source);
-                    controls.mix += k * (clamp(p.mix) - controls.mix);
-                    controls.level += k * (clamp(p.level) - controls.level);
+                    controls.feedback += k * (feedback - controls.feedback);
+                    controls.engine += k * (engine - controls.engine);
+                    controls.source += k * (source - controls.source);
+                    controls.mix += k * (mix - controls.mix);
+                    controls.level += k * (level - controls.level);
                     vca += k * (clamp(finite(ports.levelCv[i], 5) / 5) - vca);
                     const hz = clamp(controls.root * 2 ** clamp(finite(ports.vOct[i]), -8, 8), 0.05, sampleRate * 0.44);
                     if (tick === 0) {
                         const morph = clamp(p.morph + finite(ports.morphCv[i]) / 5);
                         const spread = clamp(p.spread + finite(ports.spreadCv[i]) / 5);
                         const scan = clamp(p.scan + finite(ports.scanCv[i]) / 5);
-                        for (let v = 0; v < 8; v++) {
-                            targetRatios[v] = v === 0 ? 1 : (1 + partials[v] * morph) * (1 + 0.032 * spread * offsets[v]);
-                            targetWeights[v] = v === 0 ? 1 : 0.12 + 0.64 * (0.5 + 0.5 * Math.cos(2 * Math.PI * (scan - (v - 1) / 7)));
+                        if (morph !== lastMorph || spread !== lastSpread) {
+                            targetRatios[0] = 1;
+                            for (let v = 1; v < 8; v++) targetRatios[v] = (1 + partials[v] * morph) * (1 + 0.032 * spread * offsets[v]);
+                            lastMorph = morph;
+                            lastSpread = spread;
+                        }
+                        if (scan !== lastScan) {
+                            targetWeights[0] = 1;
+                            for (let v = 1; v < 8; v++) targetWeights[v] = 0.12 + 0.64 * (0.5 + 0.5 * Math.cos(2 * Math.PI * (scan - (v - 1) / 7)));
+                            lastScan = scan;
                         }
                         if (!initialized) { ratios.set(targetRatios); weights.set(targetWeights); }
                     }
@@ -185,8 +214,8 @@ export default {
                     }
                     const period = sampleRate / hz * (0.7 + 1.6 * controls.time / sampleRate);
                     const feed = controls.feedback * 0.915;
-                    outL[i] = left.process(finite(ports.inL[i]) + a * controls.source * 1.8, vca, controls.tone, controls.time, period, controls.engine, controls.form, feed, controls.mix, taps, controls.level);
-                    outR[i] = right.process(finite(ports.inR[i]) + b * controls.source * 1.8, vca, controls.tone, controls.time, period, controls.engine, controls.form, feed, controls.mix, taps, controls.level);
+                    outL[i] = left.process(finite(ports.inL[i]) + a * controls.source * 1.8, vca, controls.tone, controls.time, period, controls.engine, controls.form, feed, controls.mix, controls.level);
+                    outR[i] = right.process(finite(ports.inR[i]) + b * controls.source * 1.8, vca, controls.tone, controls.time, period, controls.engine, controls.form, feed, controls.mix, controls.level);
                     peakL = Math.max(peakL, Math.abs(outL[i])); peakR = Math.max(peakR, Math.abs(outR[i]));
                 }
                 leds.left = peakL / 5; leds.right = peakR / 5;

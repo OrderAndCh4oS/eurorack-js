@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import drone from '../../src/js/modules/drone-voice/index.js';
 
 function create(params = {}) {
@@ -15,6 +15,48 @@ function run(dsp, blocks) {
 const peak = data => Math.max(...data.map(Math.abs));
 
 describe('stereo drone voice', () => {
+    it('reuses unchanged scan weights while retaining the eight-sample modulation grid', () => {
+        const dsp = create();
+        dsp.process();
+        const cosine = vi.spyOn(Math, 'cos');
+        try {
+            dsp.process();
+            expect(cosine.mock.calls.length).toBe(0);
+            dsp.inputs.scanCv.fill(2);
+            dsp.process();
+            expect(cosine.mock.calls.length).toBe(7);
+        } finally {
+            cosine.mockRestore();
+        }
+    });
+
+    it('renders identical stereo transitions across different worklet block boundaries', () => {
+        const size = 272, shortSize = 17;
+        const whole = drone.createDSP({ sampleRate: 48000, bufferSize: size });
+        const split = drone.createDSP({ sampleRate: 48000, bufferSize: shortSize });
+        for (let block = 0; block < 80; block++) {
+            if (block === 57) { whole.reset(); split.reset(); }
+            for (const voice of [whole, split]) {
+                voice.params.engine = Number(block >= 20 && block <= 55);
+                voice.params.seed = block < 24 ? 17 : 3;
+                voice.params.time = block < 42 ? 0.1 : 0.3;
+                voice.params.source = block > 42 && block < 49 ? 0 : 0.65;
+            }
+            for (let i = 0; i < size; i++) {
+                const frame = block * size + i;
+                for (const [name, input] of Object.entries(whole.inputs)) {
+                    input[i] = name === 'levelCv' ? 5 : name === 'inR' ? 0 :
+                        name === 'inL' ? (i === 19 ? 2 : 0) : block % 3 === 0 ? 0 : 1.5 * Math.sin(frame * 0.08);
+                }
+            }
+            whole.process();
+            for (let i = 0; i < size; i += shortSize) {
+                for (const [name, input] of Object.entries(split.inputs)) input.set(whole.inputs[name].subarray(i, i + shortSize));
+                split.process();
+                for (const name of ['outL', 'outR']) expect(split.outputs[name]).toEqual(whole.outputs[name].subarray(i, i + shortSize));
+            }
+        }
+    });
     it('sounds without patching, recalls a seed and keeps its root at one volt per octave', () => {
         const dsp = create({ seed: 25, mix: 0 });
         const initial = run(dsp, 60);

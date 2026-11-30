@@ -60,32 +60,39 @@ function createChannel(sampleRate, factor) {
         return memory.lastLow;
     }
 
-    function sem(input, g, damping, response) {
+    function sem(input, g, denominator, response) {
         // Trapezoidal SVF with amplitude-dependent band feedback. Solve the
         // scalar band equation before advancing either of the two integrators.
         const rhs = memory.band + g * (input - memory.low);
-        const denominator = 1 + g * (g + damping);
         let band = rhs / denominator;
-        for (let j = 0; j < 2; j++) {
+        let linearResidual = 0;
+        const curve = .55 * g;
+        for (let step = 0; step < 2; step++) {
             const square = band * band;
-            const inv = 1 / (1 + square);
-            const extra = .55 * g * square * inv;
-            band -= ((denominator + extra) * band - rhs) / (denominator + extra * (1 + 2 * inv));
+            const base = 1 + square;
+            // Clear the common (1+b²)² in F/F' to use a single division.
+            const correction = (linearResidual * base + curve * square * band) * base
+                / (denominator * base * base + curve * square * (3 + square));
+            band -= correction;
+            // F' ≥ 1 and |F''| < 2g. A further Newton correction changes
+            // the high-pass output, which divides by g, by < 1e−16.
+            if (Math.abs(correction) < 1e-8) break;
+            linearResidual = denominator * band - rhs;
         }
         const low = memory.low + g * band;
-        const high = (band - memory.band) / g;
-        memory.band = 2 * band - memory.band;
+        const previousBand = memory.band;
+        memory.band = 2 * band - previousBand;
         memory.low = 2 * low - memory.low;
+        if (response === 0) return low;
+        const high = (band - previousBand) / g;
         if (response <= .75) return low + (high - low) * response / .75;
         return high + (band - high) * (response - .75) * 4;
     }
 
     function nonlinearSample(input, mode, g, pole, firstPole, resonance, gain, response) {
         memory.inputLow += inputTracking * (input - memory.inputLow);
-        const wet = mode === 2
-            ? sem(Math.tanh(memory.inputLow), g, resonance, response)
-            : ladder(memory.inputLow, pole, firstPole, resonance, mode === 0);
-        return Math.tanh(wet * gain);
+        if (mode === 2) return Math.tanh(sem(Math.tanh(memory.inputLow), g, resonance, response) * gain);
+        return Math.tanh(ladder(memory.inputLow, pole, firstPole, resonance, mode === 0) * gain);
     }
     function processHalf(input, mode, g, pole, firstPole, resonance, gain, response) {
         if (!inner) return nonlinearSample(input, mode, g, pole, firstPole, resonance, gain, response);
@@ -102,10 +109,8 @@ function createChannel(sampleRate, factor) {
             resampler.copyFrom(channel.resampler);
             inner?.copyFrom(channel.inner);
         },
-        process(volts, mode, g, pole, firstPole, res, drive, response) {
+        process(volts, mode, g, pole, firstPole, resonance, drive, gain, response) {
             const even = resampler.up(volts / 5 * drive);
-            const gain = 1.25 * (mode === 2 ? 1 : 1 + res) / Math.sqrt(drive);
-            const resonance = mode === 2 ? 1.8 - 1.68 * res : (mode === 0 ? 4.1 : 4.4) * res;
             const a = processHalf(even, mode, g, pole, firstPole, resonance, gain, response);
             const b = processHalf(resampler.odd, mode, g, pole, firstPole, resonance, gain, response);
             let shaped = 4 * resampler.down(a, b);
@@ -169,6 +174,11 @@ export default {
                     for (const k of knobs) slew[k.id].reset(finite(params[k.id]));
                     first = false;
                 }
+                const depthTarget = clamp(finite(params.cvAmt), -1, 1);
+                const cutoffTarget = clamp(finite(params.cutoff));
+                const resonanceTarget = clamp(finite(params.resonance));
+                const driveTarget = clamp(finite(params.drive));
+                const responseTarget = clamp(finite(params.response));
                 let peak = 0;
                 for (let i = 0; i < bufferSize; i++) {
                     if (currentMode !== target) {
@@ -180,8 +190,8 @@ export default {
                             currentMode = target;
                         }
                     } else fade = Math.min(1, fade + fadeStep);
-                    const depth = slew.cvAmt.process(clamp(finite(params.cvAmt), -1, 1));
-                    const cutoff = slew.cutoff.process(clamp(finite(params.cutoff))) +
+                    const depth = slew.cvAmt.process(depthTarget);
+                    const cutoff = slew.cutoff.process(cutoffTarget) +
                         clamp(finite(inputs.cutoffCV[i]), -5, 5) * depth * (Math.LN2 / Math.log(1000));
                     if (cutoff !== lastCutoff || currentMode !== lastMode) {
                         const hz = clamp(20 * 1000 ** cutoff, 10, sampleRate * .45);
@@ -192,14 +202,19 @@ export default {
                         lastCutoff = cutoff;
                         lastMode = currentMode;
                     }
-                    const resonance = clamp(slew.resonance.process(clamp(finite(params.resonance))) + finite(inputs.resCV[i]) / 5);
-                    const drive = 1 + 4 * clamp(slew.drive.process(clamp(finite(params.drive))) + finite(inputs.driveCV[i]) / 5);
-                    const response = slew.response.process(clamp(finite(params.response)));
+                    const resonance = clamp(slew.resonance.process(resonanceTarget) + finite(inputs.resCV[i]) / 5);
+                    const drive = 1 + 4 * clamp(slew.drive.process(driveTarget) + finite(inputs.driveCV[i]) / 5);
+                    const response = slew.response.process(responseTarget);
+                    // These coefficients are common to both channels and every nonlinear substep.
+                    const gain = 1.25 * (currentMode === 2 ? 1 : 1 + resonance) / Math.sqrt(drive);
+                    const feedback = currentMode === 2
+                        ? 1 + g * (g + (1.8 - 1.68 * resonance))
+                        : (currentMode === 0 ? 4.1 : 4.4) * resonance;
                     const inL = clamp(finite(inputs.inL[i]), -5, 5);
                     const inR = rightPatched ? clamp(finite(inputs.inR[i]), -5, 5) : inL;
-                    outL[i] = fade * left.process(inL, currentMode, g, pole, firstPole, resonance, drive, response);
+                    outL[i] = fade * left.process(inL, currentMode, g, pole, firstPole, feedback, drive, gain, response);
                     outR[i] = independentRight
-                        ? fade * right.process(inR, currentMode, g, pole, firstPole, resonance, drive, response) : outL[i];
+                        ? fade * right.process(inR, currentMode, g, pole, firstPole, feedback, drive, gain, response) : outL[i];
                     peak = Math.max(peak, Math.abs(outL[i]), Math.abs(outR[i]));
                 }
                 leds.active = peak / 5;

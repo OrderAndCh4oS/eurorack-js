@@ -5,6 +5,7 @@
  * wow/flutter, crinkle/dropouts, tap timing, clock output, and freeze.
  */
 
+import { createNativeStudioRecorders } from './native-studio.js';
 import { createControlSmoother } from '../../utils/slew.js';
 import { createOversampler2x } from '../../utils/oversampling.js';
 import { clamp, expMap } from '../../utils/math.js';
@@ -64,34 +65,46 @@ function outputLimit(value) {
     return clamp(value, -OUTPUT_LIMIT, OUTPUT_LIMIT);
 }
 
-function softSaturateVolts(value, driveAmount, driveRange = 8) {
+function softSaturateVolts(value, driveAmount) {
     const input = finite(value);
     const drive = clampFinite(driveAmount);
-    const gain = 1 + drive * driveRange;
+    const gain = 1 + drive * 8;
     const driven = Math.tanh((input / OUTPUT_LIMIT) * gain) / Math.tanh(gain) * OUTPUT_LIMIT;
 
     return input * (1 - drive * 0.35) + driven * drive * 0.35;
 }
 
+const feedbackNormalization = Math.tanh(1.5);
 function feedbackSaturate(value) {
-    return Math.tanh(finite(value) / OUTPUT_LIMIT * 1.5) / Math.tanh(1.5) * OUTPUT_LIMIT;
+    return Math.tanh(finite(value) / OUTPUT_LIMIT * 1.5) / feedbackNormalization * OUTPUT_LIMIT;
 }
 
-function createStudioRecorder() {
+export function createStudioRecorder() {
     const record = createOversampler2x(), loop = createOversampler2x();
     const recordInner = createOversampler2x(), loopInner = createOversampler2x();
 
     // Studio caps record gain at 7× to keep hot treble clean after decimation.
+    let lastDrive = NaN, gain = 1, gainNormalization = 1, cleanMix = 1;
+    function saturateRecord(input, drive) {
+        const driven = Math.tanh((input / OUTPUT_LIMIT) * gain) / gainNormalization * OUTPUT_LIMIT;
+        return input * cleanMix + driven * drive * 0.35;
+    }
     function recordPair(input, tail, drive, feedback, noise) {
         const inputEven = recordInner.up(input);
         const loopEven = loopInner.up(tail);
-        const even = outputLimit(softSaturateVolts(inputEven, drive, 6) + feedbackSaturate(loopEven) * feedback + noise);
-        const odd = outputLimit(softSaturateVolts(recordInner.odd, drive, 6) + feedbackSaturate(loopInner.odd) * feedback + noise);
+        const even = outputLimit(saturateRecord(inputEven, drive) + feedbackSaturate(loopEven) * feedback + noise);
+        const odd = outputLimit(saturateRecord(recordInner.odd, drive) + feedbackSaturate(loopInner.odd) * feedback + noise);
         return recordInner.down(even, odd);
     }
 
     return {
         process(input, tail, drive, feedback, noise) {
+            if (drive !== lastDrive) {
+                lastDrive = drive;
+                gain = 1 + drive * 6;
+                gainNormalization = Math.tanh(gain);
+                cleanMix = 1 - drive * 0.35;
+            }
             const inputEven = record.up(input);
             const loopEven = loop.up(tail);
             const even = recordPair(inputEven, loopEven, drive, feedback, noise);
@@ -171,17 +184,18 @@ export default {
         // Each gesture loops at most the preceding two seconds of the wet bus.
         // Echo recording, Tap and Clock keep running beneath transport playback.
         const captureSize = Math.max(2, Math.round(sampleRate * 2));
-        function makeChannel() {
+        const nativeRecorders = createNativeStudioRecorders();
+        function makeChannel(index) {
             const delay = new Float32Array(delayBufferSize);
             const capture = new Float32Array(captureSize);
             return {
-                studio: createStudioRecorder(),
-                delay, readEcho: createLinearCircularReader(delay),
+                studio: nativeRecorders?.[index] ?? createStudioRecorder(),
+                delay, headSignal: 0,
                 capture, readCapture: createLinearCircularReader(capture),
                 hpInput: 0, hpOutput: 0, lowpass: 0, crinkleLow: 0, clipBias: 0
             };
         }
-        const left = makeChannel(), right = makeChannel();
+        const left = makeChannel(0), right = makeChannel(1);
         const textureCoeff = onePoleCoeff(900, sampleRate);
         const biasCoeff = onePoleCoeff(8, sampleRate);
         const transportFadeStep = 1 / Math.max(1, sampleRate * 0.02);
@@ -335,9 +349,15 @@ export default {
             lastTapHigh = high;
         }
 
+        let lastTime = NaN, knobDelayMs = 0;
         function baseDelayMs(time, timeCV) {
             if (tappedDelayMs !== null) return tappedDelayMs;
-            return delayMsFromNorm(clampFinite(time + finite(timeCV) / 10));
+            const norm = clampFinite(time + finite(timeCV) / 10);
+            if (lastTime !== norm) {
+                knobDelayMs = delayMsFromNorm(norm);
+                lastTime = norm;
+            }
+            return knobDelayMs;
         }
 
         function slewDelayMs(target) {
@@ -349,17 +369,22 @@ export default {
             return smoothedDelayMs;
         }
 
-        function readHeads(channel, config, head4Delay, wowOffset) {
-            let wet = 0;
+        function readHeads(config, head4Delay, wowOffset) {
+            let wetL = 0, wetR = 0;
             for (let head = 0; head < config.ratios.length; head++) {
-                const headDelay = clamp(
-                    head4Delay * config.ratios[head] + wowOffset,
-                    1,
-                    maxDelaySamples
-                );
-                wet += channel.readEcho(writeIndex - headDelay) * config.gains[head];
+                const headDelay = clamp(head4Delay * config.ratios[head] + wowOffset, 1, maxDelaySamples);
+                const position = writeIndex - headDelay;
+                const floor = Math.floor(position);
+                const fraction = position - floor;
+                // A clamped head is at most one complete turn behind the writer.
+                const a = floor < 0 ? floor + delayBufferSize : floor;
+                const b = a + 1 === delayBufferSize ? 0 : a + 1;
+                const gain = config.gains[head];
+                wetL += (left.delay[a] * (1 - fraction) + left.delay[b] * fraction) * gain;
+                wetR += (right.delay[a] * (1 - fraction) + right.delay[b] * fraction) * gain;
             }
-            return wet;
+            left.headSignal = wetL;
+            right.headSignal = wetR;
         }
 
         function readCapture(channel, overlap) {
@@ -373,14 +398,9 @@ export default {
             return sample * Math.min(1, playbackSpeed / 0.08);
         }
 
-        function processChannel(channel, input, headDelay, offset, feedback, mix, frozen,
+        function processChannel(channel, input, feedback, mix, frozen,
             hpAlpha, lpCoeff, drive, recordNoise, playbackNoise, overlap) {
-            let wet = readHeads(channel, HEAD_CONFIGS[currentHeadMode], headDelay, offset);
-            if (headModeFade < 1) {
-                const previous = readHeads(channel, HEAD_CONFIGS[previousHeadMode], headDelay, offset);
-                wet = previous + (wet - previous) * headModeFade;
-            }
-
+            let wet = channel.headSignal;
             // A crinkled patch loses oxide contact primarily at short wavelengths.
             channel.crinkleLow += textureCoeff * (wet - channel.crinkleLow);
             wet -= dropout * (0.90 * (wet - channel.crinkleLow) + 0.07 * channel.crinkleLow);
@@ -542,9 +562,16 @@ export default {
                     const noiseR = rightConnected && recordHiss ? (2 * random() - 1) * recordHiss : noiseL;
                     const floorL = playbackHiss ? (2 * random() - 1) * playbackHiss : 0;
                     const floorR = rightConnected && playbackHiss ? (2 * random() - 1) * playbackHiss : floorL;
-                    out[i] = processChannel(left, input, head4Delay, wowOffset, feedback, mix, freezeActive,
+                    readHeads(HEAD_CONFIGS[currentHeadMode], head4Delay, wowOffset);
+                    if (headModeFade < 1) {
+                        const nextL = left.headSignal, nextR = right.headSignal;
+                        readHeads(HEAD_CONFIGS[previousHeadMode], head4Delay, wowOffset);
+                        left.headSignal += (nextL - left.headSignal) * headModeFade;
+                        right.headSignal += (nextR - right.headSignal) * headModeFade;
+                    }
+                    out[i] = processChannel(left, input, feedback, mix, freezeActive,
                         hpAlpha, lpCoeff, drive, noiseL, floorL, overlap);
-                    outR[i] = processChannel(right, inputR, head4Delay, wowOffset, feedback, mix, freezeActive,
+                    outR[i] = processChannel(right, inputR, feedback, mix, freezeActive,
                         hpAlpha, lpCoeff, drive, noiseR, floorR, overlap);
                     headModeFade = Math.min(1, headModeFade + headModeFadeStep);
                     if (playingCapture) {

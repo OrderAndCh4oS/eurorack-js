@@ -70,7 +70,7 @@ export function createAudioAnalysis({host, getRevision, Worker = globalThis.Work
                     controller.signal.throwIfAborted();
                     if (getRevision() !== revision || host.engine !== engine) throw error('rack-changed', 'The rack changed during the measurement. Measure again.');
                     if (result?.schemaVersion !== 1 || JSON.stringify(result).length > 65536) throw error('analysis-failed', 'Audio analysis returned an invalid report.');
-                    return {revision, implementationVersion, capture, report: result};
+                    return {revision, implementationVersion, capture, report: result, playbackHealth: engine.playbackHealth ?? null};
                 };
                 return await Promise.race([operation(), cancelled]);
             } finally {

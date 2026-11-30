@@ -29,6 +29,23 @@ describe('AudioWorkletEngine output capture', () => {
         return engine.node.port.postMessage.mock.calls.find(([message]) => message.type === 'capture-output');
     }
 
+    it('sends one ordered packet per gesture tick and keeps newer knob edits until acknowledged', () => {
+        const engine = runningEngine({onTelemetry: vi.fn()});
+        engine.batchControls(() => {
+            engine.setParam('a', 'pitch', 0.2);
+            engine.sendMidi([176, 1, 100]);
+            engine.setParam('a', 'pitch', 0.8);
+        });
+        expect(engine.node.port.postMessage).toHaveBeenCalledTimes(1);
+        const [{updates}] = engine.node.port.postMessage.mock.calls[0];
+        expect(updates.map(update => update.type)).toEqual(['param', 'midi', 'param']);
+        expect(updates.at(-1)).toMatchObject({serial: 2, value: 0.8});
+        engine.handleMessage({type: 'telemetry', revision: 3, paramSerial: 1, modules: {a: {params: {pitch: 0.2}}}});
+        expect(engine.onTelemetry).toHaveBeenCalledWith({a: {params: {}}});
+        engine.setParam('a', 'pitch', 0.9);
+        expect(engine.node.port.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({type: 'param', serial: 3}));
+    });
+
     it('transfers owned stereo buffers and resolves only the matching complete revision', async () => {
         const engine = runningEngine();
         const pending = engine.captureOutput({durationSeconds: 257 / 48000});
@@ -208,6 +225,55 @@ describe('AudioWorkletEngine', () => {
         await expect(engine.init()).rejects.toThrow('secure context');
     });
 
+    it('clears the last rack’s load and still reports new underruns before its first load sample', async () => {
+        vi.useFakeTimers();
+        const context = { state: 'running', currentTime: 0, playbackStats: { underrunEvents: 0 } };
+        const onPlaybackHealth = vi.fn();
+        const engine = new AudioWorkletEngine({ audioCtx: context, onPlaybackHealth });
+        engine.node = new MockAudioWorkletNode();
+        const topology = { modules: [], cables: [] };
+        async function activate() {
+            const ready = engine.setPatchState(topology);
+            await Promise.resolve();
+            engine.handleMessage({ type: 'topology-active', revision: engine.revision });
+            await ready;
+        }
+        function tick(underruns = 0) {
+            context.currentTime++;
+            context.playbackStats.underrunEvents += underruns;
+            vi.advanceTimersByTime(1000);
+        }
+        engine.start();
+        try {
+            await activate();
+            engine.handleMessage({ type: 'render-load', revision: 1, percent: 9 });
+            tick(1);
+            expect(engine.playbackHealth).toMatchObject({ overloaded: true, renderLoadPercent: 9 });
+
+            vi.advanceTimersByTime(995);
+            context.currentTime += 0.995;
+            await activate();
+            vi.advanceTimersByTime(5);
+            context.currentTime += 0.005;
+            expect(onPlaybackHealth).toHaveBeenLastCalledWith(null);
+            expect(engine.playbackHealth).toBeNull();
+            engine.handleMessage({ type: 'render-load', revision: 1, percent: 9 });
+            engine.handleMessage({ type: 'render-load', percent: 15 });
+            tick(1);
+            expect(engine.playbackHealth).toMatchObject({ overloaded: true, renderLoadPercent: null, underruns: 1 });
+            engine.handleMessage({ type: 'render-load', revision: 2, percent: 91 });
+            engine.handleMessage({ type: 'render-load', revision: 1, percent: 9 });
+            tick();
+            expect(engine.playbackHealth).toMatchObject({ overloaded: true, renderLoadPercent: 91 });
+
+            await activate();
+            tick();
+            expect(engine.playbackHealth).toMatchObject({ overloaded: false, renderLoadPercent: null });
+        } finally {
+            engine.stop();
+        }
+    });
+
     it('loads required plugin worklets and posts versioned topologies', async () => {
         globalThis.AudioWorkletNode = MockAudioWorkletNode;
         const addModule = vi.fn(() => Promise.resolve());
@@ -337,4 +403,25 @@ describe('AudioWorkletEngine', () => {
             type: 'profiling', enabled: true, reset: true
         });
     });
+});
+
+it('requests complete parameter delivery when a snapshot is stale or its edited path was withheld', () => {
+    const onTelemetry = vi.fn();
+    const engine = new AudioWorkletEngine({ registry: {}, onTelemetry });
+    engine.node = { port: { postMessage: vi.fn() } };
+    engine.revision = 4;
+    const packet = {type: 'telemetry', revision: 4, token: 3, paramSerial: 1,
+        modules: {seq: {params: {steps: [1, 2]}}}};
+    engine.preparingTopologies = 1;
+    engine.handleMessage(structuredClone(packet));
+    expect(onTelemetry).not.toHaveBeenCalled();
+    expect(engine.node.port.postMessage).toHaveBeenLastCalledWith({type: 'telemetry-ack', token: 3, resyncParams: true});
+    engine.preparingTopologies = 0;
+    engine.pendingParamEdits.set('seq', new Map([['steps[1]', 2]]));
+    engine.handleMessage(structuredClone(packet));
+    expect(onTelemetry).toHaveBeenLastCalledWith({seq: {params: {}}});
+    expect(engine.node.port.postMessage).toHaveBeenLastCalledWith({type: 'telemetry-ack', token: 3, resyncParams: true});
+    engine.handleMessage({...structuredClone(packet), token: 4, paramSerial: 2});
+    expect(onTelemetry).toHaveBeenLastCalledWith(packet.modules);
+    expect(engine.node.port.postMessage).toHaveBeenLastCalledWith({type: 'telemetry-ack', token: 4});
 });

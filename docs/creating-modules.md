@@ -503,7 +503,7 @@ telemetry: {
 }
 ~~~
 
-LEDs synchronize on every snapshot. By default the worklet includes every DSP parameter. To limit snapshot traffic, supply `telemetry.params` with the declared parameter paths changed by your DSP. Use `params: []` when all edits originate in the host. The host still delivers every control and state change to the DSP. Gate Seq uses this setting to keep its pattern and preset memories out of display snapshots.
+LEDs synchronize on every snapshot. The browser receives the initial parameter values and then the paths whose values changed, including in-place edits to nested patch data. By default every DSP parameter is observed. To limit this work, supply `telemetry.params` with the declared parameter paths changed by your DSP. Use `params: []` when all edits originate in the host. The host delivers control and state changes to the DSP immediately. Gate Seq uses this setting to keep its pattern and preset memories out of display snapshots. Explicit saves still receive every declared DSP-owned parameter path.
 
 Fields are structured-cloned and zero-argument methods become snapshot functions on the mirror. History sends the latest entry when its identity changes at a telemetry update; intermediate entries can be skipped. Use it for bounded display history, not lossless capture.
 
@@ -664,6 +664,10 @@ Use these optional primitives instead of copying their mathematics into a module
 | `utils/fft.js` | `createRealFft` | Preallocated Hann-window real FFT calibrated against a voltage reference. Create once, reuse its output buffer, and keep analyzer work bounded. |
 
 All APIs above are exported by `src/js/index.js` for external trusted plugins. The infrastructure-only `utils/color.js` and `utils/nested-access.js` support renderer/theme and validated parameter/port paths; module DSP should not depend on them.
+
+### Native DSP kernels
+
+TAPE Studio and WARM use a compiled scalar kernel for their oversampled nonlinear stages. The worklet prepares the shared program during initialization. Each module gets private stereo state, and restricted hosts use its JavaScript implementation. Compare output against that implementation across sample rates, controls, feedback and reset before moving processing into the kernel. The generator records source and program digests. [Source, build and parity checks](../wasm/dsp-kernels/README.md)
 
 ### Generated Lookup Plans
 

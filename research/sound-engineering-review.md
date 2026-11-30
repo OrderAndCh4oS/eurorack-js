@@ -6,6 +6,27 @@ The rack now has 94 core definitions, including four flagship drum voices and th
 
 The November 28 follow-up contains measurements for HAT, VERB and TAPE, exposure across 34 published patches, and validation of three new instruments and seventeen upgrades. [Upgrade priorities and public listening fixtures](topics/dsp-upgrade-review.md#research-order-and-listening-comparisons) · [Evaluation method for future changes](topics/evaluating-module-sound.md)
 
+## November 30 real-time playback and render parity
+
+The frozen PYRRHIC rack uses 29 modules and 70 cables. In separate seeded renders at 48 kHz and 128 frames, PYRRHIC, Demo – Techno, Test – Stereo Warming Unit and Test – Ensemble VCO each ran for 24 seconds. All 9,216,000 output channel samples matched revision `7fc027d` byte for byte, as did every instrumented module port. The comparison exercised the native stereo effects. Standalone comparisons also exercised 44.1 and 96 kHz, control changes and the JavaScript fallback. [WARM](modules/warm.md) · [TAPE](modules/tape.md) · [ENSEMBLE VCO](modules/ensemble-vco.md) · [COMPLEX VCO](modules/complex-vco.md)
+
+All 34 patches in the frozen November 28 public library export also reproduced their original stereo renders byte for byte. Eight seconds per patch at 48 kHz covered 26,112,000 Float32 channel samples, including the 238-module rack in The Shoebody Bop. [Public patch comparison procedure](experiments/public-rack-comparison.mjs)
+
+The performance changes preserve the existing oversampling filters, oscillator harmonic counts, reverb decay and stereo paths. SHIMMER reuses filter and delay calculations. WARM and TAPE use native oversampling kernels. BD9, CLAP and SNARE PRO skip work after their internal histories have settled and resume on the trigger sample. Steady-state worklet telemetry for PYRRHIC dropped from 5,325 to 2,485 serialized bytes per update. The first update includes the full parameter snapshot and subsequent updates deliver changes, including in-place edits to structured parameters. [SHIMMER](modules/shimmer.md) · [Drum comparison fixture](experiments/drum-resting-profile.mjs) · [Worklet telemetry and profiling](../docs/architecture.md)
+
+After the host’s background container load fell, fresh Chrome 158 sessions on an Apple M2 Max loaded the frozen rack through native WebMCP. The device ran at 48 kHz with 128-frame callbacks and a 2.667 ms deadline. Each 30-second playback window included six zero-duration `perform_controls` calls targeting 16 controls. The original and first two revised runs traced the callback for a separate five seconds. The final revised run traced the full playback window and captured 11,254 callbacks. [WebMCP tool contract](../docs/webmcp.md)
+
+| PYRRHIC run | Callback p95 | Audio time / wall time | Device underrun events | Slowest 16-control call |
+|---|---:|---:|---:|---:|
+| Original `7fc027d` | 2.907 ms | 98.18% | 2,130 | 60.2 ms |
+| Revised, first run | 1.210 ms | 100.003% | 0 | 3.4 ms |
+| Revised, second run | 1.396 ms | 100.001% | 1,131 | 5.6 ms |
+| Revised, full-window trace | 1.235 ms | 100.005% | 0 | 3.4 ms |
+
+All three revised runs met the 1.6 ms callback and 100 ms gesture targets. Animation-frame p95 was 16.7–16.8 ms. Two runs met the zero-underrun target. The second run’s callback trace started after its device measurement, so the cause of those underruns remains undetermined. The final full-window trace peaked at 1.695 ms. A separate Matrix Mixer rack showed all 16 changing knob values during an eased gesture and released all 16 tooltips at completion.
+
+Replacing that live matrix with 30 cascaded SHIMMER instances triggered the overload warning. The first device underrun interval arrived before the worklet’s load estimate. The badge then displayed 106% for the new rack, and an immediate output-level edit completed in 1.5 ms through WebMCP. Restoring the matrix cleared the warning and returned zero underruns in the sampled interval.
+
 ## November 28 flagship drums and desk processors
 
 BD9, CLAP, SNARE PRO and ANVIL take a 0–10 V velocity sample on the trigger edge. An open jack yields 10 V and a patched zero yields a silent fresh strike. On identical patterns the move from 2 to 10 V raised BD9, CLAP and SNARE PRO RMS by 11.3, 14.4 and 12.3 dB. The attack spectra also brightened. In ANVIL a single clock can repeatedly reset a low note before its negative half-cycle. Its DC servo now follows the delivered output continuously through those retriggers. The three compact drum definitions match their pre-suite versions byte for byte. [BD9 tests](../tests/dsp/bd9.test.js) · [CLAP tests](../tests/dsp/clap.test.js) · [SNARE PRO tests](../tests/dsp/snare-pro.test.js) · [ANVIL tests](../tests/dsp/anvil.test.js)

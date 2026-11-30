@@ -33,6 +33,31 @@ describe('cable endpoint dragging', () => {
         vi.restoreAllMocks();
     });
 
+    it('loads cabled modules whose instance IDs contain quotes and backslashes', async () => {
+        document.body.innerHTML = '<div id="rack-container"><div id="rack-row-1"></div></div><svg id="cable-svg"></svg>';
+        const app = new EurorackApp(document);
+        app.cacheElements();
+        await app.host.init();
+        const source = 'voice "one"';
+        const destination = 'speaker\\main';
+        const cable = { fromModule: source, fromPort: 'out1', toModule: destination, toPort: 'L' };
+        await app.loadPatchState({
+            version: 3, plugins: { core: 1 },
+            modules: [{ id: source, type: 'atten', row: 1, index: 0 }, { id: destination, type: 'out', row: 1, index: 1 }],
+            params: { [source]: { offset1: 0.8 }, [destination]: { volume: 0.4 } },
+            cables: [cable], midiMappings: {}
+        });
+
+        const [visual] = app.visualCables;
+        expect(visual.fromEl).toBe(document.getElementById('jack-' + source + '-out1'));
+        expect(visual.toEl).toBe(document.getElementById('jack-' + destination + '-L'));
+        expect(visual.pathEl.parentNode).toBe(app.cableSvg);
+        expect(visual.toEl.classList.contains('connected')).toBe(true);
+        expect(document.getElementById('knob-' + source + '-offset1').dataset.value).toBe('0.8');
+        expect(app.host.serializePatch().cables).toEqual([cable]);
+        await app.host.destroy();
+    });
+
     it('restores an existing cable when its endpoint is only clicked', () => {
         const { app, cable, toEl } = setupCable();
         const remove = vi.spyOn(app, 'removeCable');

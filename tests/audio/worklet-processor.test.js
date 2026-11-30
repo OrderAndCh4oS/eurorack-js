@@ -32,6 +32,63 @@ describe('Eurorack AudioWorkletProcessor', () => {
         return processor;
     }
 
+    it('bounds in-flight UI snapshots and resumes with current values on acknowledgement', () => {
+        const processor = new Processor({processorOptions: {acknowledgeTelemetry: true}});
+        processor.handleMessage({type: 'topology', topology: {revision: 1, plugins: {core: 1},
+            modules: [{id: 'out', type: 'out', params: {volume: 0.2}, pluginId: 'core'}], cables: []}});
+        const outputs = [[new Float32Array(128), new Float32Array(128)]];
+        const render = () => { for (let i = 0; i < 24; i++) processor.process([], outputs); };
+        const packets = () => processor.port.postMessage.mock.calls.map(([p]) => p).filter(p => p.type === 'telemetry');
+        render();
+        expect(packets()).toHaveLength(1);
+        processor.handleMessage({type: 'param', moduleId: 'out', param: 'volume', value: 0.7, serial: 1});
+        processor.handleMessage({type: 'telemetry-ack', token: -1});
+        render();
+        expect(packets()).toHaveLength(1);
+        processor.handleMessage({type: 'telemetry-ack', token: packets()[0].token});
+        render();
+        expect(packets()).toHaveLength(2);
+        expect(packets()[1]).toMatchObject({paramSerial: 1, modules: {out: {params: {volume: 0.7}}}});
+    });
+
+    it('publishes load only after a complete sampling window from the active revision', () => {
+        const processor = new Processor();
+        const output = [[new Float32Array(128), new Float32Array(128)]];
+        const activate = revision => processor.activateTopology({ revision, modules: [], cables: [] });
+        const render = blocks => { for (let i = 0; i < blocks; i++) processor.process([], output); };
+        const reports = () => processor.port.postMessage.mock.calls.map(([message]) => message)
+            .filter(message => message.type === 'render-load');
+        let now = 0;
+        let sampleCostMs = 0.25;
+        const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += sampleCostMs));
+        try {
+            activate(1);
+            render(383);
+            expect(reports()).toEqual([]);
+            activate(2);
+            sampleCostMs = 2;
+            render(383);
+            expect(reports()).toEqual([]);
+            render(1);
+            expect(reports()).toEqual([{ type: 'render-load', revision: 2, percent: 75 }]);
+        } finally {
+            clock.mockRestore();
+        }
+    });
+
+    it('validates an entire control tick before applying parameters and MIDI', () => {
+        const processor = outputCaptureFixture();
+        const level = {type: 'param', moduleId: 'first', param: 'volume', value: 0.2, serial: 1};
+        const cc = {type: 'midi', data: [176, 7, 99], audioTime: 0};
+        processor.handleMessage({type: 'controls-batch', updates: [level, cc, {...level, param: 'missing'}]});
+        expect(processor.modules.first.instance.params.volume).toBe(0.5);
+        expect(processor.midi.getCCValue(0, 7)).toBe(0);
+        processor.handleMessage({type: 'controls-batch', updates: [level, cc, {...level, value: 0.8, serial: 2}]});
+        expect(processor.modules.first.instance.params.volume).toBe(0.8);
+        expect(processor.paramSerial).toBe(2);
+        expect(processor.midi.getCCValue(0, 7)).toBe(99);
+    });
+
     function beginCapture(processor, frames = 257, overrides = {}) {
         const message = {type: 'capture-output', requestId: 21, frames, revision: 1,
             left: new Float32Array(frames), right: new Float32Array(frames), ...overrides};
@@ -256,6 +313,73 @@ describe('Eurorack AudioWorkletProcessor', () => {
         expect(Math.max(...outputs[0][1].map(Math.abs))).toBeLessThanOrEqual(1);
         expect(sink.leds.L).toBe(1);
         expect(sink.leds.R).toBe(0.5);
+    });
+
+    it.each([false, true])('keeps an unchanged feedback loop across live edits (Octo %s)', octo => {
+        const processor = new Processor();
+        const bus = [[new Float32Array(128), new Float32Array(128)]];
+        const spec = (id, type) => ({ id, type, pluginId: 'core', params: {} });
+        const wire = (fromModule, fromPort, toModule, toPort) => ({ fromModule, fromPort, toModule, toPort });
+        const modules = [spec('hold', 'atten')];
+        const loop = octo ? [
+            wire('hold', 'out1', 'send', 'in1'), wire('send', 'link', 'receive', 'link'),
+            wire('receive', 'out1', 'hold', 'in1')
+        ] : [wire('hold', 'out1', 'hold', 'in1')];
+        if (octo) modules.push(spec('send', 'octo-send'), spec('receive', 'octo-receive'));
+        function activate(revision, cables, replace = false) {
+            processor.activateTopology({ revision, plugins: { core: 1 }, modules, cables }, { replace });
+        }
+        function render(expected) {
+            processor.process([], bus);
+            expect(new Set(processor.modules.hold.instance.outputs.out1)).toEqual(new Set([expected]));
+        }
+        activate(1, loop);
+        const hold = processor.modules.hold.instance;
+        hold.params.offset1 = 0.6;
+        render(1);
+        hold.params.offset1 = 0.5;
+        render(1);
+
+        modules.push(spec('meter', 'db'));
+        activate(2, loop);
+        expect(processor.modules.hold.instance).toBe(hold);
+        render(1);
+        if (octo) {
+            // The local receive jack stays occupied, but its lane now carries a different producer.
+            activate(3, [wire('hold', 'out2', 'send', 'in1'), ...loop.slice(1)]);
+            render(0);
+        }
+        activate(4, loop, true);
+        render(0);
+    });
+
+    it('does not disconnect an old indexed input on a replacement with the same instance ID', () => {
+        const processor = new Processor();
+        const indexed = {
+            id: 'indexed-test-input', ui: { inputs: [{ id: 'cv0', port: 'cv[0]', signal: 'cv' }] },
+            createDSP: ({ bufferSize }) => ({
+                params: {}, leds: {}, inputs: { cv: [new Float32Array(bufferSize)] }, outputs: {}, process() {}
+            })
+        };
+        globalThis.registerEurorackWorkletPlugin({
+            id: 'indexed-input-test', apiVersion: 1, patchVersion: 1, modules: new Map([[indexed.id, indexed]])
+        });
+        const source = { id: 'dc', type: 'atten', pluginId: 'core', params: { offset1: 1 } };
+        const old = { id: 'target', type: indexed.id, pluginId: 'indexed-input-test' };
+        const cable = { fromModule: 'dc', fromPort: 'out1', toModule: 'target', toPort: 'cv[0]' };
+        processor.activateTopology({
+            revision: 1, plugins: { core: 1, 'indexed-input-test': 1 }, modules: [source, old], cables: [cable]
+        });
+        const bus = [[new Float32Array(128), new Float32Array(128)]];
+        processor.process([], bus);
+        expect(processor.modules.target.instance.inputs.cv[0][0]).toBe(5);
+        const replacement = { id: 'target', type: 'out', pluginId: 'core', params: { volume: 1 } };
+        processor.activateTopology({
+            revision: 2, plugins: { core: 1 }, modules: [source, replacement], cables: [{ ...cable, toPort: 'L' }]
+        }, { replace: true });
+        processor.process([], bus);
+        expect(bus[0][0][0]).toBe(1);
+        expect(processor.lastTopology.revision).toBe(2);
     });
 
     it('rewires Octo trunks atomically and switches normals only when the local lead changes', () => {
@@ -708,4 +832,69 @@ describe('Eurorack AudioWorkletProcessor', () => {
         });
     });
 
+});
+
+describe('periodic parameter changes', () => {
+    it('retains in-place nested edits, re-synchronizes discarded packets and sends complete capture parameters', () => {
+        const processor = new Processor({ processorOptions: { acknowledgeTelemetry: true } });
+        const topology = { revision: 1, plugins: { core: 1 }, modules: [
+            { id: 'seq', type: 'prob-seq', pluginId: 'core', params: {} }
+        ], cables: [] };
+        processor.activateTopology(topology);
+        const outputs = [[new Float32Array(128), new Float32Array(128)]];
+        function next() {
+            processor.telemetryFrames = 48000;
+            processor.process([], outputs);
+            return structuredClone(processor.port.postMessage.mock.calls.at(-1)[0]);
+        }
+        const ack = (packet, resyncParams = false) => processor.handleMessage({
+            type: 'telemetry-ack', token: packet.token, resyncParams
+        });
+        const first = next();
+        const initial = first.modules.seq.params;
+        expect(initial.steps).toHaveLength(8);
+        ack(first);
+        const quiet = next();
+        expect(quiet.modules.seq.params).toEqual({});
+        expect(quiet.modules.seq.fields.activeLength).toBeDefined();
+        ack(quiet);
+        const module = processor.modules.seq;
+        module.instance.params.steps[2].probability = 42;
+        const edited = next();
+        expect(Object.keys(edited.modules.seq.params)).toEqual(['steps']);
+        expect(edited.modules.seq.params.steps[2].probability).toBe(42);
+        expect(initial.steps[2].probability).not.toBe(42);
+        ack(edited, true);
+        const retried = next();
+        expect(retried.modules.seq.params).toEqual(module.instance.params);
+        ack(retried);
+        module.instance.params.steps = structuredClone(module.instance.params.steps);
+        const unchanged = next();
+        expect(unchanged.modules.seq.params).toEqual({});
+        ack(unchanged);
+        processor.activateTopology({ ...topology, revision: 2 });
+        const fresh = next();
+        expect(fresh.modules.seq.params).toEqual(module.instance.params);
+        // Capture must send the selected runtime state even with a periodic packet outstanding.
+        processor.modules.seq.def = { ...module.def, telemetry: { ...module.def.telemetry, params: ['steps'] } };
+        processor.handleMessage({type: 'capture-runtime', requestId: 41});
+        const [capture] = processor.port.postMessage.mock.calls.at(-2);
+        expect(capture.token).toBeNull();
+        expect(capture.modules.seq.params.steps[2].probability).toBe(42);
+    });
+});
+
+it('sends complete periodic parameters to direct worklet clients that do not acknowledge snapshots', () => {
+    const processor = new Processor();
+    processor.activateTopology({revision: 1, plugins: {core: 1}, cables: [], modules: [
+        {id: 'seq', type: 'prob-seq', pluginId: 'core', params: {}}
+    ]});
+    const outputs = [[new Float32Array(128), new Float32Array(128)]];
+    for (let i = 0; i < 2; i++) {
+        processor.telemetryFrames = 48000;
+        processor.process([], outputs);
+        const [packet] = processor.port.postMessage.mock.calls.at(-1);
+        expect(packet.token).toBeNull();
+        expect(packet.modules.seq.params.steps).toHaveLength(8);
+    }
 });

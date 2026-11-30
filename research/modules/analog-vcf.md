@@ -71,3 +71,17 @@ Run `node research/experiments/analog-filter-comparison.mjs DIRECTORY` to export
 ## Panel layout review
 
 Use 6 HP. Give Cutoff a centered row above two pairs of 28 px knobs. Group the jacks into three horizontal rows for stereo input, cutoff/resonance/drive modulation and stereo output.
+
+## 2026-11-30 stereo filter processing
+
+### Implementation Plan
+
+PYRRHIC drives a true-stereo low-pass SEM and mono-normalled Ladder at 48 kHz. The stereo solver repeats gain and damping preparation in both channels and substeps. Compare exact shared coefficients and stable numerical evaluation of the same nonlinear transfers against the released implementation. Retain four oversamples at 48 kHz, two at 96 kHz, both SEM Newton corrections, independent channel state and complete FIR histories on right-jack transitions. Lower oversampling previously raised the 10 kHz SEM folding product to −38.0 dBc and is unsuitable for this CPU work.
+
+Capture released stereo output with independent 3 V input signals, audio-rate cutoff/drive/resonance changes and switched responses across all modes. Compare output to the reference across 44.1, 48 and 96 kHz, and exercise the retained folding, self-oscillation, normalization, reset and rail regressions. Time the full 48 kHz/128-frame callback with both inputs physically connected and repeat with the mono Ladder. Keep the saved patch contract and front panel intact. [Filter measurements](#dsp-audit-2026-11-28) · [Evaluation method](../topics/evaluating-module-sound.md)
+
+### Results
+
+The two sides now share the host-sample gain, feedback coefficient and SEM denominator. The SEM Newton step cancels its common rational denominator before division. It can finish after the first correction when another correction could change the high-pass output by less than 10⁻¹⁶ in exact arithmetic. The scalar residual has a slope of at least one and its second derivative has magnitude below twice the integrator coefficient. The original cutoff map, saturation functions, FIRs, ladder iteration and both independent stereo histories remain in use. An alternative cutoff exponential caused microvolt differences over long high-feedback Diode passages and was discarded. [Control coherence, response and alias regressions](../../tests/dsp/analog-vcf.test.js)
+
+At each of 44.1, 48 and 96 kHz, the released and optimized implementations produced identical stereo float32 output for 1,400 × 128 frames per topology. The comparison included cutoff, resonance and drive CV, a changing SEM response, distinct left/right tones and excursions into silence. The strict voltage matrix passed all 84 scenarios. At 48 kHz on an M2 Max with Node 22, 18 alternating batches of 64 calls after 300 warm-up calls measured mean thread CPU of 352→309 µs for the stereo SEM at PYRRHIC settings. Both implementations used the same shared halfband. Mono Ladder means of 396→402 µs and medians of 320→314 µs varied in both directions under contention. The measured filter gain belongs to the stereo SEM.

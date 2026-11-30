@@ -11,6 +11,7 @@ import { LocalPatchStore } from '../patches/local-patch-store.js';
 import { LocalModuleStore } from '../local-modules/store.js';
 import { LocalModuleRuntime } from '../local-modules/runtime.js';
 import { parsePatchLocation } from '../patches/cloud-client.js';
+import { getRackCloud } from './patch-preload.js';
 import { createCablePath, getJackCenter, indexCableJacks } from '../cables/cable-manager.js';
 import { createMidiManager } from '../midi/midi-manager.js';
 import { cleanupRenderedModule, renderModule, syncParamToModuleUI, updateModuleLEDs } from '../ui/renderer.js';
@@ -188,8 +189,9 @@ export function parseImportedPatchJson(json, { suggestedName = '' } = {}) {
 }
 
 export class EurorackApp {
-    constructor(documentRef = document) {
+    constructor(documentRef = document, cloud) {
         this.document = documentRef;
+        this.cloud = cloud;
         this.host = createRackHost({
             registry: pluginRegistry,
             state: new RackState(),
@@ -1142,7 +1144,7 @@ export class EurorackApp {
 
     initPatchBank() {
         if (this.document.getElementById('patchLibrary')) {
-            this.patchLibrary = new PatchLibrary({ app: this, local: this.localPatches }).init();
+            this.patchLibrary = new PatchLibrary({ app: this, local: this.localPatches, cloud: this.cloud }).init();
         }
     }
 
@@ -1480,14 +1482,14 @@ export class EurorackApp {
 }
 
 export async function initApp() {
-    const app = new EurorackApp();
+    const app = new EurorackApp(document, getRackCloud());
     await app.init();
     window.eurorackApp = app;
     return app;
 }
 
-if (typeof document !== 'undefined' && document.getElementById('rack-row-1')) {
-    document.addEventListener('DOMContentLoaded', () => {
-        initApp();
-    });
+// The async entry follows the rack markup, so unrelated deferred scripts
+// (including analytics) need not finish before the instrument can open.
+if (typeof document !== 'undefined' && document.getElementById('rackBootstrap')?.src === import.meta.url) {
+    void initApp();
 }

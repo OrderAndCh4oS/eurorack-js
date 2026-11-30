@@ -102,6 +102,7 @@ body.rack-player #rack-container {
 .rack-player #cable-svg .cable { opacity: 1; }
 .rack-player #rack-container:not(:has(.rack-row .module)) { overflow-y: auto; }
 .rack-player #rack-container:not(:has(.rack-row .module)) #rackStage { display: none; }
+.rack-player #rack-container:has(#savedPatchLoadStatus[hidden]) #rackStage { display: block; }
 .rack-player #rack-container:not(:has(.rack-row .module)) #playerPatchChoices {
     display: block;
     flex: none;

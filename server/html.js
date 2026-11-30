@@ -1,9 +1,10 @@
 import { patchHead } from '../src/js/patches/page-metadata.js';
+import { rackModulePreloadTag } from './rack-assets.js';
 export { patchHead };
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function patchHtml(patch, baseUrl, patchId, status) {
+export function patchHtml(patch, baseUrl, patchId, status, rackAssets) {
     const publicPatch = patch?.visibility === 'public' ? patch : null;
     const canonical = `${baseUrl}/patches/${patchId}`;
     const copiedFrom = publicPatch?.provenance?.parentCreatorName && patch.provenance.parentCreatorName !== patch.provenance.originalCreatorName ? ` · Copied from ${escape(patch.provenance.parentCreatorName)}` : '';
@@ -12,6 +13,7 @@ export function patchHtml(patch, baseUrl, patchId, status) {
     return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${patchHead(patch, baseUrl, patchId)}
+${rackModulePreloadTag(rackAssets)}
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="stylesheet" href="/industrial-theme.css">

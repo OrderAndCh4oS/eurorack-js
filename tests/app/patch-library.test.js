@@ -26,6 +26,56 @@ beforeEach(() => {
 });
 
 describe('patch library coordination', () => {
+    it('opens the saved rack while configuration and account discovery are pending', async () => {
+        const { app, cloud, library } = setup(); const config = deferred(), session = deferred();
+        window.history.replaceState(null, '', `/patches/${id}`);
+        cloud.configuration.mockReturnValue(config.promise); cloud.me.mockReturnValue(session.promise);
+        cloud.get.mockResolvedValue({ id, name: 'Owner rack', visibility: 'private', canEdit: true, state: state() });
+        library.ready = library.initializeCloud();
+        const opening = library.loadLocation();
+        await vi.waitFor(() => expect(app.loadPatchState).toHaveBeenCalledOnce());
+        expect(await opening).toBe(true);
+        expect(library.active.canEdit).toBe(true);
+        config.resolve({ enabled: true }); session.resolve({ user: { id: 'alice', name: 'Alice' } });
+        await library.ready;
+        expect(library.active.id).toBe(id);
+        expect(cloud.get).toHaveBeenCalledOnce();
+    });
+    it('reveals the saved route error and sign-in action on an unauthorized private link', async () => {
+        const { cloud, library } = setup();
+        window.history.replaceState(null, '', `/patches/${id}`);
+        library.surface.dataset.serverPatch = id;
+        document.body.insertAdjacentHTML('beforeend', '<p id="savedPatchLoadStatus" hidden></p>');
+        cloud.get.mockRejectedValue(Object.assign(new Error('Unavailable'), { status: 404 }));
+        const config = deferred();
+        cloud.configuration.mockReturnValue(config.promise);
+        library.ready = library.initializeCloud();
+        const opening = library.loadLocation();
+        const status = document.getElementById('savedPatchLoadStatus');
+        expect(status.hidden).toBe(true);
+        config.resolve({ enabled: true, authEnabled: true });
+        expect(await opening).toBe(false);
+        expect(status.hidden).toBe(false);
+        expect(status.querySelector('button').textContent).toBe('Sign in');
+        expect(status.querySelector('a').href).toBe(window.location.href);
+    });
+    it('keeps the first saved read during initial sign-in discovery and rejects it after an account switch', async () => {
+        const { app, cloud, library } = setup(); const record = deferred();
+        window.history.replaceState(null, '', `/patches/${id}`);
+        cloud.get.mockReturnValue(record.promise);
+        cloud.configuration.mockResolvedValue({ enabled: true }); cloud.me.mockResolvedValue({ user: { id: 'alice' } });
+        library.ready = library.initializeCloud();
+        const opening = library.loadLocation();
+        await library.ready;
+        expect(cloud.get).toHaveBeenCalledOnce();
+        expect(cloud.cancel).not.toHaveBeenCalled();
+        cloud.me.mockResolvedValue({ user: { id: 'bob' } });
+        await library.refreshSession();
+        expect(cloud.cancel).toHaveBeenCalledOnce();
+        record.resolve({ id, name: 'Alice rack', visibility: 'private', canEdit: true, state: state() });
+        expect(await opening).toBe(false);
+        expect(app.loadPatchState).not.toHaveBeenCalled();
+    });
     it('adopts a query typed into the server form before the interactive directory starts', async () => {
         window.history.replaceState(null, '', '/patches/modules');
         const { library } = setup();
@@ -201,7 +251,7 @@ describe('patch library coordination', () => {
         window.history.replaceState(null, '', location);
         cloud.get.mockResolvedValue({ id, name: 'Saved rack', state: state(), visibility: 'public' });
         expect(await library.loadLocation()).toBe(true);
-        expect(cloud.get).toHaveBeenCalledWith(id);
+        expect(cloud.get).toHaveBeenCalledWith(id, undefined);
         expect(library.active.id).toBe(id);
         expect(document.title).toBe('Saved rack · Eurorack');
         expect(window.location.pathname).toBe(`/patches/${id}`);
@@ -336,7 +386,7 @@ describe('patch library coordination', () => {
         expect(await library.restoreDraft()).toBe(false);
         expect(app.loadPatchState).not.toHaveBeenCalled();
         expect(await library.loadLocation()).toBe(true);
-        expect(cloud.get.mock.calls).toEqual([[id]]);
+        expect(cloud.get.mock.calls.map(([patchId]) => patchId)).toEqual([id]);
         expect(library.active.id).toBe(id);
         expect(sessionStorage.getItem(DRAFT_KEY)).toBe(draft);
 
@@ -373,6 +423,28 @@ describe('patch library coordination', () => {
         await library.replaceState(state(), { source: 'test', name: 'New rack' });
         pending.resolve({ id, name: 'Recovered', state: state() }); await Promise.resolve(); await Promise.resolve();
         expect(library.active.name).toBe('New rack');
+    });
+    it('reuses the direct-link read for a matching dirty draft without replacing edits', async () => {
+        const { app, library } = setup();
+        window.history.replaceState(null, '', `/patches/${id}`);
+        library.surface.dataset.serverPatch = id;
+        const edited = { ...state(), midiMappings: { retained: {} } };
+        sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ state: edited, baseline: JSON.stringify(state()),
+            name: 'Local edits', active: { source: 'cloud', id }, createdAt: Date.now() }));
+        const record = { id, name: 'Saved rack', canEdit: true, visibility: 'private', state: state() };
+        const fetch = vi.fn(async () => ({ ok: true, json: async () => record }));
+        library.cloud = new CloudClient({ fetch });
+        library.cloud.preloadPatch(window.location);
+        const session = deferred();
+        library.ready = session.promise;
+        expect(await library.restoreDraft()).toBe(true);
+        expect(app.host.serializePatch()).toEqual(edited);
+        expect(library.active).toBe(null);
+        session.resolve();
+        await vi.waitFor(() => expect(library.active?.id).toBe(id));
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(app.host.serializePatch()).toEqual(edited);
+        expect(library.isDirty()).toBe(true);
     });
     it('keeps the latest public search when responses arrive out of order', async () => {
         const { cloud, library } = setup(); library.config.enabled = true; const old = deferred(), latest = deferred();

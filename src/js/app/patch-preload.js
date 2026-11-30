@@ -1,0 +1,20 @@
+import { CloudClient } from '../patches/cloud-client.js';
+import { setupPatchCardPreload } from '../patches/patch-card-preload.js';
+
+// A direct link and its eventual editor share one credentialed read. On the
+// catalogue the same client owns the reads started by the visible patch cards.
+let cloud;
+export function getRackCloud() {
+    return cloud ??= new CloudClient();
+}
+
+if (typeof document !== 'undefined' && document.getElementById('patchPreload')) {
+    const client = getRackCloud();
+    client.preloadPatch(window.location);
+    const watchCards = () => {
+        const surface = document.getElementById('patchLibrary');
+        if (surface) setupPatchCardPreload(surface, client);
+    };
+    if (document.getElementById('patchLibrary')) watchCards();
+    else document.addEventListener('DOMContentLoaded', watchCards, { once: true });
+}

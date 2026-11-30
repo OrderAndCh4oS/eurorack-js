@@ -4,6 +4,111 @@ import { CloudClient } from '../../src/js/patches/cloud-client.js';
 const response = (status, data = { patches: [], nextCursor: null }) => ({ status, ok: status < 400, json: async () => data });
 afterEach(() => { vi.useRealTimers(); });
 
+describe('saved URL startup reads', () => {
+    const id = '01K00000000000000000000000';
+    it('hands the single credentialed full-state request to its first consumer only', async () => {
+        const record = { id, visibility: 'private', canEdit: true, state: { modules: [] } };
+        const fetch = vi.fn(async () => response(200, record));
+        const cloud = new CloudClient({ fetch });
+        cloud.preloadPatch(new URL('/patches/' + id, 'https://rack.example'));
+        cloud.preloadPatch(new URL('/#saved=' + id, 'https://rack.example'));
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(fetch.mock.calls[0]).toEqual(['/api/patches/' + id, expect.objectContaining({ credentials: 'same-origin', cache: 'no-store' })]);
+        await expect(cloud.get(id)).resolves.toEqual(record);
+        expect(fetch).toHaveBeenCalledOnce();
+        await cloud.get(id);
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+    it('ignores unrelated routes and drops the saved response on account invalidation', async () => {
+        const fetch = vi.fn().mockResolvedValueOnce(response(200, { visibility: 'private' })).mockResolvedValueOnce(response(404));
+        const cloud = new CloudClient({ fetch });
+        for (const path of ['/', '/patches', '/patches/modules', '/patches/invalid', '/patches/' + id + '?view=details', '/patches/' + id + '#saved=' + id]) {
+            cloud.preloadPatch(new URL(path, 'https://rack.example'));
+        }
+        expect(fetch).not.toHaveBeenCalled();
+        cloud.preloadPatch(new URL('/patches/' + id, 'https://rack.example'));
+        await vi.waitFor(() => expect(cloud.pending.size).toBe(0));
+        cloud.cancel();
+        await expect(cloud.get(id)).rejects.toMatchObject({ status: 404 });
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('catalogue patch preloads', () => {
+    const id = '01K00000000000000000000000';
+    it('promotes an in-flight read and protects it when the gallery closes', async () => {
+        const record = { id, revision: 3, canEdit: true, visibility: 'private' };
+        let finish;
+        const fetch = vi.fn(() => new Promise(resolve => { finish = () => resolve(response(200, record)); }));
+        const cloud = new CloudClient({ fetch });
+        cloud.preloadPatchId(id, 3);
+        cloud.preloadPatchId(id, 3);
+        const a = cloud.get(id, 3), b = cloud.get(id);
+        cloud.discardPreloadedPatch();
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'same-origin', cache: 'no-store', priority: 'low' });
+        expect(fetch.mock.calls[0][1].signal.aborted).toBe(false);
+        finish();
+        expect(await a).toEqual(record); expect(await b).toEqual(record);
+    });
+    it.each(['expired', 'revision', 'account', 'visibility', 'list'])('drops a speculative state after %s changes', async kind => {
+        vi.useFakeTimers();
+        const fetch = vi.fn(async () => response(200, { revision: 1 }));
+        const cloud = new CloudClient({ fetch });
+        cloud.preloadPatchId(id, 1);
+        await vi.advanceTimersByTimeAsync(0);
+        if (kind === 'expired') await vi.advanceTimersByTimeAsync(15001);
+        if (kind === 'account') cloud.cancel();
+        if (kind === 'visibility') await cloud.visibility(id, { visibility: 'private' });
+        if (kind === 'list') cloud.reconcilePatchList([]);
+        fetch.mockResolvedValue(response(404));
+        await expect(cloud.get(id, kind === 'revision' ? 2 : 1)).rejects.toMatchObject({ status: 404 });
+        expect(fetch.mock.calls.filter(([, options]) => options.method === 'GET')).toHaveLength(2);
+    });
+    it('advances focused cards ahead of the row queue; opening bypasses two busy background slots', async () => {
+        const finish = new Map();
+        const fetch = vi.fn((url, { signal }) => new Promise((resolve, reject) => {
+            finish.set(url, () => resolve(response(200, { id: url.split('/').pop() })));
+            signal.addEventListener('abort', () => reject(signal.reason));
+        }));
+        const cloud = new CloudClient({ fetch });
+        cloud.preloadPatchId('../me');
+        const ids = Array.from({ length: 8 }, (_, i) => id.slice(0, -1) + i);
+        const api = n => '/api/patches/' + ids[n];
+        for (const n of [0, 1, 2, 3, 4, 5, 6]) cloud.preloadPatchId(ids[n], 1);
+        expect(fetch.mock.calls.map(([url]) => url)).toEqual([api(0), api(1)]);
+        cloud.preloadPatchId(ids[6], 1, 'intent');
+        finish.get(api(0))();
+        await vi.waitFor(() => expect(fetch.mock.calls.map(([url]) => url)).toEqual([api(0), api(1), api(6)]));
+        const opening = cloud.get(ids[4], 1);
+        expect(fetch.mock.calls[3]).toEqual([api(4), expect.objectContaining({ priority: 'high' })]);
+        cloud.discardPreloadedPatch();
+        expect(fetch.mock.calls.map(([, { signal }]) => signal.aborted)).toEqual([false, true, true, false]);
+        finish.get(api(4))();
+        await expect(opening).resolves.toEqual({ id: ids[4] });
+        expect(fetch).toHaveBeenCalledTimes(4);
+    });
+    it('retains at most a catalogue page and cancels queued work before a later account can run it', async () => {
+        const fetch = vi.fn((url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))));
+        const cloud = new CloudClient({ fetch });
+        for (let i = 0; i < 32; i++) cloud.preloadPatchId(id.slice(0, -2) + String(i).padStart(2, '0'));
+        expect(cloud.patchPreloads.size).toBe(24);
+        cloud.cancel();
+        await vi.waitFor(() => expect(cloud.pending.size).toBe(0));
+        expect(cloud.patchPreloads.size).toBe(0);
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+    it('retries a failed background read only when the user opens its rack', async () => {
+        const fetch = vi.fn().mockResolvedValueOnce(response(503)).mockResolvedValueOnce(response(200, { id }));
+        const cloud = new CloudClient({ fetch });
+        cloud.preloadPatchId(id, 1);
+        await vi.waitFor(() => expect(cloud.pending.size).toBe(0));
+        expect(fetch).toHaveBeenCalledOnce();
+        await expect(cloud.get(id)).resolves.toEqual({ id });
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+});
+
 describe('safe cloud read retries', () => {
     it('retries transient reads sequentially with the exact filters and cursor', async () => {
         vi.useFakeTimers();

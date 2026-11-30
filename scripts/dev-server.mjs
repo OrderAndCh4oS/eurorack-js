@@ -48,7 +48,7 @@ createServer(async (incoming, outgoing) => {
                 ? path + '.html' : decodeURIComponent(path);
         const file = resolve(root, `.${pathname}`);
         if (!file.startsWith(`${resolve(root)}${sep}`) || !(await stat(file)).isFile()) { outgoing.writeHead(404); outgoing.end(); return; }
-        const cacheControl = /^\/fonts\/[^/]+\.[a-f0-9]{8}\.woff2$/.test(pathname) || /^\/patch-previews\/(?:introduction\/)?[a-f0-9]{64}\.webp$/.test(pathname) || /^\/social-cards\/[a-f0-9]{64}\.png$/.test(pathname) || /^\/wasm\/audio-analysis\/audio-analysis-[a-f0-9]{64}\.(?:wasm|js)$/.test(pathname)
+        const cacheControl = /^\/js\/app\/(?:rack|patch-start|modules|processor)-[a-f0-9]{16}\.js$/.test(pathname) || /^\/fonts\/[^/]+\.[a-f0-9]{8}\.woff2$/.test(pathname) || /^\/patch-previews\/(?:introduction\/)?[a-f0-9]{64}\.webp$/.test(pathname) || /^\/social-cards\/[a-f0-9]{64}\.png$/.test(pathname) || /^\/wasm\/audio-analysis\/audio-analysis-[a-f0-9]{64}\.(?:wasm|js)$/.test(pathname)
             ? 'public, max-age=31536000, immutable' : 'no-store';
         outgoing.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': cacheControl, 'X-Content-Type-Options': 'nosniff' });
         outgoing.end(incoming.method === 'HEAD' ? undefined : await readFile(file));

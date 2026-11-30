@@ -7,7 +7,8 @@ body {
     --library-toolbar: 38px;
 }
 [hidden] { display: none !important; }
-#savedPatchLoadStatus { padding: 12px; color: var(--factory-ink); font-size: 13px; }
+#rack-container:has(#savedPatchLoadStatus:not([hidden])) { position: relative; }
+#savedPatchLoadStatus { position: absolute; z-index: 1; margin: 0; padding: 12px; background: var(--library-paper); border: 2px solid var(--library-line); color: var(--library-ink); font-size: 13px; }
 #savedPatchLoadStatus a { color: inherit; }
 #rackView:has(#savedPatchLoadStatus) #playerPatchChoices { display: none; }
 .patch-navigation, .patch-library, .patch-dialog, .patch-notice { color: var(--library-ink); background: var(--library-paper); font-size: 13px; line-height: 1.4; font-family: inherit; }

@@ -34,7 +34,7 @@
         {:else if page.patches.length}
             <div class="patch-grid">
                 {#each page.patches as patch}
-                    <article class="patch-entry">
+                    <article class="patch-entry" data-patch-source="cloud" data-patch-id={patch.id} data-patch-revision={patch.revision}>
                         {#if patch.images?.thumbnail}
                             <a class="patch-preview-frame" href={'/patches/' + patch.id} aria-label={'Open ' + patch.name} tabindex="-1">
                                 <img src={patch.images.thumbnail} data-dark-srcset={patch.images.dark?.thumbnail} alt={'Rack for ' + patch.name} loading="lazy" decoding="async" />

@@ -1,3 +1,5 @@
+export const playerMediaQuery = '(max-width: 760px), (pointer: coarse)';
+
 // Fit the live panels and their cables together without changing the patch layout.
 export class RackPlayer {
     constructor(app) {
@@ -9,7 +11,7 @@ export class RackPlayer {
 
     bind() {
         const doc = this.app.document;
-        const media = doc.defaultView?.matchMedia?.('(max-width: 760px), (pointer: coarse)');
+        const media = doc.defaultView?.matchMedia?.(playerMediaQuery);
         if (!this.stage || !media) return;
 
         // A pad can still own pointer capture when the editor switches to playback.

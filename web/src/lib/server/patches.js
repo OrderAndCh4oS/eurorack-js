@@ -1,15 +1,25 @@
 // The playable rack takes ownership of these same surfaces once its audio UI is ready.
 import { withRackHead } from '../../../../server/rack-page.js';
+import { playerMediaQuery } from '../../../../src/js/ui/rack-player.js';
 
 export function rackHtml(shell, { head, body, origin, view, patchId }) {
-    const marker = patchId ? `data-server-patch="${patchId}"` : `data-server-catalogue="${view}"`;
+    const surface = /(<section id="patchLibrary"[^>]*?) hidden><\/section>/;
+    shell = withRackHead(shell, head).replace('</head>', () =>
+        `<meta name="application-origin" content="${new URL(origin).origin}"></head>`);
+    if (patchId) {
+        // Start on the rack even if downloading the instrument takes several seconds.
+        // Readers without scripting get the same public summary in the initial HTML.
+        return shell.replace(surface, (_, section) => `${section} data-server-patch="${patchId}" hidden>${body}</section>`)
+            .replace('</head>', '<noscript><style>#patchLibrary[data-server-patch] { display: block !important; } #rackView, #toolbar { display: none !important; }</style></noscript></head>')
+            .replace(/<body[^>]*>/, start => `${start}<script>if (matchMedia(${JSON.stringify(playerMediaQuery)}).matches) document.body.classList.add('rack-player');</script>`)
+            .replace('<button id="startButton">▶ Start</button>', '<button id="startButton" disabled>Play</button>')
+            .replace('<div id="rackStage">', '<p id="savedPatchLoadStatus" role="status">Loading rack…</p><div id="rackStage">');
+    }
     if (view) shell = shell.replace('data-patch-view="rack" aria-current="page"', 'data-patch-view="rack"')
         .replace(`data-patch-view="${view}"`, `data-patch-view="${view}" aria-current="page"`);
-    return withRackHead(shell, head)
-        .replace('</head>', () => `<meta name="application-origin" content="${new URL(origin).origin}"></head>`)
+    return shell
         .replace(/<body class="/, '<body class="patch-library-open ')
-        .replace(/(<section id="patchLibrary"[^>]*?) hidden><\/section>/,
-            (_, section) => `${section} ${marker}>${body}</section>`)
+        .replace(surface, (_, section) => `${section} data-server-catalogue="${view}">${body}</section>`)
         .replace('id="rackView">', 'id="rackView" hidden>');
 }
 

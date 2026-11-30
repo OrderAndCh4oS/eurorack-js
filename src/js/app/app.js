@@ -733,7 +733,8 @@ export class EurorackApp {
         const playing = !!this.host.engine;
         this.startButton.textContent = playing ? 'Stop' : this.inPlayerView ? 'Play' : '▶ Start';
         this.startButton.classList.toggle('active', playing);
-        this.startButton.disabled = this.audioTransitionPending || (this.inPlayerView && !playing && !this.state.modules.size);
+        this.startButton.disabled = this.audioTransitionPending || !!this.document.getElementById('savedPatchLoadStatus') ||
+            (this.inPlayerView && !playing && !this.state.modules.size);
     }
 
     async toggleAudio() {

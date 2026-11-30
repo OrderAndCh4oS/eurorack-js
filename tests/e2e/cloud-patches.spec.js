@@ -81,6 +81,33 @@ test('two users publish, like, fork, resave and revoke public image access', asy
         expect(html).toContain('property="og:image"'); expect(html).not.toContain('fixture-alice');
         const sitemapLink = `<loc>${siteOrigin}/patches/${original.id}</loc>`;
         expect(await (await anonymous.request.get(`${origin}/sitemap-patches.xml`)).text()).toContain(sitemapLink);
+        await test.step('opens the shared rack directly while the instrument starts', async () => {
+            const player = await anonymous.newPage();
+            const bootstrap = Promise.withResolvers();
+            await player.route('**/js/app/app.js', async route => {
+                await bootstrap.promise;
+                await route.continue();
+            });
+            try {
+                const requested = player.waitForRequest('**/js/app/app.js');
+                await player.goto(`${origin}/patches/${original.id}`, { waitUntil: 'commit' });
+                await requested;
+                const rack = player.locator('#rackView');
+                await expect(rack).toBeAttached();
+                await expect(rack).toBeVisible();
+                await expect(rack.locator('#savedPatchLoadStatus')).toBeVisible();
+                await expect(player.locator('#startButton')).toBeDisabled();
+                await expect(player.locator('#patchLibrary')).toBeHidden();
+                await expect(player.getByText('A rack-only sharing test.', { exact: true })).toBeHidden();
+            } finally {
+                bootstrap.resolve();
+            }
+            await pageRackReady(player, original.id);
+            await expect(player.locator('#rackView #module-vco')).toBeVisible();
+            await expect(player.locator('#savedPatchLoadStatus')).toBeHidden();
+            await expect(player.locator('#startButton')).toBeEnabled();
+            await player.close();
+        });
         const reader = await browser.newContext({ baseURL: origin, javaScriptEnabled: false });
         try {
             const listing = await reader.newPage();

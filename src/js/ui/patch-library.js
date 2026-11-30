@@ -344,6 +344,11 @@ export class PatchLibrary {
             this.updatePageMetadata();
         }
         delete this.surface.dataset.serverPatch;
+        const opening = this.document.getElementById('savedPatchLoadStatus');
+        if (opening) {
+            opening.remove();
+            this.app.updateTransport();
+        }
         this.updateDocumentTitle();
         this.document.body.classList.toggle('patch-library-open', view !== 'rack');
         const rack = this.document.getElementById('rackView') || this.document.querySelector('.app-container');
@@ -749,10 +754,24 @@ export class PatchLibrary {
         if (testPatch) return this.open({ ...testPatch, source: 'test', key: testPatch.name }, { history: 'replace' });
         const location = parsePatchLocation(this.window.location.hash, this.window.location.pathname);
         if (location?.source === 'cloud') {
-            await this.ready;
-            if (href !== this.window.location.href) return false;
-            if (!this.config.enabled) throw new Error('Could not open this patch. Try again.');
-            return this.open(location, { history: 'replace' });
+            try {
+                await this.ready;
+                if (href !== this.window.location.href) return false;
+                if (!this.config.enabled) throw new Error('Could not open this patch.');
+                return await this.open(location, { history: 'replace' });
+            } catch (error) {
+                if (href !== this.window.location.href) return false;
+                const status = this.document.getElementById('savedPatchLoadStatus');
+                if (!status || this.surface.dataset.serverPatch !== location.id) throw error;
+                status.textContent = error.status === 404 ? 'Patch unavailable. ' : 'Could not open this patch. ';
+                if (error.status === 404 && !this.user && this.config.authEnabled) {
+                    status.append(this.button('Sign in', () => this.run(() => this.signIn())), ' ');
+                }
+                const retry = element(this.document, 'a', 'Reload rack');
+                retry.href = href;
+                status.append(retry);
+                return false;
+            }
         }
         if (location?.source === 'local') {
             const record = this.local.list().find(patch => patch.id === location.id);
@@ -926,7 +945,16 @@ export class PatchLibrary {
         this.notice('Link copied.');
     }
     storeSignInDraft(intent) {
-        this.window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ state: this.app.host.serializePatch(), name: this.app.getCurrentPatchName(), active: this.active, baseline: this.baseline, intent, createdAt: Date.now() }));
+        // A private saved URL can initiate sign-in before the rack has an active record.
+        let pendingPatchId;
+        if (!this.active) {
+            try {
+                const { pathname, hash } = this.window.location;
+                const target = parsePatchLocation(hash, pathname);
+                if (target?.source === 'cloud') pendingPatchId = target.id;
+            } catch { /* Drafts from invalid links can still be recovered on the rack homepage. */ }
+        }
+        this.window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ state: this.app.host.serializePatch(), name: this.app.getCurrentPatchName(), active: this.active, baseline: this.baseline, pendingPatchId, intent, createdAt: Date.now() }));
     }
     async signIn(intent = null) {
         if (!this.config.enabled) { this.notice('Sign-in is unavailable. Try again later.'); return; }
@@ -955,12 +983,19 @@ export class PatchLibrary {
         if (Date.now() - draft.createdAt > 86400000) return false;
         let target;
         try { target = parsePatchLocation(this.window.location.hash, this.window.location.pathname); } catch { /* Normal route loading reports invalid links. */ }
-        // Signing in from a private saved URL must resume loading that patch,
-        // rather than restore the untouched empty rack shown before sign-in.
-        if (target?.source === 'cloud' && !draft.active && !draft.intent &&
-            draft.state?.modules?.length === 0 && snapshot(draft.state) === draft.baseline) {
-            this.window.sessionStorage.removeItem(DRAFT_KEY);
-            return false;
+        if (target?.source === 'cloud') {
+            const draftId = draft.active?.source === 'cloud' ? draft.active.id : draft.pendingPatchId;
+            // Keep other racks' drafts recoverable, including older drafts saved without a return path.
+            if (draftId && draftId !== target.id) return false;
+            if (!draft.active && draft.state?.modules?.length === 0 && snapshot(draft.state) === draft.baseline) {
+                if (!draft.intent) { this.window.sessionStorage.removeItem(DRAFT_KEY); return false; }
+                if (draftId !== target.id && draft.intent.id !== target.id) return false;
+                if (!await this.loadLocation()) return false;
+                this.window.sessionStorage.removeItem(DRAFT_KEY);
+                if (this.user) await this.resumeSignInIntent(draft.intent);
+                return true;
+            }
+            if (draftId !== target.id) return false;
         }
         await this.app.loadPatchState(draft.state, { managed: true });
         this.setActive(draft.active?.source === 'cloud' ? null : draft.active, draft.baseline);

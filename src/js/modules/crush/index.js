@@ -112,7 +112,8 @@ export default {
                     if (sampleCounter >= rateReduction) {
                         heldSampleL = inputL;
                         heldSampleR = inputR;
-                        sampleCounter = 0;
+                        // Carry the fractional clock phase into the next hold.
+                        sampleCounter -= rateReduction;
                     }
 
                     // Bit depth reduction (quantization)

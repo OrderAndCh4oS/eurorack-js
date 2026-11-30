@@ -1,5 +1,15 @@
 # Bitcrusher Module Research
 
+## Implementation plan for the fractional rate clock, 2026-11-30
+
+At 48 kHz, Rate 0.24 requests a 16.12-sample hold. Revision `8a8a42d` held every value for 17 samples, giving a 2,824 Hz clock. Resetting the counter on every capture discards the fraction that should determine when the next capture falls.
+
+In the CRUSH effect on the main checkout, retain elapsed time in host samples and subtract one smoothed hold period on capture. The existing counter measures samples directly, so whole-number periods retain their exact capture indices. Fractional periods alternate between adjacent integer lengths. Both stereo channels sample together. Keep the rate mapping, 8 ms slew, quantizer, Tone filter, Mix, LED and input normals. This needs one subtraction per capture and no additional buffers. Phase accumulation is the same principle used to realize fractional clock frequencies in digital synthesis. [Analog Devices, *All About Direct Digital Synthesis*, 2004, accessed 2026-11-30](https://www.analog.com/en/resources/analog-dialogue/articles/all-about-direct-digital-synthesis.html)
+
+Use a quantizer-aligned stereo ramp to verify exact capture indices across worklet blocks and after reset. Sweep between fractional settings to check the settled capture cadence. Run the focused CRUSH tests, the strict sample-rate/block-size voltage matrix, and the full test suite. Render the saved public library read-only to measure the change to existing sounds.
+
+In one-second 48 kHz renders, rates 0.24, 0.30 and 0.36 averaged 16.11996, 19.90004 and 23.68016 samples per hold. The requested periods are 16.12, 19.90 and 23.68. Integer capture schedules, stereo alignment and reset passed, along with all 54 strict voltage scenarios. [Timing regressions](../../tests/dsp/crush.test.js)
+
 ## Implementation Plan for the November 2026 correction
 
 Use symmetric rounding at quantizer midpoints in the `crush` effect. Equally loud opposite polarities must reach equally spaced, opposite output codes. At 2 bits test a centered ±1.25 V square at full mix on both channels. Preserve the sample-hold rate, the dry mix, input normals, rails and LED. [ECMAScript `Math.round` tie behavior](https://tc39.es/ecma262/#sec-math.round)
@@ -31,12 +41,12 @@ const quantized = Math.sign(input) * Math.round(Math.abs(input) * levels / 2) / 
 
 ### Sample Rate Reduction
 ```javascript
-// Reduce by factor of N
+// Advance one host sample and capture whenever a hold period has elapsed.
+sampleCounter++;
 if (sampleCounter >= rateReduction) {
     heldSample = input;
-    sampleCounter = 0;
+    sampleCounter -= rateReduction;
 }
-sampleCounter++;
 output = heldSample;
 ```
 
@@ -54,7 +64,7 @@ output = heldSample;
 sampleCounter++;
 if (sampleCounter >= rateReduction) {
     heldSample = input;
-    sampleCounter = 0;
+    sampleCounter -= rateReduction;
 }
 
 // Bit depth reduction

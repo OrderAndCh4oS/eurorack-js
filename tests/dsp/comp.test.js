@@ -644,3 +644,92 @@ it.each(['bypass', 'mix', 'color'])('does not recall a previous bus offset after
     }
     expect(peak).toBeLessThan(1e-6);
 });
+
+describe('bus output overload', () => {
+    it.each([[1, 1], [0, 0], [0, .37], [0, 1]])(
+        'protects both channels after mixing at Bypass %i and Mix %f without an attack delay',
+        (bypass, mix) => {
+            const values = [.0625, .125, 4, 4.49, 4.5, 4.75, 5, 6, 8, 10, 5, NaN, Infinity, 1.25];
+            const d = compModule.createDSP({sampleRate: 48000, bufferSize: values.length});
+            Object.assign(d.params, {color: 1, threshold: 1, ratio: 0, makeup: .4, bypass, mix});
+            d.onInputConnected('inR');
+            d.inputs.inL.set(values);
+            d.inputs.inR.set(values.map(x => -x));
+            d.process();
+            const left = d.outputs.outL, right = d.outputs.outR;
+            for (let i = 0; i < 5; i++) {
+                expect(left[i]).toBe(d.inputs.inL[i]);
+                expect(right[i]).toBe(d.inputs.inR[i]);
+            }
+            expect([...left.subarray(5, 10)]).toEqual([4.7236068, 4.85355339, 4.97434165, 4.99497475, 4.99794660].map(x => expect.closeTo(x, 5)));
+            for (let i = 5; i <= 10; i++) expect(right[i]).toBe(-left[i]);
+            expect(left[5]).toBeLessThan(left[6]);
+            expect(left[6]).toBeLessThan(left[7]);
+            expect(left[7]).toBeLessThan(left[8]);
+            expect(left[8]).toBeLessThan(left[9]);
+            expect(left[10]).toBe(left[6]);
+            expect(Array.from(left.subarray(11))).toEqual([0, 0, 1.25]);
+            expect(d.leds.limit).toBe(1);
+            expect(d.leds.level).toBeCloseTo(left[9] / 5, 6);
+            if (bypass) {
+                expect(d.outputs.gr.every(x => x === 0)).toBe(true);
+                expect(d.outputs.env.every(x => x === 0)).toBe(true);
+            }
+        }
+    );
+
+    it('feeds raw 10 V into both the program and external-sidechain detector', () => {
+        function reduction(volts, external) {
+            const d = compModule.createDSP({sampleRate: 48000, bufferSize: 128});
+            Object.assign(d.params, {mode: 1, color: 1, threshold: 1, makeup: 0, attack: 0, release: 0});
+            d.inputs.inL.fill(external ? 1 : volts);
+            if (external) { d.onInputConnected('sidechain'); d.inputs.sidechain.fill(volts); }
+            runBlocks(d, 50);
+            return d.outputs.gr[127];
+        }
+        for (const port of ['inL', 'inR', 'sidechain']) {
+            expect(compModule.ui.inputs.find(input => input.port === port).voltage).toEqual({min: -10, max: 10, normal: 0});
+        }
+        const expected = (20 * Math.log10(2)) * (1 - 1 / 20) / 3;
+        expect(reduction(5, false)).toBe(0);
+        expect(reduction(10, false)).toBeCloseTo(expected, 5);
+        expect(reduction(10, true)).toBe(reduction(10, false));
+    });
+
+    it('recovers from a sustained hot dry leg without winding up either colored wet servo', () => {
+        const d = compModule.createDSP({sampleRate: 48000, bufferSize: 128});
+        Object.assign(d.params, {color: 2, threshold: 1, ratio: 0, makeup: .4, mix: .1});
+        setProgram(d, 10, -10);
+        runBlocks(d, 375);
+        setProgram(d, 0);
+        runBlocks(d, 60);
+        expect(maxAbs(d.outputs.outL)).toBeLessThan(.001);
+        expect(maxAbs(d.outputs.outR)).toBeLessThan(.001);
+    });
+
+    it('reduces folded power on a 6 V coherent sine while keeping the clean path causal', () => {
+        const n = 8192, bin = 171;
+        const d = compModule.createDSP({sampleRate: 48000, bufferSize: n});
+        Object.assign(d.params, {bypass: 1});
+        for (let i = 0; i < n; i++) d.inputs.inL[i] = 6 * Math.sin(2 * Math.PI * bin * i / n);
+        d.process();
+        function foldedPowerDb(samples) {
+            const energy = samples.reduce((sum, x) => sum + x * x / n, 0);
+            let inBand = 0, fundamental;
+            for (let h = 1; h * bin < n / 2; h++) {
+                let re = 0, im = 0;
+                for (let i = 0; i < n; i++) {
+                    const phase = 2 * Math.PI * bin * h * i / n;
+                    re += samples[i] * Math.cos(phase);
+                    im += samples[i] * Math.sin(phase);
+                }
+                const power = 2 * (re * re + im * im) / (n * n);
+                inBand += power;
+                if (h === 1) fundamental = power;
+            }
+            return 10 * Math.log10((energy - inBand) / fundamental);
+        }
+        const hard = d.inputs.inL.map(x => Math.max(-5, Math.min(5, x)));
+        expect(foldedPowerDb(d.outputs.outL)).toBeLessThan(foldedPowerDb(hard) - 8);
+    });
+});

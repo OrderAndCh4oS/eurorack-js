@@ -75,6 +75,16 @@ export function getGranulitaGrainTiming(
     };
 }
 
+// The delay holds the input plus its feedback. The Schroeder output therefore
+// subtracts the scaled new write from the old delayed value.
+export function processGranulitaDiffuser(stage, input) {
+    const delayed = stage.buffer[stage.index];
+    const write = input + 0.5 * delayed;
+    stage.buffer[stage.index] = write;
+    stage.index = (stage.index + 1) % stage.buffer.length;
+    return delayed - 0.5 * write;
+}
+
 export default {
     id: 'granulita',
     name: 'GRANULITA',
@@ -100,6 +110,7 @@ export default {
         // Remove DC before grains can multiply it in the reverb. The dry path uses the original inputs.
         const biasTracking = -Math.expm1(-2 * Math.PI * 18 / sampleRate);
         const wetInputGain = 1 - biasTracking / 2;
+        const overlapRamp = 1 / Math.max(1, sampleRate * 0.0005);
         let biasL = 0, biasR = 0;
         let frozen = false;
 
@@ -485,7 +496,8 @@ export default {
                     // Process grains
                     let grainOutL = 0;
                     let grainOutR = 0;
-                    let activeGrains = 0;
+                    let overlap = 0;
+                    let windowSum = 0;
 
                     for (const grain of grains) {
                         if (!grain.active) continue;
@@ -493,6 +505,10 @@ export default {
                         // Calculate envelope
                         const phase = grain.elapsed / grain.length;
                         const envelope = hanningEnvelope(phase);
+                        windowSum += envelope;
+                        // Half-millisecond edges keep the headroom continuous when
+                        // another grain starts or finishes, independently of audio level.
+                        overlap += Math.min(1, overlapRamp * Math.min(grain.elapsed, grain.length - grain.elapsed));
 
                         // Read from buffer
                         const sampleL = readAudioL(grain.position);
@@ -515,16 +531,17 @@ export default {
                         // Deactivate finished grains
                         if (grain.elapsed >= grain.length) {
                             grain.active = false;
-                        } else {
-                            activeGrains++;
                         }
                     }
 
-                    // Normalize grain output
-                    if (activeGrains > 0) {
-                        const normFactor = 1 / Math.sqrt(Math.max(1, activeGrains / 4));
-                        grainOutL *= normFactor;
-                        grainOutR *= normFactor;
+                    if (overlap > 4) {
+                        // Independent grains add in power. Aligned Hann grains add
+                        // in amplitude. Dense unison clouds need headroom for both.
+                        const powerDivisor = Math.sqrt(overlap / 4);
+                        const coherentShare = 0.6 * (overlap - 4) / (MAX_GRAINS - 4);
+                        const gain = 1 / (powerDivisor + coherentShare * Math.max(0, windowSum - powerDivisor));
+                        grainOutL *= gain;
+                        grainOutR *= gain;
                     }
 
                     // Reverb section
@@ -561,17 +578,8 @@ export default {
 
                     // Allpass diffusion
                     for (let a = 0; a < allpassL.length; a++) {
-                        const apL = allpassL[a];
-                        const bufOutL = apL.buffer[apL.index];
-                        apL.buffer[apL.index] = reverbL + bufOutL * 0.5;
-                        reverbL = bufOutL - reverbL;
-                        apL.index = (apL.index + 1) % apL.buffer.length;
-
-                        const apR = allpassR[a];
-                        const bufOutR = apR.buffer[apR.index];
-                        apR.buffer[apR.index] = reverbR + bufOutR * 0.5;
-                        reverbR = bufOutR - reverbR;
-                        apR.index = (apR.index + 1) % apR.buffer.length;
+                        reverbL = processGranulitaDiffuser(allpassL[a], reverbL);
+                        reverbR = processGranulitaDiffuser(allpassR[a], reverbR);
                     }
 
                     // Shimmer (pitch-shifted reverb feedback)
@@ -591,12 +599,10 @@ export default {
                         shimmerReadIdx = (shimmerReadIdx + 2) % shimmerBufferSize; // 2x for octave up
                     }
 
-                    reverbL *= 1.5;
-                    reverbR *= 1.5;
-
-                    // Wet signal: grains + reverb
-                    const wetL = grainOutL + reverbL * modVerb;
-                    const wetR = grainOutR + reverbR * modVerb;
+                    // Calibrate the six-comb return after the unity-gain diffusers.
+                    const returnGain = 3 * modVerb;
+                    const wetL = grainOutL + returnGain * reverbL;
+                    const wetR = grainOutR + returnGain * reverbR;
 
                     // Mix dry and wet
                     outL[i] = softLimitVoltage(

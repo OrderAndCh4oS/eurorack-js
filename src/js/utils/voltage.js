@@ -12,3 +12,13 @@ export function softLimitVoltage(value, limit, kneeRatio = 0.96) {
     const limited = knee + width * (1 - Math.exp(-(amount - knee) / width));
     return Math.sign(value) * Math.min(safeLimit, limited);
 }
+
+/** Protect a ±5 V audio bus while keeping the passband linear through 4.5 V. */
+export function softLimitBusAudio(value) {
+    if (!Number.isFinite(value)) return 0;
+    const magnitude = Math.abs(value);
+    if (magnitude <= 4.5) return value;
+    const excess = magnitude - 4.5;
+    // The shoulder starts at unit slope with zero curvature on both sides.
+    return Math.sign(value) * (4.5 + 0.5 * (excess / Math.hypot(0.5, excess)));
+}

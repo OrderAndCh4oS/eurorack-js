@@ -91,6 +91,48 @@ describe('CRUSH Module', () => {
     });
 
     describe('Sample Rate Reduction', () => {
+        function captureFrames(blocks, start = 0) {
+            const captures = [];
+            let previous = dsp.outputs.outL[bufferSize - 1];
+            for (let block = 0; block < blocks; block++) {
+                const offset = start + block * bufferSize;
+                for (let i = 0; i < bufferSize; i++) {
+                    // A repeating ramp on exact quantizer codes makes captures observable.
+                    dsp.inputs.inL[i] = ((offset + i) % 2048 + 1) * 5 / 4096;
+                    dsp.inputs.inR[i] = -dsp.inputs.inL[i];
+                }
+                dsp.process();
+                for (let i = 0; i < bufferSize; i++) {
+                    if (dsp.outputs.outL[i] === previous) continue;
+                    expect(dsp.outputs.outR[i]).toBe(-dsp.outputs.outL[i]);
+                    captures.push(offset + i + 1);
+                    previous = dsp.outputs.outL[i];
+                }
+            }
+            return captures;
+        }
+
+        it.each([1, 7, 16.125, 23.5, 64])('tracks a %s-sample period across blocks and reset', period => {
+            Object.assign(dsp.params, { rate: (period - 1) / 63, bits: 1, mix: 1 });
+            dsp.onInputConnected('inR');
+            const frames = 6 * bufferSize;
+            const expected = Array.from({ length: Math.floor(frames / period) }, (_, i) => Math.ceil((i + 1) * period));
+            expect(captureFrames(6)).toEqual(expected);
+            dsp.reset();
+            expect(captureFrames(6)).toEqual(expected);
+        });
+
+        it('settles at the requested fractional hold length after a live rate change', () => {
+            Object.assign(dsp.params, { rate: 0.24, bits: 1, mix: 1 });
+            dsp.onInputConnected('inR');
+            captureFrames(1);
+            dsp.params.rate = 0.36;
+            const captures = captureFrames(120, bufferSize).filter(frame => frame > 8192);
+            const holds = captures.slice(1).map((frame, i) => frame - captures[i]);
+            expect(new Set(holds)).toEqual(new Set([23, 24]));
+            expect((captures.at(-1) - captures[0]) / holds.length).toBeCloseTo(23.68, 2);
+        });
+
         it('should create stair-step effect with high rate reduction', () => {
             dsp.params.mix = 1;
             dsp.params.bits = 1;   // Full bits

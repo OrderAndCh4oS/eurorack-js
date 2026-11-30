@@ -41,6 +41,8 @@ For an ambient chord bed, use long overlapping grains and add Verb. For a rhythm
 | Count (`countCV`) | Control voltage · 0 to 5 V | Changes the density of grains. |
 | Length (`lengthCV`) | Control voltage · 0 to 5 V | Changes individual grain duration. |
 
+Each CV adds to its knob position. In the app, a bipolar LFO can also pull a setting down to its minimum. With Blend at noon, −2.5 V reaches fully dry and +2.5 V reaches fully wet.
+
 ### Outputs
 
 | Jack | Signal | What it does |

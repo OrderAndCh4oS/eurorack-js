@@ -74,12 +74,22 @@ test('keeps public sorting, time filters and search in shareable paginated URLs'
     const paginationBounds = await pagination.boundingBox();
     expect(previousBounds.x).toBe(paginationBounds.x);
 
-    await page.locator('.patch-entry').first().getByRole('button', { name: 'Open in rack', exact: true }).click();
+    const card = page.locator('.patch-entry').first();
+    const titleLink = card.getByRole('heading').getByRole('link');
+    await expect(titleLink).toHaveAttribute('href', `/patches/${nextPatchId}`);
+    await expect(card.locator('.patch-preview-frame')).toHaveAttribute('href', `/patches/${nextPatchId}`);
+    await page.evaluate(() => { window.originalRackApp = window.eurorackApp; });
+    await titleLink.click();
     await expect(page).toHaveURL(new RegExp(`/patches/${nextPatchId}$`));
     await expect(page.locator('#module-osc')).toBeVisible();
+    expect(await page.evaluate(() => window.originalRackApp === window.eurorackApp)).toBe(true);
+    await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute('href', new RegExp(`/patches/${nextPatchId}$`));
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Opened rack · Eurorack');
     await page.goBack();
     await expect(page).toHaveURL(pagedUrl);
     await expect.poll(() => names(page)).toEqual(['popular week drift C', 'popular week drift D']);
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Public patches · Eurorack');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     await pagination.getByRole('link', { name: 'Previous', exact: true }).click();
     await expect.poll(() => names(page)).toEqual(['popular week drift A', 'popular week drift B']);
 
@@ -107,10 +117,10 @@ test('keeps public sorting, time filters and search in shareable paginated URLs'
     expect(new URL(page.url()).searchParams.get('q')).toBe('bell');
 });
 
-test('phone navigation keeps the current view and account controls visible', async ({ browser }) => {
+test('phone navigation keeps the current view and account controls visible', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true });
     try {
-        await context.addCookies([{ name: 'eurorack-test-user', value: 'alice', url: 'http://127.0.0.1:4176' }]);
+        await context.addCookies([{ name: 'eurorack-test-user', value: 'alice', url: baseURL }]);
         const page = await context.newPage();
         await page.goto('/patches?view=tests');
         await expect(page.locator('.patch-entry')).toHaveCount(24);
@@ -118,7 +128,7 @@ test('phone navigation keeps the current view and account controls visible', asy
         await expect(profile).toBeVisible();
         expect(await page.evaluate(() => innerWidth)).toBe(320);
         const checkNavigation = async label => {
-            const current = page.getByRole('button', { name: label, exact: true });
+            const current = page.getByRole('link', { name: label, exact: true });
             await expect(current).toHaveAttribute('aria-current', 'page');
             await expect.poll(async () => {
                 const tab = await current.boundingBox();

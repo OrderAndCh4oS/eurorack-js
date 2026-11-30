@@ -26,6 +26,62 @@ beforeEach(() => {
 });
 
 describe('patch library coordination', () => {
+    it('adopts a query typed into the server form before the interactive directory starts', async () => {
+        window.history.replaceState(null, '', '/patches/modules');
+        const { library } = setup();
+        library.surface.dataset.serverCatalogue = 'tests';
+        library.surface.innerHTML = '<form><input name="q" value=""><button>Search</button></form>';
+        library.surface.querySelector('input').value = 'Test - Chorus';
+        library.surface.querySelector('button').focus();
+        library.init(); await library.ready;
+        expect(library.surface.querySelector('input[name="q"]').value).toBe('Test - Chorus');
+        library.surface.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        expect(new URLSearchParams(window.location.search).get('q')).toBe('Test - Chorus');
+        expect(library.surface.querySelectorAll('.patch-entry')).toHaveLength(1);
+    });
+    it('keeps server-rendered public links readable until the live catalogue is ready', async () => {
+        window.history.replaceState(null, '', '/patches');
+        const { cloud, library } = setup(); const firstPage = deferred();
+        library.surface.dataset.serverCatalogue = 'public';
+        library.surface.innerHTML = `<a href="/patches/${id}">Published rack</a>`;
+        cloud.configuration.mockResolvedValue({ enabled: true }); cloud.list.mockReturnValue(firstPage.promise);
+        library.init();
+        const published = library.surface.querySelector('a');
+        expect(published.textContent).toBe('Published rack');
+        await library.ready;
+        expect(published.isConnected).toBe(true);
+        expect(library.surface.getAttribute('aria-busy')).toBe('true');
+        firstPage.resolve({ patches: [{ id, name: 'Updated rack', visibility: 'public' }] });
+        await vi.waitFor(() => expect(published.isConnected).toBe(false));
+        expect(library.surface.querySelector('h3 a').getAttribute('href')).toBe(`/patches/${id}`);
+        expect(library.surface.getAttribute('aria-busy')).toBe('false');
+    });
+    it('matches the saved, private, catalogue and home metadata when navigating the same instrument', async () => {
+        const head = document.head.innerHTML;
+        try {
+            document.head.innerHTML = '<meta name="application-origin" content="https://rack.example"><link rel="canonical" href="https://rack.example/"><meta property="og:title" content="EurorackJS">';
+            const { cloud, library } = setup();
+            const canonical = () => document.head.querySelector('link[rel="canonical"]')?.href;
+            const title = () => document.head.querySelector('meta[property="og:title"]')?.content;
+            const record = { source: 'cloud', id, name: 'Saved rack', visibility: 'public', state: state() };
+            cloud.get.mockResolvedValue(record);
+            await library.open(record);
+            expect(canonical()).toBe(`https://rack.example/patches/${id}`);
+            expect(title()).toBe('Saved rack · Eurorack');
+            library.navigate('public');
+            expect(canonical()).toBe('https://rack.example/patches');
+            expect(title()).toBe('Public patches · Eurorack');
+            library.navigate('rack');
+            expect(canonical()).toBe(`https://rack.example/patches/${id}`);
+            library.setActive({ ...record, visibility: 'private' });
+            expect(canonical()).toBeUndefined();
+            expect(title()).toBeUndefined();
+            expect(document.head.querySelector('meta[name="robots"]').content).toContain('noindex');
+            await library.open({ source: 'local', name: 'Browser rack', state: state() });
+            expect(canonical()).toBe('https://rack.example/');
+            expect(title()).toBe('EurorackJS');
+        } finally { document.head.innerHTML = head; }
+    });
     it('keeps public patches loading through configuration, session and first-page requests', async () => {
         const { cloud, library } = setup(); const config = deferred(), session = deferred(), page = deferred();
         cloud.configuration.mockReturnValue(config.promise); cloud.me.mockReturnValue(session.promise); cloud.list.mockReturnValue(page.promise);
@@ -576,6 +632,7 @@ describe('local and network boundaries', () => {
         expect(localStorage.getItem('eurorack-patches')).toBe('{broken');
     });
     it('keeps snapshot and saved locations distinct and rejects ambiguous links', () => {
+        expect(parsePatchLocation('', '/patches/modules')).toBeNull();
         expect(parsePatchLocation('', `/patches/${id}`)).toEqual({ source: 'cloud', id });
         expect(parsePatchLocation(`#saved=${id}`)).toEqual({ source: 'cloud', id });
         expect(parsePatchLocation('#patch=gz1.abc')).toEqual({ source: 'snapshot' });

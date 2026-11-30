@@ -1,10 +1,14 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, posix } from 'node:path';
+import { join, posix } from 'node:path';
 import { createHash } from 'node:crypto';
 import { Marked } from 'marked';
 import { highlightPatchScript } from '../src/js/patch-script/syntax-highlighter.js';
 import { DOCS_PAGES, RACK_HOME } from './docs-manifest.mjs';
 import { MODULE_GUIDES, writeModuleSocialCard } from './module-guides.mjs';
+import { CATEGORY_LABELS, CATEGORY_ORDER } from '../src/js/rack/module-manifest.js';
+import { buildDemoEntries } from '../src/js/config/module-demos.js';
+import { TEST_PATCHES } from '../src/js/config/test-patches.js';
+import { TEST_PATCH_PREVIEWS } from '../src/js/config/test-patch-previews.js';
 import introductionDemo from '../src/js/config/patches/demo-introduction.js';
 import { PATCH_PREVIEW_RENDERER_VERSION } from '../src/js/patches/patch-preview.js';
 import { getSocialCardSourceFingerprint } from './build-social-cards.mjs';
@@ -95,7 +99,7 @@ export function renderMarkdown(markdown, source, { extractHeader = false, demo }
 
 export function renderSiteNavigation(path) {
     const active = path.startsWith('/docs') ? '/docs' : path;
-    const patchLinks = [['/', 'Rack'], ['/?new=1', 'New patch'], ['/patches?view=mine', 'My patches'], ['/patches', 'Public patches'], ['/patches?view=tests', 'Module demos']];
+    const patchLinks = [['/', 'Rack'], ['/?new=1', 'New patch'], ['/patches?view=mine', 'My patches'], ['/patches', 'Public patches'], ['/patches/modules', 'Module demos']];
     const siteLinks = [['/introduction', 'Introduction'], ['/docs', 'Docs']];
     const links = entries => entries.map(([href, label]) => `<a href="${escapeHtml(href)}"${href === active ? ' aria-current="page"' : ''}>${label}</a>`).join('');
     return `<nav class="patch-navigation" aria-label="Patch views">
@@ -147,30 +151,6 @@ export function renderRackHome(shell, socialCard) {
     return withRackHead(shell, publicPageHead(RACK_HOME, socialCard));
 }
 
-export function renderSitePage({ title, description, path, content, socialCard, styles = [] }) {
-    return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
-${publicPageHead({ title, description, path }, socialCard)}
-<link rel="preload" href="/fonts/space-grotesk-bold-latin.24928473.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/industrial-theme.css">
-<script type="module" blocking="render" src="/js/app/theme-mode.js"></script>
-<link rel="stylesheet" href="/patch-library.css"><link rel="stylesheet" href="/site.css">${styles.map(style => `<link rel="stylesheet" href="${escapeHtml(style)}">`).join('')}
-</head><body class="site-page">
-<a class="site-skip-link" href="#main-content">Skip to content</a>
-${renderSiteNavigation(path)}
-${content}
-<footer class="site-footer"><span>Eurorack JS · A modular synthesizer in your browser</span><nav aria-label="Footer"><a href="/docs">Docs</a><a href="https://github.com/OrderAndCh4oS/eurorack-js">GitHub</a><a href="/privacy-policy">Privacy</a><a href="/terms-of-service">Terms</a></nav></footer>
-<script type="module" src="/js/ui/content-page.js"></script>
-</body></html>\n`;
-}
-
-function sidebar(current) {
-    const groups = [...new Set(DOCS_PAGES.map(page => page.group))];
-    return `<aside class="docs-sidebar"><details class="docs-menu" open><summary>Contents</summary><nav aria-label="Documentation"><a class="docs-directory-link" href="/patches?view=tests">Module demos</a>${groups.map(group => `<div class="docs-nav-group"><p>${escapeHtml(group)}</p><ul>${DOCS_PAGES.filter(page => page.group === group).map(page => `<li><a href="${page.path}"${page.path === current.path ? ' aria-current="page"' : ''}>${escapeHtml(page.navTitle)}</a></li>`).join('')}</ul></div>`).join('')}</nav></details></aside>`;
-}
-
 function moduleDemoFigure(page) {
     const { light, dark } = page.preview;
     const name = escapeHtml(page.patch.replace(/^Test - /, ''));
@@ -182,15 +162,19 @@ function moduleDemoFigure(page) {
     return { href: ORIGIN + url, html };
 }
 
-export function renderDocPage(page, markdown, { socialCard } = {}) {
-    const { html, headings, intro } = renderMarkdown(markdown, page.source, { extractHeader: true, demo: page.patch && moduleDemoFigure(page) });
+export function prepareGuide(page, markdown, socialCard) {
+    const { html, headings, intro } = renderMarkdown(markdown, page.source, {
+        extractHeader: true, demo: page.patch && moduleDemoFigure(page)
+    });
     const collection = page.patch ? MODULE_GUIDES : DOCS_PAGES;
-    const index = collection.findIndex(entry => entry.path === page.path), previous = collection[index - 1], next = collection[index + 1];
-    const pagination = `<nav class="docs-pagination" aria-label="More documentation">${previous ? `<a rel="prev" href="${previous.path}"><span>← Previous</span><strong>${escapeHtml(previous.navTitle)}</strong></a>` : '<span></span>'}${next ? `<a rel="next" href="${next.path}"><span>Next →</span><strong>${escapeHtml(next.navTitle)}</strong></a>` : ''}</nav>`;
-    const toc = `<aside class="docs-toc"><details open><summary>On this page</summary><nav aria-label="On this page"><ol>${headings.map(heading => `<li class="docs-toc-level-${heading.depth}"><a href="#${escapeHtml(heading.id)}">${escapeHtml(heading.title)}</a></li>`).join('')}</ol></nav></details></aside>`;
-    const section = page.patch ? '<a href="/patches?view=tests">Module demos</a>' : 'Documentation';
-    const content = `<main id="main-content" data-content-page data-page-title="${escapeHtml(page.title)} · Eurorack" class="docs-page${page.path === '/docs' ? ' docs-index' : ''}" tabindex="-1"><div class="docs-layout">${sidebar(page)}<article class="docs-article"><header class="docs-header"><p class="docs-eyebrow">${section} / ${escapeHtml(page.group)}</p><h1>${escapeHtml(page.title)}</h1><div class="docs-intro">${intro || `<p>${escapeHtml(page.description)}</p>`}</div></header><div class="docs-prose">${html}</div>${pagination}<p class="docs-source"><a href="${REPOSITORY}${page.source}">View Markdown on GitHub <span aria-hidden="true">↗</span></a></p></article>${toc}</div></main>`;
-    return renderSitePage({ ...page, content, socialCard, styles: ['/docs.css'] });
+    const index = collection.findIndex(entry => entry.path === page.path);
+    const neighbour = entry => entry ? { path: entry.path, title: entry.navTitle } : null;
+    return {
+        head: publicPageHead(page, socialCard), title: page.title, path: page.path,
+        group: page.group, module: Boolean(page.patch), sourceUrl: REPOSITORY + page.source,
+        intro: intro || `<p>${escapeHtml(page.description)}</p>`, html, headings,
+        previous: neighbour(collection[index - 1]), next: neighbour(collection[index + 1])
+    };
 }
 
 export async function renderIntroduction(root, socialCard) {
@@ -226,18 +210,40 @@ export async function renderIntroduction(root, socialCard) {
     return html;
 }
 
-export async function buildDocs({ root, out }) {
+// Prepare repo-owned Markdown and preview assets once. SvelteKit prerenders the
+// public routes from these private build inputs without importing DSP or sharp.
+export async function prepareDocs({ root, out, generated }) {
     const socialCards = await readSocialCards(root);
-    await mkdir(join(out, 'docs'), { recursive: true });
+    const directory = join(generated, 'docs');
+    await mkdir(join(directory, 'guides'), { recursive: true });
     for (const page of [...DOCS_PAGES, ...MODULE_GUIDES]) {
         const markdown = await readFile(join(root, page.source), 'utf8');
-        const destination = join(out, page.path === '/docs' ? 'docs/index.html' : `${page.path.slice(1)}.html`);
-        await mkdir(dirname(destination), { recursive: true });
         const socialCard = page.patch ? await writeModuleSocialCard(page, root, out) : socialCards[page.path];
-        await writeFile(destination, renderDocPage(page, markdown, { socialCard }));
+        const filename = page.patch ? `guides/${page.id}` : page.path.split('/').pop();
+        await writeFile(join(directory, filename + '.json'), JSON.stringify(prepareGuide(page, markdown, socialCard)));
     }
+    const families = CATEGORY_ORDER.map(key => ({
+        key, label: CATEGORY_LABELS[key],
+        guides: MODULE_GUIDES.filter(page => page.group === CATEGORY_LABELS[key]).map(page => ({
+            id: page.id, title: page.title, path: page.path, description: page.description
+        }))
+    })).filter(family => family.guides.length);
+    const category = new Map(families.flatMap(family => family.guides.map(guide => [guide.id, family.key])));
+    const demos = buildDemoEntries(TEST_PATCHES).map(({ name, description, state, guide, catalogueKey }) => {
+        const preview = TEST_PATCH_PREVIEWS[name];
+        return {
+            name, description, guide, catalogueKey, category: category.get(guide?.id), moduleCount: state.modules.length,
+            thumbnail: preview?.light.file, darkThumbnail: preview?.dark.file
+        };
+    });
+    await writeFile(join(generated, 'demo-catalogue.json'), JSON.stringify(demos));
+    await writeFile(join(directory, 'manifest.json'), JSON.stringify({
+        navigation: renderSiteNavigation('/docs'), pages: DOCS_PAGES.map(({ path, navTitle, group }) => ({ path, navTitle, group })),
+        families, directoryHead: publicPageHead({
+            path: '/docs/modules', title: 'Module guides',
+            description: 'Browse Eurorack module guides by family, explore each panel and open its playable demo.'
+        }, socialCards['/docs'])
+    }));
     await writeFile(join(out, 'introduction.html'), await renderIntroduction(root, socialCards['/introduction']));
-    const paths = ['/', '/introduction', ...published.values(), '/patches', '/privacy-policy', '/terms-of-service'];
-    await writeFile(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map(path => `  <url><loc>${ORIGIN}${path}</loc></url>`).join('\n')}\n</urlset>\n`);
     return socialCards;
 }

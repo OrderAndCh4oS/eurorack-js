@@ -1,0 +1,6 @@
+{
+  "name": "eurorack-public-pages",
+  "private": true,
+  "type": "module",
+  "imports": { "#lib/*": "./src/lib/*" }
+}

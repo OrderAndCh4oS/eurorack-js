@@ -154,7 +154,7 @@ test('agent code inspection returns from docs to the rack URL', async ({ page })
 test('introduction demo opens in the rack and protects unsaved work on an in-app visit', async ({ page }) => {
     await page.goto('/introduction');
     await page.getByRole('link', { name: 'Open in rack', exact: true }).click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/\?demo=introduction$/);
     await expect(page.locator('#patchName')).toHaveValue(demo.name);
     expect(await page.evaluate(() => window.eurorackApp.patchLibrary.active.source)).toBe('demo');
     const outputId = demo.state.modules.find(module => module.type === 'out').id;
@@ -181,7 +181,7 @@ test('introduction demo opens in the rack and protects unsaved work on an in-app
     await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
     await expect(page.locator('#contentView')).toBeHidden();
     expect(await page.evaluate(() => window.eurorackApp === window.originalRackApp)).toBe(true);
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/\?demo=introduction$/);
     await expect.poll(() => page.evaluate(id => window.eurorackApp.state.getModule(id).params.volume, outputId)).toBe(demo.state.params[outputId].volume);
 });
 
@@ -245,7 +245,9 @@ test('social crawlers receive public cached cards from the initial HTML', async 
     }
     const catalogue = await request.get('/patches');
     expect(catalogue.status()).toBe(200);
-    expect(await catalogue.text()).not.toContain(manifest.cards['/'].file);
+    const catalogueHead = (await catalogue.text()).match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1];
+    expect(catalogueHead).toContain('<link rel="canonical" href="https://eurorackjs.orderandchaos.xyz/patches">');
+    expect(catalogueHead).not.toContain(manifest.cards['/'].file);
 });
 
 test('rack hints and page headings load their own cached Space Grotesk weights on demand', async ({ page }) => {

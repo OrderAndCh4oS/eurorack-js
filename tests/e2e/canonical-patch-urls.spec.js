@@ -1,9 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { ulid } from 'ulid';
 
-const origin = 'http://127.0.0.1:4176';
-
-test('opens saved URLs directly in the rack, including reloads, while keeping details and snapshots separate', async ({ browser }) => {
+test('opens saved URLs directly in the rack, including reloads, while keeping details and snapshots separate', async ({ browser, baseURL: origin }) => {
     const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
     await context.addCookies([{ name: 'eurorack-test-user', value: 'alice', url: origin }]);
     const response = await context.request.post(`${origin}/api/patches`, {

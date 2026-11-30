@@ -3,6 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
+import { isSiteRoute, serveSite } from '../server/site-handler.js';
 import { productionHandler } from '../server/handler.js';
 
 const port = Number(process.env.PORT || 4176);
@@ -19,10 +20,21 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 createServer(async (incoming, outgoing) => {
     try {
         const url = new URL(incoming.url, origin);
-        if (url.pathname.startsWith('/api/') || /^\/patches\/[^/]+/.test(url.pathname)) {
+        const path = url.pathname;
+        const aliases = { '/index.html': '/', '/docs/index.html': '/docs', '/docs/index': '/docs',
+            '/patches.html': '/patches', '/privacy': '/privacy-policy', '/terms': '/terms-of-service' };
+        const canonical = aliases[path] ?? (path.length > 1 && path.endsWith('/') ? path.slice(0, -1) :
+            /^\/(?:docs(?:\/[a-z0-9-]+)*|introduction|privacy-policy|terms-of-service|patches\/modules)\.html$/.test(path)
+                ? path.slice(0, -5) : path);
+        if (canonical !== path && !path.startsWith('/api/')) {
+            outgoing.writeHead(308, { Location: canonical + url.search }); outgoing.end(); return;
+        }
+        const myPatches = path === '/patches' && url.searchParams.get('view') === 'mine';
+        const site = !myPatches && isSiteRoute(path);
+        if (site || path.startsWith('/api/') || path.includes('/images/') && path.startsWith('/patches/')) {
             const request = new Request(url, { method: incoming.method, headers: incoming.headers,
                 ...(!['GET', 'HEAD'].includes(incoming.method) ? { body: Readable.toWeb(incoming), duplex: 'half' } : {}) });
-            const response = await handler(request);
+            const response = await (site ? serveSite(request, handler) : handler(request));
             outgoing.statusCode = response.status;
             for (const [key, value] of response.headers) if (key !== 'set-cookie') outgoing.setHeader(key, value);
             if (response.headers.getSetCookie().length) outgoing.setHeader('set-cookie', response.headers.getSetCookie());
@@ -30,17 +42,10 @@ createServer(async (incoming, outgoing) => {
             else Readable.fromWeb(response.body).pipe(outgoing);
             return;
         }
-        if (url.pathname === '/patches/') { outgoing.writeHead(308, { Location: '/patches' }); outgoing.end(); return; }
-        if (/^\/docs\/modules\/?$/.test(url.pathname)) { outgoing.writeHead(308, { Location: '/patches?view=tests' }); outgoing.end(); return; }
         if (!['GET', 'HEAD'].includes(incoming.method)) { outgoing.writeHead(405); outgoing.end(); return; }
-        const legalAlias = { '/privacy': '/privacy-policy', '/terms': '/terms-of-service' }[url.pathname];
-        if (legalAlias) { outgoing.writeHead(308, { Location: legalAlias }); outgoing.end(); return; }
-        const pathname = url.pathname === '/' ? '/index.html'
-            : url.pathname === '/patches' ? '/patches.html'
-            : /^\/docs\/?$/.test(url.pathname) ? '/docs/index.html'
-            : /^\/docs\/(?:modules\/)?[a-z0-9-]+\/?$/.test(url.pathname) ? `${url.pathname.replace(/\/$/, '')}.html`
-            : /^\/introduction\/?$/.test(url.pathname) ? '/introduction.html'
-            : ['/privacy-policy', '/terms-of-service'].includes(url.pathname) ? `${url.pathname}.html` : decodeURIComponent(url.pathname);
+        const pathname = myPatches ? '/patch-library-mine.html' : path === '/' ? '/index.html' :
+            /^\/(?:docs(?:\/[a-z0-9-]+)*|introduction|privacy-policy|terms-of-service|patches\/modules)$/.test(path)
+                ? path + '.html' : decodeURIComponent(path);
         const file = resolve(root, `.${pathname}`);
         if (!file.startsWith(`${resolve(root)}${sep}`) || !(await stat(file)).isFile()) { outgoing.writeHead(404); outgoing.end(); return; }
         const cacheControl = /^\/fonts\/[^/]+\.[a-f0-9]{8}\.woff2$/.test(pathname) || /^\/patch-previews\/(?:introduction\/)?[a-f0-9]{64}\.webp$/.test(pathname) || /^\/social-cards\/[a-f0-9]{64}\.png$/.test(pathname) || /^\/wasm\/audio-analysis\/audio-analysis-[a-f0-9]{64}\.(?:wasm|js)$/.test(pathname)

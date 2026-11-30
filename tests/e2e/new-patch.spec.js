@@ -12,7 +12,7 @@ async function openChorus(page) {
 
 async function expectEmptyRack(page) {
     await expect(page).toHaveURL(/\/$/);
-    await expect(page).toHaveTitle('Untitled · Eurorack');
+    await expect(page).toHaveTitle('Modular Synth Rack · Eurorack');
     await expect(page.locator('#activePatchLabel')).toHaveText('Untitled · Unsaved rack');
     await expect(page.locator('#patchName')).toHaveValue('');
     await expect(page.locator('.rack-row .module, #cable-svg path')).toHaveCount(0);
@@ -26,7 +26,7 @@ test('New patch offers the discard dialog from My patches and clears the playing
     await expect(page.locator('#startButton')).toHaveText('Stop');
     const original = await rack(page);
     expect(original.cables.length).toBeGreaterThan(0);
-    await page.getByRole('button', { name: 'My patches', exact: true }).click();
+    await page.getByRole('link', { name: 'My patches', exact: true }).click();
     const catalogue = page.url();
     await newPatch(page).click();
     const dialog = page.getByRole('dialog', { name: 'Start a new patch?' });
@@ -39,7 +39,7 @@ test('New patch offers the discard dialog from My patches and clears the playing
     await expect(page.locator('#startButton')).toHaveText('Stop');
     await page.goBack();
     await expect(page).toHaveURL(catalogue);
-    await page.getByRole('button', { name: 'Rack', exact: true }).click();
+    await page.getByRole('link', { name: 'Rack', exact: true }).click();
     await expectEmptyRack(page);
 });
 
@@ -58,7 +58,7 @@ test('New patch waits for the edited rack to be saved and preserves that browser
     await save.getByRole('textbox', { name: 'Patch name', exact: true }).fill('Keep this chorus');
     await save.getByRole('button', { name: 'Save copy', exact: true }).click();
     await expectEmptyRack(page);
-    await page.getByRole('button', { name: 'My patches', exact: true }).click();
+    await page.getByRole('link', { name: 'My patches', exact: true }).click();
     const saved = page.locator('.patch-entry').filter({ has: page.getByRole('heading', { name: 'Keep this chorus', exact: true }) });
     await saved.getByRole('button', { name: 'Open in rack', exact: true }).click();
     expect(await rack(page)).toEqual(edited);

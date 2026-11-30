@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { MODULE_GUIDES, writeModuleSocialCard } from '../scripts/module-guides.mjs';
-import { renderDocPage } from '../scripts/build-docs.mjs';
+import { prepareGuide } from '../scripts/build-docs.mjs';
 import { TEST_PATCHES } from '../src/js/config/test-patches.js';
 import { CORE_MODULE_DEFINITIONS } from '../src/js/rack/core-definitions.js';
 import { testPatchAt } from '../src/js/ui/patch-library.js';
@@ -38,11 +38,12 @@ describe('musician module guides', () => {
         const definition = CORE_MODULE_DEFINITIONS.find(def => def.id === guide.id);
         const markdown = await readFile(guide.source, 'utf8');
         const socialCard = { file: 'example.png', width: 1200, height: 630, mimeType: 'image/png', alt: guide.title };
-        const page = new DOMParser().parseFromString(renderDocPage(guide, markdown, { socialCard }), 'text/html');
-        expect(page.querySelector('.docs-header h1').textContent).toBe(guide.title);
-        expect(page.querySelector('.docs-intro').textContent).toBe(guide.description);
+        const data = prepareGuide(guide, markdown, socialCard);
+        const page = new DOMParser().parseFromString(`<head>${data.head}</head><body><header>${data.intro}</header><article>${data.html}</article></body>`, 'text/html');
+        expect(data.title).toBe(guide.title);
+        expect(page.querySelector('header').textContent).toBe(guide.description);
         expect(page.querySelector('link[rel=canonical]').href).toBe(origin + guide.path);
-        expect(page.querySelectorAll('.docs-prose > ol:first-of-type > li').length).toBeGreaterThanOrEqual(2);
+        expect(page.querySelectorAll('article > ol:first-of-type > li').length).toBeGreaterThanOrEqual(2);
         for (const section of ['try-the-patch', 'in-a-composition', 'panel-reference', 'design-background']) {
             expect(page.getElementById(section)).not.toBeNull();
         }

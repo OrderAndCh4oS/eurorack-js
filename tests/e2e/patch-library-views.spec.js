@@ -19,11 +19,11 @@ async function expectPreviewFits(entry) {
 test('browses illustrated test racks and saves an independent local copy', async ({ page }, testInfo) => {
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.goto('/'); await page.waitForFunction(() => window.eurorackApp?.host);
-    await expect(page).toHaveTitle('Untitled · Eurorack');
+    await expect(page).toHaveTitle('Modular Synth Rack · Eurorack');
     await expect(page.locator('#patchSelect')).toHaveCount(0);
     await page.locator('[data-patch-view="tests"]').click();
     await expect(page).toHaveTitle('Module demos · Eurorack');
-    await expect(page).toHaveURL(/\/patches\?view=tests$/);
+    await expect(page).toHaveURL(/\/patches\/modules$/);
     await expect(page.locator('.patch-entry')).toHaveCount(24);
     // Wait for each first-row image, rather than whichever asynchronous capture
     // finishes first. Intrinsic image height must never overflow its fixed frame.

@@ -1,4 +1,4 @@
-import { CATEGORY_ORDER } from '../rack/module-manifest.js';
+import { CATEGORY_ORDER } from '../rack/module-categories.js';
 
 export const CATALOGUE_PAGE_SIZE = 24;
 
@@ -25,14 +25,15 @@ function catalogueState(state = {}) {
 
 export function parseCatalogueLocation(location) {
     const url = typeof location === 'string' ? new URL(location, 'https://catalogue.invalid') : location;
-    if (url && /^\/docs\/modules\/?$/.test(url.pathname)) return catalogueState({ view: 'tests' });
-    if (!url || !/^\/patches\/?$/.test(url.pathname)) return null;
+    if (!url || !/^\/patches(?:\/modules)?\/?$/.test(url.pathname)) return null;
     const params = new URLSearchParams(url.search);
-    return catalogueState({ view: params.get('view'), category: params.get('category'), query: params.get('q'), sort: params.get('sort'), period: params.get('period'), cursor: params.get('cursor'), localCursor: params.get('localCursor') });
+    const view = url.pathname.startsWith('/patches/modules') ? 'tests' : params.get('view');
+    return catalogueState({ view, category: params.get('category'), query: params.get('q'), sort: params.get('sort'), period: params.get('period'), cursor: params.get('cursor'), localCursor: params.get('localCursor') });
 }
 
 export function catalogueUrl(state, base = globalThis.location?.origin) {
     const normalized = catalogueState(state);
+    if (normalized.view === 'tests' && !normalized.query && !normalized.category && !normalized.cursor) return new URL('/patches/modules', base).href;
     const url = new URL('/patches', base);
     if (normalized.view !== 'public') url.searchParams.set('view', normalized.view);
     if (normalized.query) url.searchParams.set('q', normalized.query);

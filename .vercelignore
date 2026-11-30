@@ -9,6 +9,10 @@
 node_modules/
 wasm/**/target/
 dist/
+web/.svelte-kit/
+web/.generated/
+.DS_Store
+launch/
 test-results/
 playwright-report/
 tests/

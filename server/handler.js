@@ -76,7 +76,9 @@ export function createHandler({ store, authenticate = async () => null, authHand
             const match = /^\/api\/patches\/([0-7][0-9A-HJKMNP-TV-Z]{25})(?:\/(visibility|like|copies|previews))?$/.exec(path);
             if (match) {
                 const [, patchId, action] = match;
-                if (!action && method === 'GET') return json(await service.get(patchId, user));
+                if (!action && method === 'GET') return json(await service.get(patchId, user, {
+                    includeState: url.searchParams.get('view') !== 'summary'
+                }));
                 if (!action && method === 'PUT') return json(await service.update(user, patchId, await readJson(request)));
                 if (!action && method === 'DELETE') return json(await service.remove(user, patchId, await readJson(request)));
                 if (action === 'previews' && method === 'POST') {

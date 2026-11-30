@@ -3,3 +3,4 @@ Allow: /
 Disallow: /api/
 
 Sitemap: https://eurorackjs.orderandchaos.xyz/sitemap.xml
+Sitemap: https://eurorackjs.orderandchaos.xyz/sitemap-patches.xml

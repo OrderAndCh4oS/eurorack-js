@@ -11,13 +11,16 @@
     { "source": "/patch-previews/:path*", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
     { "source": "/fonts/:file.woff2", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
   ],
-  "functions": { "api/index.js": { "maxDuration": 120, "includeFiles": "{src/{index.html,patch-preview.html,industrial-theme.css,js/**,patch-previews/introduction/manifest.json},node_modules/@sparticuz/chromium/bin/**}" } },
+  "functions": { "api/index.js": { "maxDuration": 120, "includeFiles": "{src/{index.html,patch-preview.html,industrial-theme.css,js/**,patch-previews/introduction/manifest.json},web/.generated/{server/**,rack-shell.html},node_modules/@sparticuz/chromium/bin/**}" } },
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api?__path=/api/:path*" },
     { "source": "/patches/:id/images/:previewId/:variant", "destination": "/api?__path=/patches/:id/images/:previewId/:variant" },
-    { "source": "/patches/:id", "destination": "/api?__path=/patches/:id" },
-    { "source": "/patches", "destination": "/patches.html" },
-    { "source": "/docs", "destination": "/docs/index.html" },
+    { "source": "/patches/modules", "destination": "/patches/modules.html" },
+    { "source": "/patches/:id([A-Za-z0-9_-]+)", "destination": "/api?__path=/patches/:id" },
+    { "source": "/patches", "has": [{ "type": "query", "key": "view", "value": "mine" }], "destination": "/patch-library-mine.html" },
+    { "source": "/patches", "destination": "/api?__path=/patches" },
+    { "source": "/sitemap-patches.xml", "destination": "/api?__path=/sitemap-patches.xml" },
+    { "source": "/docs", "destination": "/docs.html" },
     { "source": "/docs/modules/:id", "destination": "/docs/modules/:id.html" },
     { "source": "/docs/:page", "destination": "/docs/:page.html" },
     { "source": "/introduction", "destination": "/introduction.html" },
@@ -26,9 +29,19 @@
   ],
   "redirects": [
     { "source": "/:path((?!api/internal/cleanup-previews(?:/|$)).*)", "has": [{ "type": "host", "value": "eurorack-js.vercel.app" }], "destination": "https://eurorackjs.orderandchaos.xyz/:path*", "permanent": true },
-    { "source": "/patches/", "destination": "/patches", "permanent": true },
-    { "source": "/docs/modules", "destination": "/patches?view=tests", "permanent": true },
     { "source": "/privacy", "destination": "/privacy-policy", "permanent": true },
-    { "source": "/terms", "destination": "/terms-of-service", "permanent": true }
-  ]
+    { "source": "/terms", "destination": "/terms-of-service", "permanent": true },
+    { "source": "/index.html", "destination": "/", "permanent": true },
+    { "source": "/docs/index.html", "destination": "/docs", "permanent": true },
+    { "source": "/docs/index", "destination": "/docs", "permanent": true },
+    { "source": "/docs.html", "destination": "/docs", "permanent": true },
+    { "source": "/docs/:slug.html", "destination": "/docs/:slug", "permanent": true },
+    { "source": "/docs/modules/:slug.html", "destination": "/docs/modules/:slug", "permanent": true },
+    { "source": "/patches.html", "destination": "/patches", "permanent": true },
+    { "source": "/patches/modules.html", "destination": "/patches/modules", "permanent": true },
+    { "source": "/introduction.html", "destination": "/introduction", "permanent": true },
+    { "source": "/privacy-policy.html", "destination": "/privacy-policy", "permanent": true },
+    { "source": "/terms-of-service.html", "destination": "/terms-of-service", "permanent": true }
+  ],
+  "trailingSlash": false
 }

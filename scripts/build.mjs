@@ -1,7 +1,8 @@
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { buildDocs, renderRackHome } from './build-docs.mjs';
+import { prepareDocs, renderRackHome } from './build-docs.mjs';
+import { execFileSync } from 'node:child_process';
 import { rackShell } from '../server/rack-page.js';
 import { validateAudioAnalysisAssets } from './audio-analysis-assets.mjs';
 
@@ -18,10 +19,18 @@ await cp(new URL('../src/', import.meta.url), out, { recursive: true });
 if (process.argv.includes('--instrument-only')) {
     await cp(`${out}/index.html`, `${out}/patches.html`);
 } else {
-    const socialCards = await buildDocs({ root, out });
-    const shell = await rackShell();
-    await writeFile(`${out}/index.html`, renderRackHome(shell, socialCards['/']));
-    await writeFile(`${out}/patches.html`, shell);
+    const generated = root + 'web/.generated';
+    await rm(generated, { recursive: true, force: true });
+    const socialCards = await prepareDocs({ root, out, generated });
+    const raw = await rackShell();
+    const head = renderRackHome('<title></title>', socialCards['/']);
+    const shell = raw.replace('</body>', () => '<template id="rackHomeMetadata">' + head + '</template></body>');
+    await writeFile(generated + '/rack-shell.html', shell);
+    await writeFile(out + '/index.html', renderRackHome(shell, socialCards['/']).replace('</head>',
+        '<meta name="application-origin" content="https://eurorackjs.orderandchaos.xyz"></head>'));
+    execFileSync(process.execPath, [root + 'node_modules/vite/bin/vite.js', 'build'], {
+        cwd: root + 'web', stdio: 'inherit'
+    });
 }
 await build({
     stdin: {

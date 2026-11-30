@@ -21,6 +21,7 @@ export function rackPatchUrl(id, base = globalThis.location?.origin) {
     return savedPatchUrl(id, base);
 }
 export function parsePatchLocation(hash, pathname = '') {
+    if (/^\/patches\/modules\/?$/.test(pathname)) return null;
     const params = new URLSearchParams(hash.replace(/^#/, ''));
     const savedPath = /^\/patches\/([^/]+)\/?$/.exec(pathname);
     const sources = ['saved', 'patch', 'local'].filter(key => params.has(key));

@@ -1,6 +1,6 @@
 import { measurePlaybackHealth } from './playback-health.js';
 
-const CORE_WORKLET_GRAPH_REVISION = '20261130-1-b5e62045';
+const CORE_WORKLET_GRAPH_REVISION = '20261130-2-b5e62045';
 const MAX_CAPTURE_SECONDS = 10;
 const MAX_CAPTURE_SAMPLE_RATE = 192000;
 const CAPTURE_TIMEOUT_GRACE_MS = 2000;

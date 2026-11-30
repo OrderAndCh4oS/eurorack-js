@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { softLimitVoltage } from '../../src/js/utils/voltage.js';
+import { softLimitBusAudio, softLimitVoltage } from '../../src/js/utils/voltage.js';
 
 describe('softLimitVoltage', () => {
     it('is linear below the configured knee', () => {
@@ -16,5 +16,17 @@ describe('softLimitVoltage', () => {
     it('turns invalid values into silence', () => {
         expect(softLimitVoltage(Number.NaN, 5)).toBe(0);
         expect(softLimitVoltage(Number.POSITIVE_INFINITY, 5)).toBe(0);
+    });
+});
+
+describe('softLimitBusAudio', () => {
+    it('has unity slope at the knee and stays bounded for finite machine extremes', () => {
+        const knee = 4.5, step = .0001;
+        expect(softLimitBusAudio(-0)).toBe(-0);
+        expect(softLimitBusAudio(knee)).toBe(knee);
+        expect((softLimitBusAudio(knee + step) - knee) / step).toBeCloseTo(1, 6);
+        expect(softLimitBusAudio(Number.MAX_VALUE)).toBe(5);
+        expect(softLimitBusAudio(-Number.MAX_VALUE)).toBe(-5);
+        for (const x of [NaN, Infinity, -Infinity]) expect(softLimitBusAudio(x)).toBe(0);
     });
 });

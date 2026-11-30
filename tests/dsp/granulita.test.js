@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import granulitaModule, {
     GRANULITA_CHORDS,
     getGranulitaGrainTiming,
+    processGranulitaDiffuser,
     getGranulitaVoiceSemitones
 } from '../../src/js/modules/granulita/index.js';
 
@@ -13,6 +14,144 @@ describe('GRANULITA (Granular Chord Generator)', () => {
 
     beforeEach(() => {
         granulita = createGranulita();
+    });
+
+    describe('wet headroom and diffusion', () => {
+        function render({ count, verb, amplitude = 3, hitMode = 1, aligned = false, totalBlocks = 500 }) {
+            const sampleRate = 48000;
+            const blockSize = 128;
+            const dsp = createGranulita({ sampleRate, bufferSize: blockSize });
+            Object.assign(dsp.params, { blend: 1, count, verb, hitMode });
+            if (aligned) Object.assign(dsp.params, { length: 0, direction: 2 });
+            let seed = 0x5119ef0d;
+            const random = vi.spyOn(Math, 'random').mockImplementation(() => {
+                seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+                return aligned ? 0 : seed / 4294967296;
+            });
+            let peak = 0;
+            let power = 0;
+            let difference = 0;
+            let nearRail = 0;
+            let samples = 0;
+            try {
+                for (let block = 0; block < totalBlocks; block++) {
+                    for (let i = 0; i < blockSize; i++) {
+                        const frame = block * blockSize + i;
+                        dsp.inputs.inL[i] = amplitude * Math.sin(2 * Math.PI * 220 * frame / sampleRate);
+                        dsp.inputs.hit[i] = hitMode === 2 && frame % 6000 < 288 ? 10 : 0;
+                    }
+                    dsp.process();
+                    if (block < totalBlocks / 2) continue;
+                    for (let i = 0; i < blockSize; i++) {
+                        const left = dsp.outputs.outL[i];
+                        const right = dsp.outputs.outR[i];
+                        peak = Math.max(peak, Math.abs(left), Math.abs(right));
+                        power += left * left + right * right;
+                        difference += (left - right) ** 2;
+                        nearRail += Number(Math.abs(left) >= 4.99) + Number(Math.abs(right) >= 4.99);
+                        samples += 2;
+                    }
+                }
+            } finally {
+                random.mockRestore();
+            }
+            return { peak, rms: Math.sqrt(power / samples), stereoDifference: Math.sqrt(difference / samples),
+                railFraction: nearRail / samples };
+        }
+
+        it('diffuses an impulse without changing its energy or sine magnitude', () => {
+            const delay = 23;
+            const stage = { buffer: new Float32Array(delay), index: 0 };
+            const impulse = Array.from({ length: 48 * delay }, (_, i) => processGranulitaDiffuser(stage, Number(i === 0)));
+            expect(impulse[0]).toBe(-0.5);
+            expect(impulse[delay]).toBe(0.75);
+            expect(impulse.reduce((energy, x) => energy + x * x, 0)).toBeCloseTo(1, 12);
+            for (const phase of [0, 0.11, 0.73, 1.6, Math.PI / delay, Math.PI]) {
+                let real = 0;
+                let imaginary = 0;
+                for (let i = 0; i < impulse.length; i++) {
+                    real += impulse[i] * Math.cos(phase * i);
+                    imaginary += impulse[i] * Math.sin(phase * i);
+                }
+                expect(Math.hypot(real, imaginary)).toBeCloseTo(1, 10);
+            }
+        });
+
+        it.each([1, 4])('preserves the complete Hann envelope and stereo pan of a %i-grain burst', count => {
+            const sampleRate = 8000;
+            const frames = 128; // The shortest grain is 16 ms.
+            const dsp = createGranulita({ sampleRate, bufferSize: frames });
+            Object.assign(dsp.params, { blend: 1, direction: 2, hitMode: 2, count: count / 32, length: 0, verb: 0 });
+            dsp.inputs.hit[0] = 5;
+            const random = vi.spyOn(Math, 'random').mockReturnValue(0); // Same read head, 30% pan.
+            try {
+                for (let i = 0; i < frames; i++) dsp.inputs.inL[i] = 0.2 * Math.sin(i * 0.11);
+                dsp.process();
+            } finally {
+                random.mockRestore();
+            }
+            const track = -Math.expm1(-2 * Math.PI * 18 / sampleRate);
+            let bias = 0;
+            for (let i = 0; i < frames; i++) {
+                const centered = dsp.inputs.inL[i] - bias;
+                bias += track * centered;
+                const sampled = Math.fround((1 - track / 2) * centered);
+                const window = 0.5 * (1 - Math.cos(2 * Math.PI * i / frames));
+                expect(dsp.outputs.outL[i]).toBeCloseTo(count * 1.4 * sampled * window, 6);
+                expect(dsp.outputs.outR[i]).toBeCloseTo(count * 0.6 * sampled * window, 6);
+            }
+        });
+
+        it('lets the room ring and decay after the input and Count go to zero', () => {
+            const sampleRate = 8000;
+            const frames = 128;
+            const dsp = createGranulita({ sampleRate, bufferSize: frames });
+            Object.assign(dsp.params, { blend: 1, direction: 2, count: 0.75, length: 0, verb: 0.3 });
+            const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+            try {
+                for (let block = 0; block < 64; block++) {
+                    for (let i = 0; i < frames; i++) {
+                        dsp.inputs.inL[i] = Math.sin(2 * Math.PI * 220 * (block * frames + i) / sampleRate);
+                    }
+                    dsp.process();
+                }
+                dsp.inputs.inL.fill(0);
+                dsp.params.count = 0;
+                let earlyPower = 0;
+                let latePower = 0;
+                for (let block = 0; block < 192; block++) {
+                    dsp.process();
+                    for (const output of Object.values(dsp.outputs)) {
+                        for (const sample of output) {
+                            if (block >= 8 && block < 24) earlyPower += sample * sample;
+                            if (block >= 176) latePower += sample * sample;
+                        }
+                    }
+                }
+                expect(earlyPower).toBeGreaterThan(0.005);
+                expect(latePower / earlyPower).toBeLessThan(1e-5);
+            } finally {
+                random.mockRestore();
+            }
+        });
+
+        it('keeps the seeded 1.5 V triggered cloud and normal stereo cloud in a usable voltage range', () => {
+            const hit = render({ count: 0.66, verb: 0.34, amplitude: 1.5, hitMode: 2, totalBlocks: 1125 });
+            expect(hit.peak).toBeLessThan(3.5);
+            expect(hit.rms).toBeGreaterThan(0.45);
+            expect(hit.stereoDifference).toBeGreaterThan(0.09);
+            const normal = render({ count: 0.5, verb: 0.3, totalBlocks: 1125 });
+            expect(normal.rms).toBeGreaterThan(1.25);
+            expect(normal.rms).toBeLessThan(2.25);
+            expect(normal.railFraction).toBeLessThan(0.001);
+        });
+
+        it('reduces overload from aligned grains even with the room turned off', () => {
+            const aligned = render({ count: 1, verb: 0, aligned: true });
+            expect(aligned.rms).toBeGreaterThan(1.5);
+            expect(aligned.railFraction).toBeLessThan(0.20);
+            expect(render({ count: 1, verb: 1, amplitude: 5 }).railFraction).toBeLessThan(0.015);
+        });
     });
 
     describe('initialization', () => {

@@ -35,8 +35,8 @@ For a dance bass, let the kick drive the detector and time the recovery to the o
 
 | Jack | Signal | What it does |
 | --- | --- | --- |
-| L (`inL`), R (`inR`) | Audio | Feeds this side of the stereo program. Both sides share gain reduction to preserve their balance. |
-| SC (`sidechain`) | Audio | Supplies a separate sound to drive the detector, such as a kick ducking a pad. |
+| L (`inL`), R (`inR`) | Audio · ±10 V | Accepts stereo mixer peaks. Both sides share gain reduction to preserve their balance. |
+| SC (`sidechain`) | Audio · ±10 V | Supplies a separate sound to drive the detector, such as a kick ducking a pad. |
 | Thr (`thresholdCV`) | Control voltage | Changes the level at which compression starts. |
 | Atk (`attackCV`) | Control voltage | Changes how fast the compressor reacts to an onset. |
 | Rel (`releaseCV`) | Control voltage | Changes how fast the gain recovers. |
@@ -47,7 +47,7 @@ For a dance bass, let the kick drive the detector and time the recovery to the o
 
 | Jack | Signal | What it does |
 | --- | --- | --- |
-| L (`outL`), R (`outR`) | Audio | Carries the corresponding side of the processed stereo mix. |
+| L (`outL`), R (`outR`) | Audio · ±5 V | Carries the corresponding side of the stereo mix. Output peaks above 4.5 V in magnitude round off smoothly, including in bypass. |
 | Env (`env`) | Control voltage · 0 to 10 V | Reports the level sensed by the detector as a control voltage. |
 | GR (`gr`) | Control voltage · 0 to 10 V | Reports the amount of gain reduction for a scope or another CV destination. |
 

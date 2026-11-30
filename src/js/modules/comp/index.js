@@ -7,6 +7,7 @@
 
 import { createOversampler2x, OVERSAMPLE_LATENCY } from '../../utils/oversampling.js';
 import { createSlew, createControlSmoother } from '../../utils/slew.js';
+import { softLimitBusAudio } from '../../utils/voltage.js';
 import { clamp, expMap } from '../../utils/math.js';
 
 const FULL_SCALE_V = 5;
@@ -20,10 +21,6 @@ function normFromExp(value, min, max) {
 
 function dbToGain(db) {
     return Math.pow(10, db / 20);
-}
-
-function clampAudio(value) {
-    return clamp(value, -FULL_SCALE_V, FULL_SCALE_V);
 }
 
 function safeSample(value) {
@@ -261,8 +258,8 @@ export default {
                             bypassL += valveBlend * (delayedL - bypassL);
                             bypassR += valveBlend * (delayedR - bypassR);
                         }
-                        const clippedL = clampAudio(bypassL);
-                        const clippedR = clampAudio(bypassR);
+                        const clippedL = softLimitBusAudio(bypassL);
+                        const clippedR = softLimitBusAudio(bypassR);
                         outL[i] = clippedL;
                         outR[i] = clippedR;
                         env[i] = 0;
@@ -355,12 +352,14 @@ export default {
                     // also settle. Follow preserves historical program transfer.
                     mixedL -= biasAmount * biasL;
                     mixedR -= biasAmount * biasR;
-                    const clippedL = clampAudio(mixedL);
-                    const clippedR = clampAudio(mixedR);
+                    const clippedL = softLimitBusAudio(mixedL);
+                    const clippedR = softLimitBusAudio(mixedR);
 
                     if (biasAmount > 1e-8) {
-                        const wetBiasL = clippedL - dryL * (1 - wet);
-                        const wetBiasR = clippedR - dryR * (1 - wet);
+                        // The delivered dry component is the servo's reachable
+                        // target even when a hot stereo bus exceeds the audio rail.
+                        const wetBiasL = clippedL - softLimitBusAudio(dryL * (1 - wet));
+                        const wetBiasR = clippedR - softLimitBusAudio(dryR * (1 - wet));
                         const normalize = 1 / Math.max(0.05, wet);
                         biasL += dcPole * (wetBiasL * normalize - (1 - servo) * biasL);
                         biasR += dcPole * (wetBiasR * normalize - (1 - servo) * biasR);
@@ -449,9 +448,9 @@ export default {
             { id: 'bypass', label: 'Byp', param: 'bypass', positions: ['On', 'Byp'], default: 0 }
         ],
         inputs: [
-            { id: 'inL', label: 'L', port: 'inL', signal: 'audio' },
-            { id: 'inR', label: 'R', port: 'inR', signal: 'audio' },
-            { id: 'sidechain', label: 'SC', port: 'sidechain', signal: 'audio' },
+            { id: 'inL', label: 'L', port: 'inL', signal: 'audio', voltage: { min: -10, max: 10, normal: 0 } },
+            { id: 'inR', label: 'R', port: 'inR', signal: 'audio', voltage: { min: -10, max: 10, normal: 0 } },
+            { id: 'sidechain', label: 'SC', port: 'sidechain', signal: 'audio', voltage: { min: -10, max: 10, normal: 0 } },
             { id: 'thresholdCV', label: 'Thr', port: 'thresholdCV', signal: 'cv' },
             { id: 'attackCV', label: 'Atk', port: 'attackCV', signal: 'cv' },
             { id: 'releaseCV', label: 'Rel', port: 'releaseCV', signal: 'cv' },

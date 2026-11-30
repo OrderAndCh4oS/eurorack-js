@@ -29,14 +29,14 @@ describe('Stereo DJ Filter', () => {
     it('restores a saved bypass before the first sample of a new instance', () => {
         const dsp = filter.createDSP({ sampleRate, bufferSize: 16 });
         Object.assign(dsp.params, { bypass: 1, sweep: -1 });
-        dsp.inputs.inL.set(Array.from({ length: 16 }, (_, i) => i % 2 ? -5 : 5));
+        dsp.inputs.inL.set(Array.from({ length: 16 }, (_, i) => i % 2 ? -4.5 : 4.5));
         dsp.process();
         expect(dsp.outputs.outL).toEqual(dsp.inputs.inL);
     });
 
     it('passes independent dry voltages at noon and normals R to L only with the jack empty', () => {
         const dsp = filter.createDSP({ bufferSize: 4 });
-        dsp.inputs.inL.set([-5, 0, 1.3, 5]);
+        dsp.inputs.inL.set([-4.5, 0, 1.3, 4.5]);
         dsp.process();
         expect(dsp.outputs.outL).toEqual(dsp.inputs.inL);
         expect(dsp.outputs.outR).toEqual(dsp.inputs.inL);
@@ -100,7 +100,7 @@ describe('Stereo DJ Filter', () => {
     it('crossfades bypass to exact dry, recovers from invalid inputs and clears state in place', () => {
         const dsp = filter.createDSP({ bufferSize: 256, sampleRate });
         const ports = { ...dsp.inputs, ...dsp.outputs };
-        dsp.inputs.inL.fill(4.95);
+        dsp.inputs.inL.fill(4.5);
         dsp.params.sweep = 1;
         for (let n = 0; n < 20; n++) dsp.process();
         dsp.params.bypass = 1;
@@ -120,5 +120,99 @@ describe('Stereo DJ Filter', () => {
             expect(buffer).toBe(ports[id]);
             expect(buffer.every(v => v === 0)).toBe(true);
         }
+    });
+});
+
+describe('Stereo DJ Filter on a mixer bus', () => {
+    it.each([0, 1])('delivers smooth, symmetric, distinguishable peaks in neutral and bypass (%i)', bypass => {
+        const input = [0, 2, 4.5, 4.501, 4.75, 5, 5.25, 6, 8, 10];
+        const dsp = filter.createDSP({ sampleRate, bufferSize: input.length });
+        Object.assign(dsp.params, { bypass, sweep: bypass ? -1 : 0 });
+        dsp.onInputConnected('inR');
+        dsp.inputs.inL.set(input);
+        dsp.inputs.inR.set(input.map(value => -value));
+        dsp.process();
+        const left = dsp.outputs.outL;
+        expect(left.slice(0, 3)).toEqual(dsp.inputs.inL.slice(0, 3));
+        expect((left[3] - 4.5) / 0.001).toBeCloseTo(1, 3);
+        expect(left[5]).toBeCloseTo(4.85355, 4);
+        expect(left[9]).toBeLessThan(5);
+        for (let i = 1; i < input.length; i++) {
+            expect(left[i]).toBeGreaterThan(left[i - 1]);
+            expect(dsp.outputs.outR[i]).toBe(-left[i]);
+        }
+    });
+
+    it('passes a legal hot signal into the filter before peak protection', () => {
+        const dsp = filter.createDSP({ sampleRate, bufferSize });
+        dsp.onInputConnected('inR');
+        dsp.inputs.masterCV.fill(-5);
+        let peak = 0, error = 0;
+        for (let block = 0; block < 24; block++) {
+            for (let i = 0; i < bufferSize; i++) {
+                const x = Math.sin(2 * Math.PI * 1500 * (block * bufferSize + i) / sampleRate);
+                dsp.inputs.inL[i] = x * 9;
+                dsp.inputs.inR[i] = x * 3;
+            }
+            dsp.process();
+            if (block >= 12) {
+                for (let i = 0; i < bufferSize; i++) {
+                    peak = Math.max(peak, Math.abs(dsp.outputs.outL[i]));
+                    error = Math.max(error, Math.abs(dsp.outputs.outL[i] - 3 * dsp.outputs.outR[i]));
+                }
+            }
+        }
+        expect(peak).toBeGreaterThan(0.05);
+        expect(peak).toBeLessThan(1);
+        expect(error).toBeLessThan(1e-6);
+    });
+
+    it('holds Over for either input in bypass, expires, and clears on reset', () => {
+        const dsp = filter.createDSP({ sampleRate, bufferSize });
+        dsp.params.bypass = 1;
+        dsp.onInputConnected('inR');
+        dsp.inputs.inL.fill(-5);
+        dsp.inputs.inR.fill(5);
+        dsp.process();
+        expect(dsp.leds.over).toBe(0);
+        dsp.inputs.inR[3] = -5.01;
+        dsp.process();
+        expect(dsp.leds).toMatchObject({ active: 0, over: 1 });
+        dsp.inputs.inR.fill(0);
+        for (let block = 0; block < 45; block++) dsp.process();
+        expect(dsp.leds.over).toBe(1);
+        for (let block = 0; block < 16; block++) dsp.process();
+        expect(dsp.leds.over).toBe(0);
+        dsp.params.bypass = 0;
+        dsp.inputs.inL[bufferSize - 1] = 9;
+        dsp.process();
+        expect(dsp.leds).toMatchObject({ active: 1, over: 1 });
+        dsp.reset();
+        expect(dsp.leds.over).toBe(0);
+    });
+
+    it('stays finite through a hot bypass crossfade, simultaneous CV and hostile inputs', () => {
+        const dsp = filter.createDSP({ sampleRate, bufferSize });
+        const { inputs, outputs } = dsp;
+        dsp.onInputConnected('inR');
+        inputs.inL.fill(0);
+        inputs.inR.fill(10);
+        Object.assign(dsp.params, { resonance: 1, lpAmount: 1, hpAmount: 1 });
+        dsp.onInputConnected('lpCV');
+        dsp.onInputConnected('hpCV');
+        for (let block = 0; block < 40; block++) {
+            dsp.params.bypass = Number(block % 4 === 0);
+            for (let i = 0; i < bufferSize; i++) {
+                inputs.inR[i] = [9.5, -9.5, 2e35, NaN, Infinity, -Infinity][i % 6];
+                inputs.masterCV[i] = 5 * Math.sin(i * 0.03);
+                inputs.lpCV[i] = -4 * Math.sin(i * 0.1);
+                inputs.hpCV[i] = 4 * Math.cos(i * 0.15);
+            }
+            dsp.process();
+            expect(outputs.outL.every(value => value === 0)).toBe(true);
+            expect(outputs.outR.every(value => Number.isFinite(value) && Math.abs(value) <= 5)).toBe(true);
+        }
+        const ports = filter.ui.inputs.filter(input => input.signal === 'audio');
+        expect(ports.map(input => input.voltage)).toEqual(ports.map(() => ({ min: -10, max: 10, normal: 0 })));
     });
 });

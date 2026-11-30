@@ -25,13 +25,13 @@ Put the filter between a stereo drum bus and OUT. Use **Limit** when you want th
 | Range (`limit`) | Limit stops LP at 220 Hz and HP at 2 kHz before Tilt. Full permits a deeper sweep. |
 | Tilt to (`tiltRoute`) | Sends the stereo offset to LP, both filters or HP. |
 | Bias (`offset`) | +5 V makes an unpatched LP or HP CV amount into a manual cutoff offset. |
-| Bypass (`bypass`) | Crossfades to the dry stereo pair in 3 ms. The LED lights when the filter is engaged. |
+| Bypass (`bypass`) | Crossfades to the dry stereo pair in 3 ms. Active lights while the filter is engaged. |
 
 ### Inputs
 
 | Jack | Signal and operation |
 | --- | --- |
-| L, R (`inL`, `inR`) | ±5 V audio. A single cable in L feeds both sides. Patching R gives independent stereo channels. |
+| L, R (`inL`, `inR`) | Accepts mixer peaks up to ±10 V. Over lights for 150 ms when either input exceeds ±5 V, including in bypass. A single cable in L feeds both sides. Patching R gives independent stereo channels. |
 | Master (`masterCV`) | −5 V sweeps toward LP and +5 V toward HP. Adds to Sweep. |
 | LP, HP (`lpCV`, `hpCV`) | Independent ±5 V cutoff inputs with panel attenuverters. |
 | Tilt, Res (`tiltCV`, `resCV`) | ±5 V modulation added to stereo offset or resonance. |
@@ -40,7 +40,7 @@ Put the filter between a stereo drum bus and OUT. Use **Limit** when you want th
 
 | Jack | Signal and operation |
 | --- | --- |
-| L, R (`outL`, `outR`) | Independent ±5 V audio. Route each side to its matching OUT input. |
+| L, R (`outL`, `outR`) | Independent ±5 V audio. Peaks above 4.5 V in magnitude round off smoothly in every setting, including noon and bypass. |
 
 ## Design background
 

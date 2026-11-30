@@ -1,6 +1,6 @@
 import { clamp } from '../../utils/math.js';
 import { createSlew } from '../../utils/slew.js';
-import { softLimitVoltage } from '../../utils/voltage.js';
+import { softLimitBusAudio } from '../../utils/voltage.js';
 
 const controls = [
     ['sweep', 'Sweep', -1], ['resonance', 'Res', 0], ['tilt', 'Tilt', -1],
@@ -11,6 +11,7 @@ const inputPorts = [
     ['lpCV', 'LP', 'cv'], ['hpCV', 'HP', 'cv'], ['tiltCV', 'Tilt', 'cv'], ['resCV', 'Res', 'cv']
 ];
 const finite = value => Number.isFinite(value) ? value : 0;
+const busInput = value => clamp(finite(value), -10, 10);
 
 // Trapezoidal SVF with separate state per stage and per stereo side (Simper).
 function createStage(sampleRate, highpass) {
@@ -57,6 +58,19 @@ export default {
     name: 'DJ FILTER',
     hp: 8,
     css: `
+        .module-type-dj-filter .jack-row:has(> [data-led="over"]) {
+            display: grid;
+            grid-template-columns: auto auto auto auto;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            font-size: 7px;
+            line-height: 1;
+        }
+        .module-type-dj-filter .jack-row:has(> [data-led="over"])::before { content: 'Active'; grid-area: 1 / 2; }
+        .module-type-dj-filter .jack-row:has(> [data-led="over"])::after { content: 'Over'; grid-area: 1 / 4; }
+        .module-type-dj-filter [data-led="active"] { grid-area: 1 / 1; }
+        .module-type-dj-filter [data-led="over"] { grid-area: 1 / 3; }
         .module-type-dj-filter .jack-row:has(.knob) {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
@@ -77,7 +91,9 @@ export default {
         const inputs = Object.fromEntries(inputPorts.map(([id]) => [id, new Float32Array(bufferSize)]));
         const outL = new Float32Array(bufferSize), outR = new Float32Array(bufferSize);
         const params = { sweep: 0, resonance: 0, tilt: 0, lpAmount: 0, hpAmount: 0, limit: 1, tiltRoute: 1, offset: 0, bypass: 0 };
-        const leds = { active: 1 };
+        const leds = { active: 1, over: 0 };
+        const holdFrames = Math.ceil(sampleRate * 0.15);
+        let overFrames = 0;
         const lpL = createStage(sampleRate, false), lpR = createStage(sampleRate, false);
         const hpL = createStage(sampleRate, true), hpR = createStage(sampleRate, true);
         const panel = Object.fromEntries(controls.map(([key]) => [key, createSlew({ sampleRate, timeMs: 2 })]));
@@ -102,9 +118,11 @@ export default {
                 const limited = limit === 1;
                 const target = bypass === 1 ? 0 : 1;
                 const bias = offset === 1 ? 5 : 0;
+                let lastOver = -1;
                 for (let i = 0; i < bufferSize; i++) {
-                    const dryL = clamp(finite(inputs.inL[i]), -5, 5);
-                    const dryR = connected.inR ? clamp(finite(inputs.inR[i]), -5, 5) : dryL;
+                    const dryL = busInput(inputs.inL[i]);
+                    const dryR = connected.inR ? busInput(inputs.inR[i]) : dryL;
+                    if (Math.abs(dryL) > 5 || Math.abs(dryR) > 5) lastOver = i;
                     const master = clamp(panel.sweep.process(finite(sweep)) + finite(inputs.masterCV[i]) / 5, -1, 1);
                     const stereo = clamp(panel.tilt.process(finite(tilt)) + finite(inputs.tiltCV[i]) / 5, -1, 1);
                     const res = clamp(panel.resonance.process(finite(resonance)) + finite(inputs.resCV[i]) / 5);
@@ -118,14 +136,15 @@ export default {
                     const wetL = hpL.process(lpL.process(dryL, lp, lpTilt, damping, limited), hp, hpTilt, damping, limited);
                     const wetR = hpR.process(lpR.process(dryR, lp, -lpTilt, damping, limited), hp, -hpTilt, damping, limited);
                     mix += clamp(target - mix, -bypassStep, bypassStep);
-                    if (mix === 0 || (lp < 1e-6 && hp < 1e-6)) {
-                        outL[i] = dryL;
-                        outR[i] = dryR;
-                    } else {
-                        outL[i] = dryL + mix * (softLimitVoltage(wetL, 5) - dryL);
-                        outR[i] = dryR + mix * (softLimitVoltage(wetR, 5) - dryR);
-                    }
+                    // Preserve mixer headroom through the filter and bypass
+                    // blend. At noon the two stages give the exact dry sample.
+                    const active = mix > 0 && (lp >= 1e-6 || hp >= 1e-6);
+                    outL[i] = softLimitBusAudio(active ? dryL + mix * (wetL - dryL) : dryL);
+                    outR[i] = softLimitBusAudio(active ? dryR + mix * (wetR - dryR) : dryR);
                 }
+                if (lastOver >= 0) overFrames = holdFrames + lastOver + 1;
+                overFrames = Math.max(0, overFrames - bufferSize);
+                leds.over = Number(overFrames > 0);
                 leds.active = target;
             },
             reset() {
@@ -134,13 +153,15 @@ export default {
                 outR.fill(0);
                 for (const stage of [lpL, hpL, lpR, hpR]) stage.reset();
                 restoreControls();
+                overFrames = 0;
+                leds.over = 0;
                 leds.active = mix;
             }
         };
     },
 
     ui: {
-        leds: ['active'],
+        leds: ['active', 'over'],
         knobs: controls.map(([id, label, min]) => ({ id, param: id, label, min, max: 1, default: 0, small: id !== 'sweep' })),
         switches: [
             { id: 'limit', param: 'limit', label: 'Range', positions: ['Full', 'Limit'], default: 1 },
@@ -148,7 +169,10 @@ export default {
             { id: 'offset', param: 'offset', label: 'Bias', positions: ['CV', '+5 V'], default: 0 }
         ],
         actions: [{ id: 'bypass', param: 'bypass', label: 'Bypass', mode: 'toggle', default: 0 }],
-        inputs: inputPorts.map(([id, label, signal]) => ({ id, port: id, label, signal })),
+        inputs: inputPorts.map(([id, label, signal]) => ({
+            id, port: id, label, signal,
+            ...(signal === 'audio' && { voltage: { min: -10, max: 10, normal: 0 } })
+        })),
         outputs: ['L', 'R'].map(label => ({ id: 'out' + label, port: 'out' + label, label, signal: 'audio' })),
         socketLayout: { columns: [
             { label: 'In', columns: 1, ports: ['inL', 'inR'] },

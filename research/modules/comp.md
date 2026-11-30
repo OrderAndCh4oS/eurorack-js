@@ -263,3 +263,9 @@ At 1 kHz and 4.5 V peak with unity gain and full Mix, Clean/DBX/Vari-Mu put the 
 The v6 Chromium panel capture measured knob-body edges 2 px apart and jack bodies 9 px apart. The Factory skin adds a 1 px outer rim to knobs and output jacks. Allow a third knob row if necessary and keep detector menus and stereo/sidechain sockets reachable. Compare circular edge distances, including diagonal neighbors, in the Industrial light and dark themes. Check surrounding controls and captions, detect clipped or blocked targets, and retain the existing port and parameter IDs. [Panel styles](../../src/index.html)
 
 Both Industrial captures retained 25 targets at 8 HP. The closest painted knob edges measured 8 px apart, and the closest jack edges measured 8 px apart. Both colors passed the panel-boundary, collision and target-center checks.
+
+## Real-time coefficient evaluation plan
+
+Retain the detector's sample-by-sample response to sidechain audio, filter CV, panel smoothing and gain-reduction state. Reuse attack, release, ratio and filter coefficients while their inputs are constant. Invalidate the cached values when a CV, smoothed control or mode changes. Verify gain reduction, stereo color, limiter attack and automated controls with the existing compressor regressions and compare dynamic-CV renders against the original. [Compressor source](../../src/js/modules/comp/index.js) · [Focused tests](../../tests/dsp/comp.test.js)
+
+A 384,000-sample comparison against the previous implementation across 44.1, 48 and 96 kHz produced identical Float32 outputs with switching modes, detector CV, side filter CV, and changing panel settings.

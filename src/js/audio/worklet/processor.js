@@ -1,5 +1,5 @@
 // Keep this revision aligned with worklet-engine.js and core-plugin.js.
-import './core-plugin.js?core=20261128-2-b5e62045';
+import './core-plugin.js?core=20261130-1-b5e62045';
 import { compileGraph } from '../graph.js';
 import { applyControlEdit, assertModuleParam, getModulePort, getModulePorts } from '../../rack/module-contract.js';
 import { getNestedValue, setNestedValue } from '../../utils/nested-access.js';
@@ -77,7 +77,62 @@ export function createMidiService() {
     };
 }
 
-function collectUiState(instance, definition) {
+// Persisted parameters are normally plain patch data. Keep an independent snapshot
+// so a plugin that edits an existing array or nested object is still observable.
+const alwaysSendParam = Symbol('unsnapshotted parameter');
+function isPlainParam(value) {
+    const prototype = Object.getPrototypeOf(value);
+    return Array.isArray(value) || prototype === Object.prototype || prototype === null;
+}
+
+function snapshotParam(value, depth = 0, visited) {
+    if (value === null || typeof value !== 'object') return value;
+    // Exotic structured-clone values and deeply nested or cyclic plugin data
+    // retain their full delivery semantics. Never recurse without a bound here.
+    if (depth === 32 || !isPlainParam(value)) return alwaysSendParam;
+    const seen = visited || new WeakSet();
+    if (seen.has(value)) return alwaysSendParam;
+    seen.add(value);
+    const keys = Object.keys(value);
+    const children = new Array(keys.length);
+    for (let i = 0; i < keys.length; i++) {
+        children[i] = snapshotParam(value[keys[i]], depth + 1, seen);
+        if (children[i] === alwaysSendParam) return alwaysSendParam;
+    }
+    return {keys, children, arrayLength: Array.isArray(value) ? value.length : -1};
+}
+
+function sameParam(value, previous) {
+    if (value === null || typeof value !== 'object') return Object.is(previous, value);
+    if (!previous || typeof previous !== 'object' || !isPlainParam(value)) return false;
+    if (previous.arrayLength !== (Array.isArray(value) ? value.length : -1)) return false;
+    let count = 0;
+    for (const key in value) {
+        if (!Object.hasOwn(value, key)) continue;
+        if (key !== previous.keys[count] || !sameParam(value[key], previous.children[count])) return false;
+        count++;
+    }
+    return count === previous.keys.length;
+}
+
+function changedParams(instance, paths, previous) {
+    const changes = Object.create(null);
+    function consider(path, value) {
+        if (previous.has(path) && sameParam(value, previous.get(path))) return;
+        changes[path] = value;
+        previous.set(path, snapshotParam(value));
+    }
+    if (paths === undefined) {
+        for (const key in instance.params) {
+            if (Object.hasOwn(instance.params, key)) consider(key, instance.params[key]);
+        }
+    } else {
+        for (const path of paths) consider(path, getNestedValue(instance.params, path));
+    }
+    return changes;
+}
+
+function collectUiState(instance, definition, previousParams) {
     const fields = {};
     const fieldNames = definition.telemetry?.fields || [];
     fieldNames.forEach(name => {
@@ -95,8 +150,8 @@ function collectUiState(instance, definition) {
         }
     });
     const paths = definition.telemetry?.params;
-    const params = paths === undefined
-        ? { ...instance.params }
+    const params = previousParams ? changedParams(instance, paths, previousParams)
+        : paths === undefined ? { ...instance.params }
         : Object.fromEntries(paths.map(path => [path, getNestedValue(instance.params, path)]));
     return { params, leds: { ...instance.leds }, fields, methods };
 }
@@ -119,18 +174,23 @@ function profileNow() {
     return globalThis.performance?.now?.() ?? Date.now();
 }
 
+function createTimings() {
+    return { values: [], next: 0 };
+}
+
 function recordTiming(samples, value) {
-    if (samples.length >= MAX_PROFILE_SAMPLES) samples.shift();
-    samples.push(value);
+    samples.values[samples.next] = value;
+    samples.next = (samples.next + 1) % MAX_PROFILE_SAMPLES;
 }
 
 function timingSummary(samples, deadlineMs) {
-    if (!samples.length) return { samples: 0, p50: 0, p95: 0, p99: 0, p99Utilization: 0 };
-    const sorted = [...samples].sort((a, b) => a - b);
+    if (!samples.values.length) return { samples: 0, meanMs: 0, p50: 0, p95: 0, p99: 0, p99Utilization: 0 };
+    const sorted = [...samples.values].sort((a, b) => a - b);
     const percentile = fraction => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))];
     const p99 = percentile(0.99);
     return {
         samples: sorted.length,
+        meanMs: sorted.reduce((sum, value) => sum + value, 0) / sorted.length,
         p50: percentile(0.5),
         p95: percentile(0.95),
         p99,
@@ -159,7 +219,7 @@ function setWorkletParam(module, param, value) {
 }
 
 class EurorackProcessor extends AudioWorkletProcessor {
-    constructor() {
+    constructor(options) {
         super();
         this.blockSize = 128;
         this.modules = {};
@@ -168,9 +228,16 @@ class EurorackProcessor extends AudioWorkletProcessor {
         this.disabled = new Set();
         this.midi = createMidiService();
         this.telemetryFrames = 0;
+        this.lastParamSnapshots = new Map();
+        this.acknowledgeTelemetry = options?.processorOptions?.acknowledgeTelemetry === true;
+        this.telemetryToken = 0;
+        this.pendingTelemetry = null;
         this.paramSerial = 0;
         this.lastHistorySnapshots = new Map();
-        this.profiling = { enabled: false, blocks: [], modules: new Map() };
+        this.profiling = { enabled: false, blocks: createTimings(), modules: new Map() };
+        this.renderBlocks = 0;
+        this.sampledRenderMs = 0;
+        this.sampledFrames = 0;
         this.outputCapture = null;
         this.port.onmessage = event => this.handleMessage(event.data);
     }
@@ -236,7 +303,10 @@ class EurorackProcessor extends AudioWorkletProcessor {
                 if (!existing) createdModules.push(module);
                 nextModules[specification.id] = module;
             });
-            nextGraph = compileGraph({ modules: nextModules, cables: topology.cables, blockSize: this.blockSize });
+            nextGraph = compileGraph({
+                modules: nextModules, cables: topology.cables, blockSize: this.blockSize,
+                previousGraph: replace ? undefined : this.graph
+            });
         } catch (error) {
             createdModules.forEach(module => module.instance.dispose?.());
             throw error;
@@ -265,10 +335,11 @@ class EurorackProcessor extends AudioWorkletProcessor {
         (this.lastTopology?.cables || []).forEach(cable => {
             if (nextInputs.has(`${cable.toModule}\u0000${cable.toPort}`)) return;
             const module = nextModules[cable.toModule];
-            const port = module ? getModulePort(module.def, 'input', cable.toPort) : null;
-            const input = module ? getNestedValue(module.instance.inputs, cable.toPort) : null;
-            if (port && input instanceof Float32Array) input.fill(port.voltage.normal);
-            module?.instance.onInputDisconnected?.(cable.toPort);
+            if (!module || module.instance !== this.modules[cable.toModule].instance) return;
+            const port = getModulePort(module.def, 'input', cable.toPort);
+            const input = getNestedValue(module.instance.inputs, cable.toPort);
+            input.fill(port.voltage.normal);
+            module.instance.onInputDisconnected?.(cable.toPort);
         });
         Object.entries(this.modules).forEach(([id, module]) => {
             if (nextModules[id]?.instance === module.instance) return;
@@ -278,6 +349,10 @@ class EurorackProcessor extends AudioWorkletProcessor {
         this.modules = nextModules;
         this.graph = nextGraph;
         this.lastTopology = topology;
+        this.renderBlocks = 0;
+        this.sampledFrames = 0;
+        this.sampledRenderMs = 0;
+        this.lastParamSnapshots.clear();
         if (replace) this.lastHistorySnapshots.clear();
         for (const id of [...this.lastHistorySnapshots.keys()]) {
             if (!nextModules[id]) this.lastHistorySnapshots.delete(id);
@@ -286,9 +361,32 @@ class EurorackProcessor extends AudioWorkletProcessor {
         this.port.postMessage({ type: 'topology-active', revision: topology.revision });
     }
 
+    validateControl(update) {
+        if (update.type === 'midi') {
+            if (!Array.isArray(update.data)) throw new Error('Missing MIDI data');
+            return;
+        }
+        if (update.type !== 'param') throw new Error('Unsupported control message');
+        const module = this.modules[update.moduleId];
+        if (!module) throw new Error(`Module instance "${update.moduleId}" not found`);
+        assertModuleParam(module.def, update.param, update.value);
+    }
+
+    applyControl(update) {
+        if (update.type === 'midi') this.midi.push(update.data, update.audioTime);
+        else {
+            setWorkletParam(this.modules[update.moduleId], update.param, update.value);
+            if (update.serial !== undefined) this.paramSerial = update.serial;
+        }
+    }
+
     handleMessage(message) {
         try {
             if (message.type === 'topology') this.activateTopology(message.topology, { replace: message.replace });
+            else if (message.type === 'telemetry-ack' && message.token === this.pendingTelemetry && message.token != null) {
+                this.pendingTelemetry = null;
+                if (message.resyncParams) this.lastParamSnapshots.clear();
+            }
             else if (message.type === 'capture-output') this.beginOutputCapture(message);
             else if (message.type === 'module-command') {
                 const module = this.modules[message.moduleId];
@@ -302,18 +400,18 @@ class EurorackProcessor extends AudioWorkletProcessor {
             else if (message.type === 'cancel-output-capture') {
                 if (this.outputCapture?.requestId === message.requestId) this.outputCapture = null;
             }
-            else if (message.type === 'param') {
-                const module = this.modules[message.moduleId];
-                if (!module) throw new Error(`Module instance "${message.moduleId}" not found`);
-                assertModuleParam(module.def, message.param, message.value);
-                setWorkletParam(module, message.param, message.value);
-                if (message.serial !== undefined) this.paramSerial = message.serial;
-            } else if (message.type === 'midi') this.midi.push(message.data, message.audioTime);
+            else if (message.type === 'controls-batch') {
+                for (const update of message.updates) this.validateControl(update);
+                for (const update of message.updates) this.applyControl(update);
+            } else if (message.type === 'param' || message.type === 'midi') {
+                this.validateControl(message);
+                this.applyControl(message);
+            }
             else if (message.type === 'retry') this.disabled.delete(message.moduleId);
             else if (message.type === 'profiling') {
                 this.profiling.enabled = Boolean(message.enabled);
                 if (message.reset) {
-                    this.profiling.blocks = [];
+                    this.profiling.blocks = createTimings();
                     this.profiling.modules.clear();
                 }
             } else if (message.type === 'profiling-report') {
@@ -407,7 +505,8 @@ class EurorackProcessor extends AudioWorkletProcessor {
     }
 
     process(_inputs, outputs) {
-        const blockStarted = this.profiling.enabled ? profileNow() : 0;
+        const measureLoad = this.lastTopology !== null && (++this.renderBlocks & 15) === 0;
+        const blockStarted = (this.profiling.enabled || measureLoad) ? profileNow() : 0;
         const output = outputs[0];
         const left = output?.[0];
         const right = output?.[1] || left;
@@ -444,7 +543,7 @@ class EurorackProcessor extends AudioWorkletProcessor {
                 }
                 module.instance.process({ time: currentTime, sampleRate, blockSize: this.blockSize });
                 if (this.profiling.enabled) {
-                    if (!this.profiling.modules.has(id)) this.profiling.modules.set(id, []);
+                    if (!this.profiling.modules.has(id)) this.profiling.modules.set(id, createTimings());
                     recordTiming(this.profiling.modules.get(id), profileNow() - moduleStarted);
                 }
                 this.postModuleEvents(id, module);
@@ -485,11 +584,16 @@ class EurorackProcessor extends AudioWorkletProcessor {
         this.captureOutputBlock(left, right);
 
         this.telemetryFrames += this.blockSize;
-        if (this.telemetryFrames >= sampleRate / 30) {
+        if (this.telemetryFrames >= sampleRate / 30 && this.pendingTelemetry === null) {
             this.telemetryFrames = 0;
             const modules = {};
             Object.entries(this.modules).forEach(([id, module]) => {
-                const state = collectUiState(module.instance, module.def);
+                let previous = this.lastParamSnapshots.get(id);
+                if (this.acknowledgeTelemetry && !previous) {
+                    previous = new Map();
+                    this.lastParamSnapshots.set(id, previous);
+                }
+                const state = collectUiState(module.instance, module.def, previous);
                 const historyField = module.def.telemetry?.history?.field;
                 const history = historyField ? module.instance[historyField] : null;
                 if (Array.isArray(history)) {
@@ -508,14 +612,28 @@ class EurorackProcessor extends AudioWorkletProcessor {
                 }
                 modules[id] = state;
             });
-            this.postTelemetry(modules);
+            // A blocked UI needs the next current snapshot, not a queue of old meter readings.
+            this.pendingTelemetry = this.acknowledgeTelemetry ? ++this.telemetryToken : null;
+            this.postTelemetry(modules, this.pendingTelemetry);
         }
-        if (this.profiling.enabled) recordTiming(this.profiling.blocks, profileNow() - blockStarted);
+        if (this.profiling.enabled || measureLoad) {
+            const elapsed = Math.max(0, profileNow() - blockStarted);
+            if (this.profiling.enabled) recordTiming(this.profiling.blocks, elapsed);
+            if (measureLoad) {
+                this.sampledRenderMs += elapsed;
+                this.sampledFrames += this.blockSize;
+                if (this.sampledFrames * 16 >= sampleRate) {
+                    const percent = Math.round(this.sampledRenderMs * sampleRate / (10 * this.sampledFrames));
+                    this.port.postMessage({ type: 'render-load', revision: this.lastTopology.revision, percent });
+                    this.sampledRenderMs = this.sampledFrames = 0;
+                }
+            }
+        }
         return true;
     }
 
-    postTelemetry(modules) {
-        this.port.postMessage({ type: 'telemetry', modules, revision: this.lastTopology?.revision, paramSerial: this.paramSerial });
+    postTelemetry(modules, token = null) {
+        this.port.postMessage({ type: 'telemetry', modules, revision: this.lastTopology?.revision, paramSerial: this.paramSerial, token });
     }
 }
 

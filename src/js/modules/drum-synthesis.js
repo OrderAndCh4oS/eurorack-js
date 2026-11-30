@@ -113,6 +113,9 @@ export function drumBandpass(sampleRate) {
         lowState = 0;
     return {
         high: 0,
+        get silent() {
+            return bandState === 0 && lowState === 0;
+        },
         tune(hz, resonance) {
             if (hz === previousHz && resonance === previousQ) return;
             previousHz = hz;
@@ -142,6 +145,9 @@ export function drumOutput(sampleRate, headroom = 3.8) {
         dc = 0;
     const outer = createOversampler2x();
     const inner = sampleRate < 88200 ? createOversampler2x() : null;
+    // A 49-tap up/down pair spans 48 host frames. Cascading adds 24 more,
+    // and the divided difference retains one oversample. Allow a full 96 frames.
+    let flushRemaining = 0;
     function shape(x) {
         const root = Math.sqrt(1 + x * x);
         // Rationalized divided difference of sqrt(1+x²), including identical inputs.
@@ -156,9 +162,16 @@ export function drumOutput(sampleRate, headroom = 3.8) {
         return inner.down(shape(even), shape(inner.odd));
     }
     return {
+        get silent() {
+            return flushRemaining === 0 && dc === 0;
+        },
         process(signal, drive) {
-            const even = outer.up(signal * (1 + 3 * drive));
-            const shaped = outer.down(half(even), half(outer.odd));
+            let shaped = 0;
+            if (signal !== 0 || flushRemaining > 0) {
+                flushRemaining = signal !== 0 ? 96 : flushRemaining - 1;
+                const even = outer.up(signal * (1 + 3 * drive));
+                shaped = outer.down(half(even), half(outer.odd));
+            }
             const volts = shaped * (headroom / (1 + 0.24 * drive));
             dc = clean(dc + dcRate * (volts - dc));
             return clamp(volts - dc, -5, 5);
@@ -166,6 +179,7 @@ export function drumOutput(sampleRate, headroom = 3.8) {
         reset() {
             previous = dc = 0;
             previousRoot = 1;
+            flushRemaining = 0;
             outer.reset();
             inner?.reset();
         },

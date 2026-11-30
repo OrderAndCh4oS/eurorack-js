@@ -34,6 +34,7 @@ export default {
 
         // Base frequencies for the 6 oscillators (non-harmonic ratios for metallic sound)
         const baseFreqs = [205, 295, 370, 523, 620, 840];
+        const phaseIncrements = new Float64Array(baseFreqs.length);
 
         // Envelope state
         let ampEnv = 0;
@@ -88,6 +89,9 @@ export default {
 
                 // Sizzle affects frequency multiplier
                 const freqMult = 0.5 + sizzleParam * 1.5; // 0.5x to 2x
+                for (let o = 0; o < baseFreqs.length; o++) {
+                    phaseIncrements[o] = baseFreqs[o] * freqMult / sampleRate;
+                }
 
                 // Bandpass filter coefficients affected by sizzle
                 const bpFreq = Math.min(4000 + sizzleParam * 8000, sampleRate * 0.45);
@@ -140,8 +144,7 @@ export default {
                     // Generate 6 square wave oscillators
                     let metallic = 0;
                     for (let o = 0; o < 6; o++) {
-                        const freq = baseFreqs[o] * freqMult;
-                        const phaseInc = freq / sampleRate;
+                        const phaseInc = phaseIncrements[o];
                         oscPhases[o] += phaseInc;
                         if (oscPhases[o] > 1) oscPhases[o] -= 1;
 
@@ -178,7 +181,7 @@ export default {
                     }
 
                     // Soft clip
-                    sample = Math.tanh(sample * 2);
+                    if (sample !== 0) sample = Math.tanh(sample * 2);
 
                     // Scale to audio range
                     out[i] = sample * 5 * velocity;

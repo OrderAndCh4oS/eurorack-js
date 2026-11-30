@@ -127,7 +127,10 @@ function warpSample(value, amount, mode) {
     if (amount <= 0) return value;
     if (mode === 0) {
         const drive = 1 + amount * 6;
-        const folded = Math.abs((((value * drive + 1) % 4) + 4) % 4 - 2) - 1;
+        // Wrap both signs with the same rounding as the original positive remainder.
+        const phase = value * drive + 1;
+        const positive = phase - 4 * Math.trunc(phase * 0.25) + 4;
+        const folded = Math.abs(positive - 4 * Math.floor(positive * 0.25) - 2) - 1;
         return value * (1 - amount) + folded * amount;
     }
     if (mode === 1) {
@@ -157,9 +160,10 @@ function brassSample(phase, halfIncrement, twist, twistMode, warp, warpMode) {
         }
         if (highMix >= 1) return additive;
     }
+    if (twistMode === 1 && phase >= 1 - twist * 0.9) return highMix * additive;
     const shaped = twistPhase(phase, twist, twistMode);
     const ramp = 2 * shaped - 1 - polyBlep(shaped, halfIncrement);
-    const value = twistMode === 1 && phase >= 1 - twist * 0.9 ? 0 : warpSample(ramp, warp, warpMode);
+    const value = warpSample(ramp, warp, warpMode);
     return value + highMix * (additive - value);
 }
 
@@ -356,6 +360,8 @@ export default {
         const phases = new Float64Array(MAX_VOICES);
         const frequencies = new Float64Array(MAX_VOICES);
         const tuned = new Float64Array(MAX_VOICES);
+        const gridNotes = new Float64Array(MAX_VOICES);
+        const offsets = new Float64Array(MAX_VOICES);
         const frozenFrequencies = new Float64Array(MAX_VOICES);
         const previousSines = new Float64Array(MAX_VOICES);
         const modulationSines = new Float64Array(MAX_VOICES);
@@ -463,6 +469,14 @@ export default {
                 const detune = clamp(finite(this.params.detune, 0.08)) * 0.4;
                 const waveTarget = finite(this.params.wave) >= 0.5 ? 1 : 0;
                 const driftTarget = clamp(finite(this.params.drift));
+                const crossFmKnob = finite(this.params.crossFm);
+                const crossMode = Math.round(clamp(finite(this.params.crossFmMode), 0, 2));
+                const twistMode = Math.round(clamp(finite(this.params.twistMode), 0, 2));
+                const warpMode = Math.round(clamp(finite(this.params.warpMode), 0, 2));
+                const stereoMode = Math.round(clamp(finite(this.params.stereoMode), 0, 2));
+                for (let v = 0; v < count; v++) {
+                    offsets[v] = count === 1 ? 0 : (v / (count - 1) * 2 - 1) * detune;
+                }
                 let lastRoot = NaN, lastPitch = NaN, lastSpread = NaN, lastBalance = NaN;
                 let previousNotes, normalization = 1;
                 let scaleChanged = false;
@@ -527,14 +541,19 @@ export default {
                         brassDC.fill(0); waveMix = 0;
                     }
                     brassActive = hasBrass;
-                    if (notes !== previousNotes || spread !== lastSpread || pitchSemitones !== lastPitch || rootSemitones !== lastRoot) {
+                    const gridChanged = notes !== previousNotes || spread !== lastSpread || rootSemitones !== lastRoot;
+                    if (gridChanged) {
                         for (let v = 0; v < count; v++) {
                             const position = rootSemitones + spread * v * 2.5;
-                            const grid = quantizePosition(position, notes, group, crossfade);
-                            const offset = count === 1 ? 0 : (v / (count - 1) * 2 - 1) * detune;
-                            tuned[v] = rootFrequency * 2 ** ((grid + pitchSemitones + offset) / 12);
+                            gridNotes[v] = quantizePosition(position, notes, group, crossfade);
                         }
-                        previousNotes = notes; lastSpread = spread; lastPitch = pitchSemitones; lastRoot = rootSemitones;
+                        previousNotes = notes; lastSpread = spread; lastRoot = rootSemitones;
+                    }
+                    if (gridChanged || pitchSemitones !== lastPitch) {
+                        for (let v = 0; v < count; v++) {
+                            tuned[v] = rootFrequency * 2 ** ((gridNotes[v] + pitchSemitones + offsets[v]) / 12);
+                        }
+                        lastPitch = pitchSemitones;
                     }
                     if (balance !== lastBalance) {
                         let weightEnergy = 0;
@@ -570,19 +589,15 @@ export default {
                     lastLearn = learnValue;
                     lastFreeze = freezeValue;
 
-                    const crossFm = clamp(finite(this.params.crossFm) + finite(inputs.crossFmCv[i]) / 5);
+                    const crossFm = clamp(crossFmKnob + finite(inputs.crossFmCv[i]) / 5);
                     const twist = clamp(finite(this.params.twist) + finite(inputs.twistCv[i]) / 5);
                     const warp = clamp(finite(this.params.warp) + finite(inputs.warpCv[i]) / 5);
-                    const crossMode = Math.round(clamp(finite(this.params.crossFmMode), 0, 2));
-                    const twistMode = Math.round(clamp(finite(this.params.twistMode), 0, 2));
-                    const warpMode = Math.round(clamp(finite(this.params.warpMode), 0, 2));
-                    const stereoMode = Math.round(clamp(finite(this.params.stereoMode), 0, 2));
                     let brassEven = 0, brassOdd = 0, aEven = 0, aOdd = 0, bEven = 0, bOdd = 0;
                     let monoSample = 0;
                     let aSample = 0;
                     let bSample = 0;
 
-                    modulationSines.set(previousSines);
+                    if (crossFm > 0) modulationSines.set(previousSines);
                     for (let voice = 0; voice < count; voice++) {
                         let modulator;
                         if (crossMode === 0) modulator = modulationSines[0];

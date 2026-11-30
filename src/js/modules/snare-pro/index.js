@@ -75,6 +75,9 @@ export default {
             leds,
             process() {
                 controls.begin();
+                let resting = shell === 0 && overtone === 0 && stick === 0 && wire === 0 &&
+                    rimLevelA === 0 && rimLevelB === 0 && previousHead === 0 && previousRim === 0 &&
+                    headJoin === 0 && rimJoin === 0 && wires.silent && output.silent;
                 let peak = 0;
                 for (let i = 0; i < bufferSize; i++) {
                     controls.tick();
@@ -85,14 +88,20 @@ export default {
                     lastTrig = gate;
                     lastRim = rimGate;
                     if (headHit) {
+                        resting = false;
                         headVelocity = clamp(finite(inputs.vel[i]) / 10);
                         phase = upperPhase = stickPhase = 0;
                         shell = overtone = pitchEnvelope = stick = wire = headVelocity > 0 ? 1 : 0;
                     }
                     if (rimHit) {
+                        resting = false;
                         rimVelocity = clamp(finite(inputs.vel[i]) / 10);
                         rimLowPhase = rimHighPhase = 0;
                         rimLevelA = rimLevelB = rimVelocity > 0 ? 1 : 0;
+                    }
+                    if (resting) {
+                        outputs.out[i] = 0;
+                        continue;
                     }
                     const tune = 112 * 3 ** values.tune * 2 ** clamp(finite(inputs.tuneCV[i]), -5, 5);
                     const hz = Math.min(

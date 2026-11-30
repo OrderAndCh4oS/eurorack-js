@@ -833,3 +833,23 @@ it('lets a frozen tail keep its spectrum across a cutoff sweep, then applies the
         expect(dsp.outputs.outL.every(v => v === 0)).toBe(true);
     }
 });
+
+it('keeps the analytic gain of each modulated delay through decay automation and both Freeze ramps', () => {
+    const sampleRate = 12000;
+    const dsp = shimmerModule.createDSP({ sampleRate, bufferSize: 32 });
+    Object.assign(dsp.params, { modDepth: 1, size: 1, decay: 0 });
+    dsp.reset();
+    for (let b = 0; b < 36; b++) {
+        processBlock(dsp, {
+            decayCV: i => 2.5 + 2.5 * Math.sin((b * 32 + i) * 0.0014),
+            freezeGate: b >= 10 && b < 22 ? 10 : 0
+        });
+        const state = dsp.getDebugState();
+        const rt60 = 0.4 * 75 ** state.decay;
+        state.activeDelaySamples.forEach((delay, line) => {
+            const normal = 10 ** (-3 * (delay / sampleRate) / rt60);
+            const expected = normal + (1 - normal) * state.freezeMorph;
+            expect(Math.abs(state.feedbackGains[line] - expected)).toBeLessThan(2e-14);
+        });
+    }
+});

@@ -1,5 +1,6 @@
 import { clamp } from '../../utils/math.js';
 import { createOversampler2x, OVERSAMPLE_LATENCY } from '../../utils/oversampling.js';
+import { createNativeDspKernel } from '../../utils/native-dsp-kernel.js';
 import { createSlew } from '../../utils/slew.js';
 
 const knobs = [
@@ -89,9 +90,9 @@ function createColor() {
     };
 }
 
-function createChannel(sampleRate, color) {
-    const host = createOversampler2x(),
-        inner = createOversampler2x();
+function createChannel(sampleRate, color, native, side) {
+    const host = native ? null : createOversampler2x();
+    const inner = native ? null : createOversampler2x();
     const dry = new Float32Array(latency);
     const drivePole = Math.tan((Math.PI * 1900) / sampleRate);
     const driveBand = drivePole / (1 + drivePole);
@@ -107,6 +108,17 @@ function createChannel(sampleRate, color) {
         const even = inner.up(x);
         return inner.down(color.process(even), color.process(inner.odd));
     }
+    function jsColor(input) {
+        const even = host.up(input);
+        return host.down(colorPair(even), colorPair(host.odd));
+    }
+    const frame = native ? new Float64Array(native.memory.buffer, native.warm_frame(), 4) : null;
+    function nativeColor(input) {
+        native.warm_up(side, input);
+        return native.warm_down(side,
+            color.process(frame[0]), color.process(frame[1]), color.process(frame[2]), color.process(frame[3]));
+    }
+    const renderColor = native ? nativeColor : jsColor;
     return {
         lowCut(x, coefficient, amount) {
             bass += coefficient * (x - bass);
@@ -116,8 +128,7 @@ function createChannel(sampleRate, color) {
             const increment = driveBand * (x - emphasis);
             const lowBand = emphasis + increment;
             emphasis = lowBand + increment;
-            const even = host.up(x + color.brightnessLoss * (lowBand - x));
-            const y = host.down(colorPair(even), colorPair(host.odd));
+            const y = renderColor(x + color.brightnessLoss * (lowBand - x));
             // Topology-preserving Butterworth low pass tolerates fast cutoff CV.
             const delta = y - s2,
                 band = a1 * s1 + a2 * delta,
@@ -151,8 +162,8 @@ function createChannel(sampleRate, color) {
         },
         reset() {
             dry.fill(0);
-            host.reset();
-            inner.reset();
+            host?.reset();
+            inner?.reset();
             cursor = bass = emphasis = s1 = s2 = dc = railBias = 0;
         }
     };
@@ -170,9 +181,10 @@ export default {
         const slew = Object.fromEntries(knobs.map((k) => [k.id, createSlew({ sampleRate, timeMs: 8 })]));
         const lowPole = createSlew({ sampleRate, timeMs: 8 }),
             lowAmount = createSlew({ sampleRate, timeMs: 8 });
-        const color = createColor(),
-            left = createChannel(sampleRate, color),
-            right = createChannel(sampleRate, color);
+        const native = createNativeDspKernel();
+        const color = createColor();
+        const left = createChannel(sampleRate, color, native, 0);
+        const right = createChannel(sampleRate, color, native, 1);
         const outL = new Float32Array(bufferSize),
             outR = new Float32Array(bufferSize),
             leds = { gr: 0 };
@@ -191,6 +203,7 @@ export default {
             reduction = 0,
             gatePower = 0,
             gateGain = 1;
+        let lastStrength = -1, kneeFloorPower = 0, compSlope = 0, makeupGain = 1;
         let lastCut = -1,
             a1 = 0,
             a2 = 0,
@@ -238,11 +251,20 @@ export default {
                     const strength = slew.comp.process(comp);
                     let gain = 1;
                     if (strength > 0.000001 || reduction > 0.000001) {
-                        const over = 10 * Math.log10(Math.max(1e-14, rmsPower) / 25) + 4 + 23 * strength;
-                        const slope = 1 - 1 / (1 + 9 * strength);
-                        const demand = slope * (over <= -3 ? 0 : over >= 3 ? over : (over + 3) ** 2 / 12);
+                        if (strength !== lastStrength) {
+                            // Bypass the logarithm only with 3 dB of margin below the knee.
+                            kneeFloorPower = 0.5 * 25 * 10 ** ((-7 - 23 * strength) / 10);
+                            compSlope = 1 - 1 / (1 + 9 * strength);
+                            makeupGain = 10 ** (6 * strength / 20);
+                            lastStrength = strength;
+                        }
+                        let demand = 0;
+                        if (rmsPower > kneeFloorPower) {
+                            const over = 10 * Math.log10(rmsPower / 25) + 4 + 23 * strength;
+                            demand = compSlope * (over <= -3 ? 0 : over >= 3 ? over : (over + 3) ** 2 / 12);
+                        }
                         reduction += (demand > reduction ? compAtk : compRel) * (demand - reduction);
-                        gain = 10 ** ((6 * strength - reduction) / 20);
+                        gain = reduction === 0 ? makeupGain : 10 ** ((6 * strength - reduction) / 20);
                     }
                     maxReduction = Math.max(maxReduction, reduction);
                     const amount = clamp(slew.drive.process(drive) + finite(inputs.driveCV[i]) * 0.2);
@@ -279,6 +301,7 @@ export default {
                 first = false;
             },
             reset() {
+                native?.warm_reset();
                 left.reset();
                 right.reset();
                 for (const input of Object.values(inputs)) input.fill(0);

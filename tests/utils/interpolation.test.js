@@ -14,6 +14,8 @@ describe('interpolation utilities', () => {
         expect(read(1.5)).toBe(15);
         expect(read(3.5)).toBe(15);
         expect(read(-0.5)).toBe(15);
+        expect(read(403.5)).toBe(15);
+        expect(read(-402.5)).toBe(15);
     });
 
     it('rejects empty buffers and invalid positions', () => {

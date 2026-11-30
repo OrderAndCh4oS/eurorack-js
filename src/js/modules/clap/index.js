@@ -71,12 +71,15 @@ export default {
             leds,
             process() {
                 controls.begin();
+                let resting = burstsRemaining === 0 && burst === 0 && attackEnvelope === 0 &&
+                    tail === 0 && sideTail === 0 && center.silent && side.silent && left.silent && right.silent;
                 const mode = clamp(Math.round(finite(params.mode)), 0, 2);
                 let peak = 0;
                 for (let i = 0; i < bufferSize; i++) {
                     controls.tick();
                     const gate = finite(inputs.trig[i]);
                     if (gate >= 1 && gateBefore < 1) {
+                        resting = false;
                         velocity = clamp(finite(inputs.vel[i]) / 10);
                         hitMode = mode;
                         burstsRemaining = velocity > 0 ? (mode === 2 ? 4 : 3) : 0;
@@ -86,6 +89,11 @@ export default {
                         burst = tail = sideTail = 0;
                     }
                     gateBefore = gate;
+                    velocityGain = clean(velocityGain + gainStep * (velocity - velocityGain));
+                    if (resting) {
+                        outputs.outL[i] = outputs.outR[i] = 0;
+                        continue;
+                    }
                     if (burstsRemaining && samplesUntilBurst === 0) {
                         burst = 1;
                         burstsRemaining--;
@@ -104,7 +112,6 @@ export default {
                     center.tune(frequency * accent * modeTone, 0.65 + 3.4 * values.res);
                     side.tune(frequency * accent * 0.87, 0.7 + 2.5 * values.res);
                     attackEnvelope = clean(attackEnvelope + attack * (burst - attackEnvelope));
-                    velocityGain = clean(velocityGain + gainStep * (velocity - velocityGain));
                     const active = attackEnvelope + tail + sideTail > 0;
                     const noise = active ? centerNoise.nextUint32() / 2147483648 - 1 : 0;
                     const diffuse = active && hitMode === 2 ? sideNoise.nextUint32() / 2147483648 - 1 : 0;

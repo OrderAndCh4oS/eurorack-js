@@ -53,7 +53,7 @@ function findStronglyConnectedComponents(moduleIds, adjacency) {
     return components;
 }
 
-export function compileGraph({ modules, cables, blockSize }) {
+export function compileGraph({ modules, cables, blockSize, previousGraph }) {
     const moduleIds = Object.keys(modules);
     const adjacency = new Map(moduleIds.map(id => [id, new Set()]));
     const destinations = new Set();
@@ -102,9 +102,18 @@ export function compileGraph({ modules, cables, blockSize }) {
     components.forEach((component, componentIndex) => {
         component.forEach(id => componentByModule.set(id, componentIndex));
     });
+    const previousFeedback = new Map();
+    for (const route of previousGraph?.routes || []) {
+        if (route.delayedBuffer) previousFeedback.set(route.destinationBuffer, route);
+    }
     routes.forEach(route => {
         if (componentByModule.get(route.fromModule) === componentByModule.get(route.toModule)) {
-            route.delayedBuffer = new Float32Array(blockSize);
+            // Octo lanes have already been resolved to their actual producer. Stable DSP buffers
+            // identify an unchanged feedback edge, even across an unrelated live cable edit.
+            const previous = previousFeedback.get(route.destinationBuffer);
+            route.delayedBuffer = previous && previous.sourceBuffer === route.sourceBuffer
+                ? previous.delayedBuffer
+                : new Float32Array(blockSize);
             blockEndCopies.push({ sourceBuffer: route.sourceBuffer, destinationBuffer: route.delayedBuffer });
         }
     });

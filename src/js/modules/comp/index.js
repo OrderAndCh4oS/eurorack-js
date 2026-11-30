@@ -230,6 +230,12 @@ export default {
                 let peakOut = 0;
                 let maxReductionDb = 0;
                 let clipped = false;
+                // These controls can move at audio rate. Cache only an identical
+                // input, and start fresh each block since modes may have changed.
+                let lastFilter = NaN, lastFilterCV = NaN, filterCoefficient = 0;
+                let lastAttack = NaN, attackCoefficient = 0;
+                let lastRelease = NaN, releaseCoefficient = 0;
+                let lastRatio = NaN, ratio = 20;
 
                 if (isBypassed) {
                     reductionDb = 0;
@@ -272,17 +278,22 @@ export default {
                         : (Math.abs(dryL) >= Math.abs(dryR) ? dryL : dryR);
 
                     detectorSample *= trimSlew.process(detectorGain);
-                    const cutoff = clamp(expMap(panel.sideFilter, 20, 8000) * Math.pow(2, safeSample(filterCV[i])), 20, 8000);
-                    const lpAlpha = 1 - Math.exp(-2 * Math.PI * cutoff / sampleRate);
+                    const filterMod = safeSample(filterCV[i]);
+                    if (filterMode && (panel.sideFilter !== lastFilter || filterMod !== lastFilterCV)) {
+                        lastFilter = panel.sideFilter;
+                        lastFilterCV = filterMod;
+                        const cutoff = clamp(expMap(lastFilter, 20, 8000) * 2 ** filterMod, 20, 8000);
+                        const omega = 2 * Math.PI * cutoff / sampleRate;
+                        filterCoefficient = filterMode === 1 ? 1 / (1 + omega) : 1 - Math.exp(-omega);
+                    }
 
                     if (filterMode === 1) {
-                        const hpAlpha = 1 / (1 + 2 * Math.PI * cutoff / sampleRate);
-                        const nextHp = hpAlpha * (hpState + detectorSample - hpPrevInput);
+                        const nextHp = filterCoefficient * (hpState + detectorSample - hpPrevInput);
                         hpPrevInput = detectorSample;
                         hpState = nextHp;
                         detectorSample = nextHp;
                     } else if (filterMode === 2) {
-                        lpState += lpAlpha * (detectorSample - lpState);
+                        lpState += filterCoefficient * (detectorSample - lpState);
                         detectorSample = lpState;
                     }
 
@@ -295,7 +306,10 @@ export default {
 
                     const levelDb = 20 * Math.log10(Math.max(detectorLevel, MIN_LEVEL) / FULL_SCALE_V);
                     const thresholdDb = clamp(thresholdToDb(panel.threshold) + safeSample(thresholdCV[i]) * 6, -48, 6);
-                    const ratio = isLimitMode ? 20 : expMap(panel.ratio, 1, 20);
+                    if (!isLimitMode && panel.ratio !== lastRatio) {
+                        lastRatio = panel.ratio;
+                        ratio = expMap(lastRatio, 1, 20);
+                    }
                     const vcaBlend = colorSlew.process(dbx);
                     const kneeDb = isLimitMode ? 0 : SOFT_KNEE_DB + 4 * vcaBlend;
                     // Integrating a progressively steeper slope gives a smooth
@@ -307,11 +321,16 @@ export default {
 
                     const attackNorm = clamp(panel.attack + safeSample(attackCV[i]) / 10);
                     const releaseNorm = clamp(panel.release + safeSample(releaseCV[i]) / 10);
-                    let attackMs = expMap(attackNorm, 0.1, 100);
-                    const releaseMs = expMap(releaseNorm, 10, 4000);
-                    if (isLimitMode) attackMs = Math.min(attackMs, 1);
-
-                    const coeff = targetReductionDb > reductionDb ? timeCoeff(attackMs) : timeCoeff(releaseMs);
+                    if (attackNorm !== lastAttack) {
+                        lastAttack = attackNorm;
+                        const ms = expMap(attackNorm, 0.1, 100);
+                        attackCoefficient = timeCoeff(isLimitMode ? Math.min(ms, 1) : ms);
+                    }
+                    if (releaseNorm !== lastRelease) {
+                        lastRelease = releaseNorm;
+                        releaseCoefficient = timeCoeff(expMap(releaseNorm, 10, 4000));
+                    }
+                    const coeff = targetReductionDb > reductionDb ? attackCoefficient : releaseCoefficient;
                     reductionDb = coeff * reductionDb + (1 - coeff) * targetReductionDb;
 
                     const makeupDb = clamp(makeupToDb(panel.makeup) + safeSample(makeupCV[i]) * 6, -24, 24);

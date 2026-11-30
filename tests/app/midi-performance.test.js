@@ -15,7 +15,7 @@ function instrument() {
     const state = new RackState();
     state.addModule('vcf', registry, {id: 'filter', params: {cutoff: 0, resonance: 0}});
     state.addModule('arp', registry, {id: 'arp'});
-    const engine = {running: true, revision: 1, activeRevision: 1};
+    const engine = {running: true, revision: 1, activeRevision: 1, batchControls: apply => apply()};
     const host = {state, registry, engine, audioCtx: {state: 'running'}, emit: vi.fn(),
         serializePatch: () => state.serializePatch(registry), setParam: vi.fn((...args) => state.setParam(...args))};
     const midi = createMidiManager();

@@ -7,6 +7,8 @@ import {
     maxAbs
 } from './panel-test-helpers.js';
 import { createRealFft } from '../../src/js/utils/fft.js';
+import { clamp, expMap } from '../../src/js/utils/math.js';
+import { wrapPhase } from '../../src/js/utils/oscillator.js';
 import { softLimitVoltage } from '../../src/js/utils/voltage.js';
 
 function create(options = {}) {
@@ -33,6 +35,86 @@ function amplitudeAt(values, sampleRate, frequency) {
 }
 
 describe('complex-vco', () => {
+    it.each([44100, 48000, 96000])('reproduces all five released float32 outputs exactly at %i Hz', sampleRate => {
+        const blockSize = 137;
+        const dsp = create({ sampleRate, bufferSize: blockSize });
+        const coarse = complexVcoModule.frequencyToCoarse(360);
+        const base = expMap(coarse, 10, 5000);
+        Object.assign(dsp.params, { coarse, tzFmAmt: 1, phaseAmt: 1, fundLevel: 1, evenLevel: 1, oddLevel: 1 });
+        let phase = 0;
+        let corePhase = 0;
+        let direction = 1;
+
+        function referenceGain(frequency) {
+            const start = sampleRate * 0.4;
+            const end = sampleRate * 0.45;
+            if (frequency <= start) return 1;
+            if (frequency >= end) return 0;
+            const fraction = (frequency - start) / (end - start);
+            return 1 - fraction * fraction * (3 - 2 * fraction);
+        }
+
+        for (let block = 0; block < 5; block++) {
+            for (let i = 0; i < blockSize; i++) {
+                const n = block * blockSize + i;
+                dsp.inputs.vOct[i] = block < 2 ? 0 : 2.3 + 1.9 * Math.sin(n * 0.031);
+                dsp.inputs.tzFm[i] = 5 * Math.sin(n * 0.084);
+                dsp.inputs.phase[i] = 2 * Math.sin(n * 0.13);
+                dsp.inputs.flip[i] = n % 131 === 0 ? 10 : 0;
+                dsp.inputs.reset[i] = n % 167 === 0 ? 10 : 0;
+            }
+            dsp.process();
+            for (let i = 0; i < blockSize; i++) {
+                if (dsp.inputs.reset[i]) {
+                    phase = 0;
+                    corePhase = 0;
+                }
+                if (dsp.inputs.flip[i]) direction *= -1;
+                const pitched = base * 2 ** dsp.inputs.vOct[i];
+                const linearFm = base * 2 * (dsp.inputs.tzFm[i] / 5);
+                const frequency = clamp(pitched + linearFm, -sampleRate * 0.45, sampleRate * 0.45) * direction;
+                const absFrequency = Math.max(0.001, Math.abs(frequency));
+                const angle = 2 * Math.PI * wrapPhase(phase + dsp.inputs.phase[i] / 5 * 2.5);
+                let even = 0;
+                let odd = 0;
+                let evenWeight = 0;
+                let oddWeight = 0;
+                let triangle = 0;
+                for (let harmonic = 1; harmonic <= 31; harmonic++) {
+                    if (harmonic % 2) {
+                        const gain = referenceGain(absFrequency * 0.5 * harmonic);
+                        triangle += Math.cos(2 * Math.PI * corePhase * harmonic) * gain / (harmonic * harmonic);
+                    }
+                    if (harmonic === 1) continue;
+                    const weight = referenceGain(absFrequency * harmonic) / harmonic;
+                    if (harmonic % 2) {
+                        odd += Math.sin(angle * harmonic) * weight;
+                        oddWeight += weight;
+                    } else {
+                        even += Math.sin(angle * harmonic) * weight;
+                        evenWeight += weight;
+                    }
+                }
+                const fundVolts = Math.sin(angle) * 5;
+                const evenVolts = (evenWeight ? even / evenWeight : 0) * 5;
+                const oddVolts = (oddWeight ? odd / oddWeight : 0) * 5;
+                const expected = {
+                    core: triangle * 8 / (Math.PI * Math.PI) * 5,
+                    fund: fundVolts,
+                    even: evenVolts,
+                    odd: oddVolts,
+                    full: fundVolts + evenVolts + oddVolts
+                };
+                for (const [port, volts] of Object.entries(expected)) {
+                    expect(dsp.outputs[port][i]).toBe(Math.fround(softLimitVoltage(volts, 5)));
+                }
+                const increment = frequency / sampleRate;
+                phase = wrapPhase(phase + increment);
+                corePhase = wrapPhase(corePhase + increment * 0.5);
+            }
+        }
+    });
+
     it('declares its oscillator, modulation, and harmonic contracts', () => {
         const dsp = create({ bufferSize: 64 });
         expect(complexVcoModule).toMatchObject({ id: 'complex-vco', category: 'source', hp: 6 });

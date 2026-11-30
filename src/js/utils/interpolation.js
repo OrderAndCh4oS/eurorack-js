@@ -16,7 +16,10 @@ export function createLinearCircularReader(buffer) {
         if (!Number.isFinite(position)) throw new TypeError('Circular interpolation position must be finite');
         const indexFloor = Math.floor(position);
         const fraction = position - indexFloor;
-        let index0 = indexFloor % size;
+        // Normal delay taps are at most one revolution behind the write head.
+        // Absolute transport positions can span any number of revolutions.
+        let index0 = indexFloor;
+        if (index0 < -size || index0 >= size) index0 %= size;
         if (index0 < 0) index0 += size;
         const index1 = index0 + 1 === size ? 0 : index0 + 1;
         return linearInterpolate(buffer[index0], buffer[index1], fraction);

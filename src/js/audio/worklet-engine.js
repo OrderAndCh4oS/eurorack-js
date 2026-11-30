@@ -1,4 +1,6 @@
-const CORE_WORKLET_GRAPH_REVISION = '20261128-2-b5e62045';
+import { measurePlaybackHealth } from './playback-health.js';
+
+const CORE_WORKLET_GRAPH_REVISION = '20261130-1-b5e62045';
 const MAX_CAPTURE_SECONDS = 10;
 const MAX_CAPTURE_SAMPLE_RATE = 192000;
 const CAPTURE_TIMEOUT_GRACE_MS = 2000;
@@ -9,6 +11,7 @@ export class AudioWorkletEngine {
         audioCtx,
         registry,
         onTelemetry = null,
+        onPlaybackHealth = null,
         onModuleEvent = null,
         onModuleError = null,
         onHostError = null,
@@ -17,6 +20,9 @@ export class AudioWorkletEngine {
         this.audioCtx = audioCtx;
         this.registry = registry;
         this.onTelemetry = onTelemetry;
+        this.onPlaybackHealth = onPlaybackHealth;
+        this.renderLoadPercent = null;
+        this.playbackHealth = null;
         this.onModuleEvent = onModuleEvent;
         this.onModuleError = onModuleError;
         this.onHostError = onHostError;
@@ -26,6 +32,7 @@ export class AudioWorkletEngine {
         this.activeRevision = 0;
         this.preparingTopologies = 0;
         this.paramSerial = 0;
+        this.controlBatch = null;
         this.pendingParamEdits = new Map();
         this.running = false;
         this.nextRequestId = 1;
@@ -46,11 +53,13 @@ export class AudioWorkletEngine {
         this.node = new AudioWorkletNode(this.audioCtx, 'eurorack-processor', {
             numberOfInputs: 0,
             numberOfOutputs: 1,
-            outputChannelCount: [2]
+            outputChannelCount: [2],
+            processorOptions: { acknowledgeTelemetry: true }
         });
         this.node.port.onmessage = event => this.handleMessage(event.data);
         this.node.onprocessorerror = () => {
             const error = new Error('AudioWorklet processor stopped unexpectedly');
+            this.stopMonitoring();
             this.running = false;
             this.activeRevision = 0;
             this.rejectPendingRequests(error);
@@ -69,23 +78,44 @@ export class AudioWorkletEngine {
         this.loadedPlugins.add(pluginId);
     }
 
-    handleMessage(message) {
-        if (message.type === 'telemetry') {
-            if (message.revision != null && (this.preparingTopologies || message.revision !== this.revision)) return;
-            // A UI edit can cross a snapshot already in flight from the audio thread.
-            // Keep that edit until a snapshot includes the corresponding param message.
-            for (const [moduleId, edits] of this.pendingParamEdits) {
-                const params = message.modules[moduleId]?.params;
-                for (const [param, serial] of edits) {
-                    if (serial <= message.paramSerial) edits.delete(param);
-                    else if (params) {
-                        const key = Object.hasOwn(params, param) ? param : param.split(/[.\[]/, 1)[0];
+    applyTelemetry(message) {
+        if (message.revision != null && (this.preparingTopologies || message.revision !== this.revision)) return false;
+        let allParamsApplied = true;
+        // A UI edit can cross a snapshot already in flight from the audio thread.
+        // Keep that edit until a snapshot includes the corresponding param message.
+        for (const [moduleId, edits] of this.pendingParamEdits) {
+            const params = message.modules[moduleId]?.params;
+            for (const [param, serial] of edits) {
+                if (serial <= message.paramSerial) edits.delete(param);
+                else if (params) {
+                    const key = Object.hasOwn(params, param) ? param : param.split(/[.\[]/, 1)[0];
+                    if (Object.hasOwn(params, key)) {
                         delete params[key];
+                        allParamsApplied = false;
                     }
                 }
-                if (!edits.size) this.pendingParamEdits.delete(moduleId);
             }
-            this.onTelemetry?.(message.modules);
+            if (!edits.size) this.pendingParamEdits.delete(moduleId);
+        }
+        this.onTelemetry?.(message.modules);
+        return allParamsApplied;
+    }
+
+    handleMessage(message) {
+        if (message.type === 'telemetry') {
+            let applied = false;
+            try {
+                applied = this.applyTelemetry(message);
+            } finally {
+                if (message.token != null) {
+                    const ack = {type: 'telemetry-ack', token: message.token};
+                    if (!applied) ack.resyncParams = true;
+                    this.node?.port.postMessage(ack);
+                }
+            }
+        }
+        else if (message.type === 'render-load') {
+            if (this.activeRevision && message.revision === this.activeRevision) this.renderLoadPercent = message.percent;
         }
         else if (message.type === 'module-event') this.onModuleEvent?.({ moduleId: message.moduleId, event: message.event });
         else if (message.type === 'module-error') this.onModuleError?.({ moduleId: message.moduleId, error: new Error(message.message) });
@@ -93,7 +123,10 @@ export class AudioWorkletEngine {
             const pending = this.pendingTopologies.get(message.revision);
             this.pendingTopologies.delete(message.revision);
             clearTimeout(pending?.timer);
-            if (pending) this.activeRevision = message.revision;
+            if (pending && message.revision !== this.activeRevision) {
+                this.activeRevision = message.revision;
+                this.resetPlaybackHealth();
+            }
             pending?.resolve(message.revision);
         } else if (message.type === 'host-error') {
             const error = new Error(message.message);
@@ -177,6 +210,23 @@ export class AudioWorkletEngine {
         return activation;
     }
 
+    // Keep MIDI and mapped panel changes in their original order within a gesture tick.
+    batchControls(apply) {
+        if (this.controlBatch) return apply();
+        const updates = this.controlBatch = [];
+        try {
+            return apply();
+        } finally {
+            this.controlBatch = null;
+            if (updates.length) this.node?.port.postMessage({ type: 'controls-batch', updates });
+        }
+    }
+
+    postControl(message) {
+        if (this.controlBatch) this.controlBatch.push(message);
+        else this.node?.port.postMessage(message);
+    }
+
     setParam(moduleId, param, value) {
         if (!this.node) return;
         let edits = this.pendingParamEdits.get(moduleId);
@@ -186,14 +236,14 @@ export class AudioWorkletEngine {
         }
         const serial = ++this.paramSerial;
         edits.set(param, serial);
-        this.node.port.postMessage({ type: 'param', moduleId, param, value, serial });
+        this.postControl({ type: 'param', moduleId, param, value, serial });
     }
 
     sendMidi(data, receivedTime = globalThis.performance?.now?.() ?? 0) {
         const now = globalThis.performance?.now?.() ?? receivedTime;
         const contextTime = Number.isFinite(this.audioCtx?.currentTime) ? this.audioCtx.currentTime : 0;
         const audioTime = contextTime + (receivedTime - now) / 1000;
-        this.node?.port.postMessage({ type: 'midi', data: [...data], audioTime });
+        this.postControl({ type: 'midi', data: [...data], audioTime });
     }
 
     captureRuntimeStates() {
@@ -303,12 +353,42 @@ export class AudioWorkletEngine {
         });
     }
 
+    resetPlaybackHealth() {
+        clearInterval(this.healthTimer);
+        this.renderLoadPercent = null;
+        this.playbackHealth = null;
+        if (!this.running || !this.onPlaybackHealth) return;
+        // Prime the new rack's device counters immediately. Its first underrun can
+        // arrive before the worklet completes its first render-load window.
+        const update = measurePlaybackHealth(this.audioCtx);
+        update(performance.now(), null);
+        this.onPlaybackHealth(null);
+        this.healthTimer = setInterval(() => {
+            this.playbackHealth = update(performance.now(), this.renderLoadPercent);
+            this.onPlaybackHealth(this.playbackHealth);
+        }, 1000);
+    }
+
     start() {
+        if (this.running) return;
         this.running = true;
+        if (this.onPlaybackHealth) {
+            this.healthStateChange = () => this.resetPlaybackHealth();
+            this.audioCtx.addEventListener?.('statechange', this.healthStateChange);
+            this.resetPlaybackHealth();
+        }
+    }
+
+    stopMonitoring() {
+        clearInterval(this.healthTimer);
+        if (this.healthStateChange) this.audioCtx.removeEventListener?.('statechange', this.healthStateChange);
+        this.playbackHealth = this.renderLoadPercent = null;
+        this.onPlaybackHealth?.(null);
     }
 
     stop() {
         this.running = false;
+        this.stopMonitoring();
         this.pendingParamEdits.clear();
         this.rejectPendingRequests(captureError('audio-not-running', 'AudioWorklet engine stopped before request completion'));
         this.node?.disconnect();

@@ -60,18 +60,21 @@ function controlBounds(control) {
     return {left, top, width, height, right: left + width, bottom: top + height};
 }
 
-function positionTooltip(tip, control, label, box, occupied, readValue) {
-    const isTitle = control.classList.contains('module-label');
-    const rack = control.closest('#rack-container')?.getBoundingClientRect();
-    const viewportWidth = document.documentElement.clientWidth;
-    if (control.closest('[inert]') || (isTitle && !control.matches(moduleTitle)) || !box.width || !box.height ||
-        box.bottom <= (rack?.top ?? 0) || box.top >= (rack?.bottom ?? window.innerHeight) ||
-        box.right <= (rack?.left ?? 0) || box.left >= (rack?.right ?? viewportWidth)) return false;
+function visibleControl(control, box, rack, viewportWidth) {
+    return !control.closest('[inert]') && (!control.classList.contains('module-label') || control.matches(moduleTitle))
+        && box.width > 0 && box.height > 0 && box.bottom > (rack?.top ?? 0) && box.top < (rack?.bottom ?? window.innerHeight)
+        && box.right > (rack?.left ?? 0) && box.left < (rack?.right ?? viewportWidth);
+}
+
+function updateContent(tip, control, label, readValue) {
     tip.hidden = false;
-    const text = isTitle ? control.parentElement.dataset.instanceId : [label, valueText(control, readValue)].filter(Boolean).join(' ');
+    const text = control.classList.contains('module-label') ? control.parentElement.dataset.instanceId
+        : [label, valueText(control, readValue)].filter(Boolean).join(' ');
     if (tip.textContent !== text) tip.textContent = text;
+}
+
+function positionTooltip(tip, box, width, tipHeight, viewportWidth, occupied) {
     const gap = 6;
-    const width = tip.offsetWidth, tipHeight = tip.offsetHeight;
     const left = Math.max(gap, Math.min(box.left + (box.width - width) / 2, viewportWidth - width - gap));
     const above = box.top - tipHeight - gap;
     const below = box.bottom + gap;
@@ -86,11 +89,13 @@ function positionTooltip(tip, control, label, box, occupied, readValue) {
     }
     const position = `translate(${Math.round(left)}px, ${Math.round(y)}px)`;
     if (tip.style.transform !== position) tip.style.transform = position;
-    return true;
 }
 
 function draw() {
-    if (!positionTooltip(tooltip, active, label, controlBounds(active))) { clear(); return; }
+    const box = controlBounds(active), width = document.documentElement.clientWidth;
+    if (!visibleControl(active, box, active.closest('#rack-container')?.getBoundingClientRect(), width)) { clear(); return; }
+    updateContent(tooltip, active, label);
+    positionTooltip(tooltip, box, tooltip.offsetWidth, tooltip.offsetHeight, width);
     frame = requestAnimationFrame(draw);
 }
 
@@ -158,20 +163,31 @@ window.addEventListener('blur', clear);
 // Share one animation frame across their tips and release each at its endpoint.
 function drawMoving() {
     if (!moving.size) return;
-    const bounds = new Map();
-    const headers = new Set();
-    for (const [control, {header}] of moving) {
-        bounds.set(control, controlBounds(control));
-        if (header) headers.add(header);
+    const width = document.documentElement.clientWidth;
+    const rack = document.getElementById('rack-container')?.getBoundingClientRect();
+    const entries = [], occupied = [], headers = new Set();
+    for (const [control, entry] of moving) {
+        const box = controlBounds(control);
+        occupied.push(box);
+        if (entry.header) headers.add(entry.header);
+        entries.push({control, entry, box, visible: visibleControl(control, box, rack, width)});
     }
-    // Keep the printed module names and the moving pointers clear for the camera.
-    const occupied = [...bounds.values(), ...Array.from(headers, header => header.getBoundingClientRect())];
+    for (const header of headers) occupied.push(header.getBoundingClientRect());
     if (!tooltip.hidden) occupied.push(tooltip.getBoundingClientRect());
-    for (const [control, {tip, label, readValue}] of moving) {
-        const wasHidden = tip.hidden;
-        const visible = positionTooltip(tip, control, label, bounds.get(control), occupied, readValue);
-        tip.hidden = !visible;
-        if (wasHidden !== tip.hidden) describe(control, tip, visible);
+
+    // Write every label before measuring any of them. Alternating a text
+    // edit and offsetWidth forces layout once per moving knob.
+    for (const {control, entry: {tip, label, readValue}, visible} of entries) {
+        if (tip.hidden === visible) describe(control, tip, visible);
+        if (visible) updateContent(tip, control, label, readValue);
+        else tip.hidden = true;
+    }
+    for (const item of entries) if (item.visible) {
+        item.width = item.entry.tip.offsetWidth;
+        item.height = item.entry.tip.offsetHeight;
+    }
+    for (const item of entries) if (item.visible) {
+        positionTooltip(item.entry.tip, item.box, item.width, item.height, width, occupied);
     }
     movingFrame = requestAnimationFrame(drawMoving);
 }

@@ -4,6 +4,36 @@ import { readFile } from 'node:fs/promises';
 
 const pageMetadata = page => page.locator('head').evaluate(head => [...head.querySelectorAll('link[rel="canonical"], meta[name="description"], meta[name="robots"], meta[property^="og:"], meta[name^="twitter:"]')].map(node => node.outerHTML).sort());
 
+test('reading a guide preloads the same cached instrument that the Rack link opens', async ({ page }) => {
+    await page.goto('/docs/modules/vco');
+    const assets = [];
+    for (const entry of ['rack', 'modules', 'processor']) {
+        const preload = page.locator(`head link[rel="modulepreload"][href^="/js/app/${entry}-"]`);
+        await expect(preload).toHaveCount(1);
+        assets.push(await preload.evaluate(link => link.href));
+    }
+    const transfers = () => page.evaluate(urls => urls.map(url =>
+        performance.getEntriesByName(url).map(entry => entry.transferSize)), assets);
+    await expect.poll(transfers).toEqual(assets.map(() => [expect.any(Number)]));
+    expect((await transfers()).every(([bytes]) => bytes > 0)).toBe(true);
+    expect(await page.evaluate(() => Boolean(window.eurorackApp))).toBe(false);
+
+    for (const path of [
+        '/docs', '/introduction', '/privacy-policy', '/terms-of-service', '/email-sign-in.html',
+        '/midi-controller.html', '/midi-drum-controller.html', '/system-architecture.html',
+        '/patches/01K00000000000000000000000?view=details', '/patches/not-a-patch'
+    ]) {
+        const html = await (await page.request.get(path)).text();
+        const links = await page.evaluate(text => [...new DOMParser().parseFromString(text, 'text/html')
+            .head.querySelectorAll('link[rel="modulepreload"]')].map(link => link.href), html);
+        expect(links, path).toEqual(expect.arrayContaining(assets));
+    }
+    await page.getByRole('navigation', { name: 'Patch views' }).getByRole('link', { name: 'Rack', exact: true }).click();
+    await page.waitForFunction(() => Boolean(window.eurorackApp?.host));
+    expect(await page.locator('script#rackBootstrap').evaluate(script => script.src)).toBe(assets[0]);
+    expect(await transfers()).toEqual(assets.map(() => [0]));
+});
+
 test('docs and introduction preserve the live rack, code, URLs and history', async ({ page }, testInfo) => {
     await page.goto('/');
     await page.waitForFunction(() => window.eurorackApp?.patchWorkbench);

@@ -34,6 +34,32 @@ test('returns real HTML status codes for broken catalogue and saved rack links',
     } finally { await reader.close(); }
 });
 
+test('shows recovery for an unavailable rack while account setup is still pending', async ({ page }) => {
+    const savedUrl = `${origin}/patches/00000000000000000000000000`;
+    const account = Promise.withResolvers();
+    let accountPending = false;
+    await page.route('**/api/config', async route => {
+        accountPending = true;
+        await account.promise;
+        await route.continue();
+    });
+    try {
+        expect((await page.goto(savedUrl, { waitUntil: 'commit' })).status()).toBe(404);
+        const status = page.locator('#savedPatchLoadStatus');
+        await expect(status).toBeVisible();
+        await expect(status).toContainText('Patch unavailable.');
+        await expect(status.getByRole('link', { name: 'Reload rack' })).toHaveAttribute('href', savedUrl);
+        await expect(page.locator('#startButton')).toBeDisabled();
+        await expect.poll(() => accountPending).toBe(true);
+        await expect(status.getByRole('button', { name: 'Sign in' })).toHaveCount(0);
+        account.resolve();
+        await expect(status.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    } finally {
+        account.resolve();
+        await page.unrouteAll({ behavior: 'wait' });
+    }
+});
+
 test('two users publish, like, fork, resave and revoke public image access', async ({ browser }, testInfo) => {
     test.setTimeout(90000);
     const alice = await signedInPage(browser, 'alice');
@@ -81,33 +107,15 @@ test('two users publish, like, fork, resave and revoke public image access', asy
         expect(html).toContain('property="og:image"'); expect(html).not.toContain('fixture-alice');
         const sitemapLink = `<loc>${siteOrigin}/patches/${original.id}</loc>`;
         expect(await (await anonymous.request.get(`${origin}/sitemap-patches.xml`)).text()).toContain(sitemapLink);
-        await test.step('opens the shared rack directly while the instrument starts', async () => {
-            const player = await anonymous.newPage();
-            const bootstrap = Promise.withResolvers();
-            await player.route('**/js/app/app.js', async route => {
-                await bootstrap.promise;
-                await route.continue();
+        for (const viewport of [{ width: 1280, height: 850 }, { width: 390, height: 844 }]) {
+            await test.step(`opens the shared rack before account setup at ${viewport.width}px`, async () => {
+                const player = await anonymous.newPage();
+                await player.setViewportSize(viewport);
+                try {
+                    await expectSharedRackStartup(player, original.id, html);
+                } finally { await player.close(); }
             });
-            try {
-                const requested = player.waitForRequest('**/js/app/app.js');
-                await player.goto(`${origin}/patches/${original.id}`, { waitUntil: 'commit' });
-                await requested;
-                const rack = player.locator('#rackView');
-                await expect(rack).toBeAttached();
-                await expect(rack).toBeVisible();
-                await expect(rack.locator('#savedPatchLoadStatus')).toBeVisible();
-                await expect(player.locator('#startButton')).toBeDisabled();
-                await expect(player.locator('#patchLibrary')).toBeHidden();
-                await expect(player.getByText('A rack-only sharing test.', { exact: true })).toBeHidden();
-            } finally {
-                bootstrap.resolve();
-            }
-            await pageRackReady(player, original.id);
-            await expect(player.locator('#rackView #module-vco')).toBeVisible();
-            await expect(player.locator('#savedPatchLoadStatus')).toBeHidden();
-            await expect(player.locator('#startButton')).toBeEnabled();
-            await player.close();
-        });
+        }
         const reader = await browser.newContext({ baseURL: origin, javaScriptEnabled: false });
         try {
             const listing = await reader.newPage();
@@ -179,6 +187,59 @@ test('two users publish, like, fork, resave and revoke public image access', asy
         expect(errors).toEqual([]);
     } finally { await Promise.allSettled([alice.context.close(), bob.context.close(), anonymous.close()]); }
 });
+
+async function expectSharedRackStartup(player, id, html) {
+    const entryPath = await player.evaluate(markup =>
+        new DOMParser().parseFromString(markup, 'text/html').getElementById('rackBootstrap')?.getAttribute('src'), html);
+    expect(entryPath).toMatch(/^\/js\/app\/rack-[\w-]+\.js$/);
+    const entryUrl = new URL(entryPath, origin).href;
+    const patchUrl = `${origin}/api/patches/${id}`;
+    const bootstrap = Promise.withResolvers();
+    const account = Promise.withResolvers();
+    let accountPending = false;
+    let reads = 0;
+    player.on('request', request => { if (request.url() === patchUrl) reads++; });
+    await player.route(entryUrl, async route => {
+        await bootstrap.promise;
+        await route.continue();
+    });
+    await player.route('**/api/config', async route => {
+        accountPending = true;
+        await account.promise;
+        await route.continue();
+    });
+    try {
+        const requested = player.waitForRequest(entryUrl);
+        const preloaded = player.waitForResponse(patchUrl);
+        await player.goto(`${origin}/patches/${id}`, { waitUntil: 'commit' });
+        await requested;
+        expect((await preloaded).status()).toBe(200);
+
+        const row = player.locator('#rack-row-1');
+        await expect(row).toBeInViewport();
+        const firstPaint = await row.boundingBox();
+        expect(firstPaint.width).toBeGreaterThan(100);
+        expect(firstPaint.height).toBeGreaterThan(60);
+        await expect(player.getByText('Loading rack…', { exact: true })).toHaveCount(0);
+        await expect(player.locator('#savedPatchLoadStatus')).toBeHidden();
+        await expect(player.locator('#startButton')).toBeDisabled();
+        await expect(player.locator('#patchLibrary')).toBeHidden();
+        await expect(player.getByText('A rack-only sharing test.', { exact: true })).toBeHidden();
+
+        bootstrap.resolve();
+        await expect.poll(() => accountPending).toBe(true);
+        await pageRackReady(player, id);
+        await expect(row.locator('#module-vco')).toBeInViewport();
+        expect(Math.abs((await row.boundingBox()).y - firstPaint.y)).toBeLessThanOrEqual(1);
+        await expect(player.locator('#savedPatchLoadStatus')).toBeHidden();
+        await expect(player.locator('#startButton')).toBeEnabled();
+        expect(reads).toBe(1);
+    } finally {
+        bootstrap.resolve();
+        account.resolve();
+        await player.unrouteAll({ behavior: 'wait' });
+    }
+}
 
 async function pageRackReady(page, id) {
     await page.waitForFunction(patchId => window.eurorackApp?.patchLibrary?.active?.id === patchId, id);

@@ -4,8 +4,6 @@ export default defineConfig({
     testDir: './tests/e2e',
     testIgnore: '**/webmcp-native.spec.js',
     fullyParallel: true,
-    // The development server serves the unbundled module graph. Serial pages
-    // prevent connection resets when each context requests every module at once.
     workers: 1,
     retries: process.env.CI ? 2 : 0,
     reporter: process.env.CI ? 'github' : 'list',

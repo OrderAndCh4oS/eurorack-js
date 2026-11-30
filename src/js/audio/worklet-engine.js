@@ -47,8 +47,11 @@ export class AudioWorkletEngine {
         if (!this.audioCtx?.audioWorklet?.addModule || typeof AudioWorkletNode !== 'function') {
             throw new Error('AudioWorklet requires a supported browser and secure context');
         }
-        const processorUrl = new URL('./worklet/processor.js', import.meta.url);
-        processorUrl.searchParams.set('core', CORE_WORKLET_GRAPH_REVISION);
+        // The distributed processor imports the same hashed definitions as the
+        // browser rack. Native source imports keep their revisioned graph URL.
+        const path = typeof __EURORACK_PROCESSOR_URL__ === 'string' ? __EURORACK_PROCESSOR_URL__
+            : `../audio/worklet/processor.js?core=${CORE_WORKLET_GRAPH_REVISION}`;
+        const processorUrl = new URL(path, import.meta.url);
         await this.audioCtx.audioWorklet.addModule(processorUrl);
         this.node = new AudioWorkletNode(this.audioCtx, 'eurorack-processor', {
             numberOfInputs: 0,

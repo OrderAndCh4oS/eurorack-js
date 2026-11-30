@@ -1,3 +1,5 @@
+import { CATALOGUE_PAGE_SIZE } from './catalogue-state.js';
+
 const ULID_PATTERN = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 let vendor;
 export const loadCloudVendor = () => {
@@ -47,6 +49,8 @@ export class CloudError extends Error {
 }
 const READ_TIMEOUT_MS = 15000;
 const READ_RETRY_DELAYS = [500, 1500];
+const PATCH_PRELOAD_TTL_MS = 15000;
+const MAX_BACKGROUND_READS = 2;
 const aborted = signal => signal.reason || new DOMException('The request was cancelled.', 'AbortError');
 const transientReadError = error => error.name === 'TypeError' ||
     (error instanceof CloudError && error.code !== 'cloud_not_configured' &&
@@ -62,9 +66,17 @@ function waitForRetry(delay, signal) {
 export class CloudClient {
     constructor({ fetch = globalThis.fetch?.bind(globalThis), vendorLoader = loadCloudVendor } = {}) {
         this.fetch = fetch; this.vendorLoader = vendorLoader; this.pending = new Set();
+        this.patchPreloads = new Map();
+        this.openingPatches = new Map();
+        this.activeBackgroundReads = 0;
     }
-    cancel() { for (const controller of this.pending) controller.abort(); this.pending.clear(); }
-    async request(path, { method = 'GET', body, signal } = {}) {
+    cancel() {
+        this.discardPreloadedPatch();
+        this.openingPatches.clear();
+        for (const controller of this.pending) controller.abort();
+        this.pending.clear();
+    }
+    async request(path, { method = 'GET', body, signal, priority } = {}) {
         const controller = new AbortController(); this.pending.add(controller);
         const abort = () => controller.abort(); signal?.addEventListener('abort', abort, { once: true });
         if (signal?.aborted) controller.abort();
@@ -81,6 +93,7 @@ export class CloudClient {
                 const timer = method === 'GET' ? setTimeout(() => { timedOut = true; attemptController.abort(); }, READ_TIMEOUT_MS) : null;
                 try {
                     const response = await this.fetch(path, { method, credentials: 'same-origin', cache: 'no-store', signal: attemptController.signal,
+                        ...(priority ? { priority } : {}),
                         ...(body === undefined ? {} : { headers: multipart ? {} : { 'Content-Type': 'application/json' }, body: multipart ? body : JSON.stringify(body) }) });
                     let data; try { data = await response.json(); } catch (error) {
                         if (attemptController.signal.aborted) throw error;
@@ -92,7 +105,7 @@ export class CloudClient {
                 } catch (error) {
                     if (controller.signal.aborted) throw aborted(controller.signal);
                     if (timedOut) error = new CloudError('Saved patches are taking too long to respond. Try again.', 408, 'request_timeout');
-                    if (method !== 'GET' || attempt >= READ_RETRY_DELAYS.length || !transientReadError(error)) throw error;
+                    if (method !== 'GET' || priority === 'low' || attempt >= READ_RETRY_DELAYS.length || !transientReadError(error)) throw error;
                 } finally {
                     clearTimeout(timer); controller.signal.removeEventListener('abort', cancelAttempt);
                 }
@@ -111,14 +124,105 @@ export class CloudClient {
         if (publicOnly) { params.set('sort', sort); params.set('period', period); }
         return this.request(`/api/${publicOnly ? 'public-patches' : 'patches'}?${params}`, { signal });
     }
-    get(id) { return this.request(`/api/patches/${id}`); }
+    preloadPatch(location) {
+        if (location.pathname !== '/' && !/^\/patches\/[^/]+\/?$/.test(location.pathname)) return;
+        if (new URLSearchParams(location.search).get('view') === 'details') return;
+        let target;
+        try { target = parsePatchLocation(location.hash, location.pathname); } catch { return; }
+        if (target?.source === 'cloud') this.preloadPatchId(target.id, undefined, 'direct');
+    }
+    preloadPatchId(id, revision, reason = 'row') {
+        if (!ULID_PATTERN.test(id) || this.openingPatches.has(id)) return;
+        const existing = this.patchPreloads.get(id);
+        if (existing && (!revision || existing.revision === revision) && existing.expiresAt > Date.now()) {
+            if (!existing.promise && reason === 'direct') this.startPatchRead(existing, 'high');
+            else if (reason === 'intent') existing.intent = true;
+            return;
+        }
+        this.discardPreloadedPatch(id);
+        if (this.patchPreloads.size >= CATALOGUE_PAGE_SIZE) {
+            this.discardPreloadedPatch(this.patchPreloads.keys().next().value);
+        }
+        const entry = { id, revision, intent: reason === 'intent', expiresAt: Infinity };
+        this.patchPreloads.set(id, entry);
+        if (reason === 'direct') this.startPatchRead(entry, 'high');
+        else this.drainPatchQueue();
+    }
+    drainPatchQueue() {
+        if (this.activeBackgroundReads >= MAX_BACKGROUND_READS) return;
+        // A hover or keyboard focus advances ahead of speculative first-row reads.
+        const waiting = [...this.patchPreloads.values()].filter(entry => !entry.promise);
+        for (const entry of waiting.sort((a, b) => Number(b.intent) - Number(a.intent))) {
+            this.startPatchRead(entry, 'low');
+            if (this.activeBackgroundReads >= MAX_BACKGROUND_READS) break;
+        }
+    }
+    startPatchRead(entry, priority) {
+        const { id } = entry;
+        entry.priority = priority;
+        entry.controller = new AbortController();
+        if (priority === 'low') this.activeBackgroundReads++;
+        entry.promise = this.request(`/api/patches/${id}`, { signal: entry.controller.signal, priority });
+        // Never persist a patch read or share it across tabs. Start the short reuse window
+        // when a response arrives; an in-flight startup GET keeps its normal timeout/retries.
+        const expire = () => {
+            if (this.patchPreloads.get(id) !== entry) return;
+            entry.expiresAt = Date.now() + PATCH_PRELOAD_TTL_MS;
+            entry.timer = setTimeout(() => this.discardPreloadedPatch(id), PATCH_PRELOAD_TTL_MS);
+        };
+        entry.promise.then(expire, () => {
+            if (this.patchPreloads.get(id) !== entry) return;
+            if (priority === 'low') this.discardPreloadedPatch(id);
+            else expire(); // Show the direct link's actual error when the rack starts.
+        }).finally(() => {
+            if (priority === 'low') { this.activeBackgroundReads--; this.drainPatchQueue(); }
+        });
+    }
+    discardPreloadedPatch(id) {
+        if (id === undefined) {
+            for (const key of this.patchPreloads.keys()) this.discardPreloadedPatch(key);
+            return;
+        }
+        const entry = this.patchPreloads.get(id);
+        if (!entry) return;
+        clearTimeout(entry.timer);
+        entry.controller?.abort();
+        this.patchPreloads.delete(id);
+    }
+    reconcilePatchList(records) {
+        for (const [id, entry] of this.patchPreloads) {
+            if (entry.priority !== 'high' && !records.some(record => record.id === id && record.revision === entry.revision)) {
+                this.discardPreloadedPatch(id);
+            }
+        }
+    }
+    get(id, revision) {
+        if (this.openingPatches.has(id)) return this.openingPatches.get(id);
+        const entry = this.patchPreloads.get(id);
+        if (entry && ((revision && revision !== entry.revision) || entry.expiresAt <= Date.now())) this.discardPreloadedPatch(id);
+        let read;
+        if (this.patchPreloads.delete(id)) {
+            clearTimeout(entry.timer);
+            if (!entry.promise) this.startPatchRead(entry, 'high');
+            read = entry.promise;
+            if (entry.priority === 'low') read = read.catch(error => {
+                if (!transientReadError(error)) throw error;
+                return this.request(`/api/patches/${id}`);
+            });
+        } else read = this.request(`/api/patches/${id}`);
+        const result = read.finally(() => {
+            if (this.openingPatches.get(id) === result) this.openingPatches.delete(id);
+        });
+        this.openingPatches.set(id, result);
+        return result;
+    }
     ensurePreviews(id, signal) { return this.request(`/api/patches/${id}/previews`, { method: 'POST', signal }); }
     create(body) { return this.request('/api/patches', { method: 'POST', body }); }
-    update(id, body) { return this.request(`/api/patches/${id}`, { method: 'PUT', body }); }
+    update(id, body) { this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}`, { method: 'PUT', body }); }
     copy(id, body) { return this.request(`/api/patches/${id}/copies`, { method: 'POST', body }); }
-    visibility(id, body) { return this.request(`/api/patches/${id}/visibility`, { method: 'PUT', body }); }
-    remove(id, expectedRevision) { return this.request(`/api/patches/${id}`, { method: 'DELETE', body: { expectedRevision } }); }
-    like(id, liked) { return this.request(`/api/patches/${id}/like`, { method: 'PUT', body: { liked } }); }
+    visibility(id, body) { this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}/visibility`, { method: 'PUT', body }); }
+    remove(id, expectedRevision) { this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}`, { method: 'DELETE', body: { expectedRevision } }); }
+    like(id, liked) { this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}/like`, { method: 'PUT', body: { liked } }); }
     uploadPreview(state, blob, { darkImage, theme = 'industrial-light', rendererVersion = 'rack-v1' } = {}) {
         const body = new FormData(); body.append('image', blob, 'rack.png'); body.append('state', JSON.stringify(state));
         if (darkImage) body.append('darkImage', darkImage, 'rack-dark.png');

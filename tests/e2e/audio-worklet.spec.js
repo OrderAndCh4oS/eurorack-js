@@ -3,6 +3,28 @@ import { expect, test } from '@playwright/test';
 
 test.describe.configure({ mode: 'serial' });
 
+test('first Play can render from the already cached worklet and built-in modules', async ({ page, context }) => {
+    await page.goto('/?demo=introduction');
+    await page.waitForFunction(() => window.eurorackApp?.state.getModule('main'));
+    expect(await page.evaluate(() => window.eurorackApp.host.audioCtx)).toBeNull();
+    for (const asset of ['modules', 'processor']) {
+        const url = await page.locator(`link[rel="modulepreload"][href^="/js/app/${asset}-"]`).evaluate(link => link.href);
+        await expect.poll(() => page.evaluate(href => performance.getEntriesByName(href)
+            .some(entry => entry.transferSize > 0), url)).toBe(true);
+    }
+
+    // A new AudioWorkletGlobalScope must import both ES modules. Cutting
+    // connectivity proves its first render needs no extra download on Play.
+    await context.setOffline(true);
+    await page.locator('#startButton').click();
+    await expect(page.locator('#startButton')).toHaveClass(/active/);
+    const audible = await page.evaluate(async () => {
+        const { left, right } = await window.eurorackApp.host.engine.captureOutput({ durationSeconds: 1 });
+        return [left, right].every(channel => channel.every(Number.isFinite) && channel.some(sample => Math.abs(sample) > 0.001));
+    });
+    expect(audible).toBe(true);
+});
+
 test('runs the custom-module patch and switches topology while audio is active', async ({ page }) => {
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));

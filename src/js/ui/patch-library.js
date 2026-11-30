@@ -3,6 +3,7 @@ import { buildDemoEntries, MODULE_DEMOS } from '../config/module-demos.js';
 import { CATEGORY_LABELS, CATEGORY_ORDER } from '../rack/module-manifest.js';
 import { RackState } from '../app/rack-state.js';
 import { CloudClient, newRequestId, parsePatchLocation, savedPatchUrl, rackPatchUrl, uploadThemedPreview } from '../patches/cloud-client.js';
+import { setupPatchCardPreload } from '../patches/patch-card-preload.js';
 import { LocalPatchStore } from '../patches/local-patch-store.js';
 import { parseCatalogueLocation, catalogueUrl, paginateLocalPatches } from '../patches/catalogue-state.js';
 import { patchHead, catalogueHead } from '../patches/page-metadata.js';
@@ -64,6 +65,8 @@ export class PatchLibrary {
             const state = parseCatalogueLocation(this.window.location);
             if (state?.view === this.surface.dataset.serverCatalogue) this.serverCatalogueLocation = catalogueUrl(state, this.window.location.origin);
         }
+        this.patchPreloadLocation = this.serverCatalogueLocation;
+        setupPatchCardPreload(this.surface, this.cloud);
         this.document.addEventListener('theme-mode-change', () => { if (LIBRARY_VIEWS[this.view]) this.render(); });
         const strip = this.document.querySelector('.patch-nav-strip');
         if (strip && this.window.ResizeObserver) new this.window.ResizeObserver(() => this.revealActiveTab()).observe(strip);
@@ -81,7 +84,7 @@ export class PatchLibrary {
             }
             const fromContent = contentView(this.window.location) && link.closest('#contentView');
             if (!fromContent && !link.closest('#playerPatchChoices, #patchLibrary')) return;
-            if (!this.config.enabled && this.surface.dataset.serverCatalogue === 'public' && link.closest('#patchLibrary')) return;
+            if (!this.config.enabled && !this.cloudLoading && this.surface.dataset.serverCatalogue === 'public' && link.closest('#patchLibrary')) return;
             if (url.pathname === '/' && !url.hash && !url.search) {
                 event.preventDefault(); this.navigate('rack');
             } else if (parseCatalogueLocation(url)) {
@@ -93,7 +96,12 @@ export class PatchLibrary {
                 void this.run(() => this.openIntroductionDemo());
             } else if (url.pathname.startsWith('/patches/') && !url.search && !url.hash) {
                 event.preventDefault();
-                void this.run(() => this.open(parsePatchLocation('', url.pathname)));
+                void this.run(() => {
+                    const target = parsePatchLocation('', url.pathname);
+                    const card = link.closest('[data-patch-id]');
+                    if (card?.dataset.patchId === target.id && card.dataset.patchRevision) target.revision = Number(card.dataset.patchRevision);
+                    return this.open(target);
+                });
             } else {
                 const patch = testPatchAt(url);
                 if (patch) {
@@ -169,7 +177,11 @@ export class PatchLibrary {
             if (request !== this.sessionRequest || account !== this.accountGeneration) return;
             const changed = (this.user?.id || null) !== (user?.id || null);
             const renamed = !changed && this.user?.name !== user?.name;
-            if (changed) {
+            // The first session response and the startup patch GET use the same browser credentials.
+            // Later account transitions invalidate reads and cached user-specific controls.
+            const firstSession = this.cloudLoading && !this.sessionKnown && !this.user;
+            this.sessionKnown = true;
+            if (changed && !firstSession) {
                 this.closeProfile?.();
                 this.accountGeneration++; this.cloud.cancel(); this.accountPatches = []; this.publicPatches = [];
                 this.listPages = { public: {}, account: {} }; this.listLoading = {}; this.listErrors = {};
@@ -210,6 +222,8 @@ export class PatchLibrary {
     }
     async refreshAttribution() {
         const generation = ++this.profileGeneration, account = this.accountGeneration, active = this.active;
+        // Profile credits can change without a patch revision bump.
+        this.cloud.reconcilePatchList?.([]);
         this.listRequests.public++; this.listRequests.account++;
         this.accountPatches = []; this.publicPatches = [];
         this.listPages = { public: {}, account: {} }; this.listLoading = {}; this.listErrors = {};
@@ -334,6 +348,9 @@ export class PatchLibrary {
         return true;
     }
     show(view, { preserveFocus = false } = {}) {
+        const nextPreloadLocation = ['public', 'mine'].includes(view) ? this.window.location.href : null;
+        if (!nextPreloadLocation || nextPreloadLocation !== this.patchPreloadLocation) this.cloud.discardPreloadedPatch?.();
+        this.patchPreloadLocation = nextPreloadLocation;
         this.previewStatus = '';
         this.view = view; this.renderGeneration++; this.observer?.disconnect(); this.previewAbort?.abort();
         this.listAbort?.abort();
@@ -497,6 +514,7 @@ export class PatchLibrary {
     }
     entry(record, previewImages) {
         const card = element(this.document, 'article', undefined, 'patch-entry'); card.dataset.patchName = record.name; card.dataset.patchSource = record.source; if (record.id) card.dataset.patchId = record.id;
+        if (record.revision) card.dataset.patchRevision = record.revision;
         if (record.guide) card.dataset.moduleGuide = record.guide.id;
         if (record.visibility) card.dataset.patchVisibility = record.visibility;
         const href = record.guide ? `/docs/modules/${record.guide.id}`
@@ -659,6 +677,7 @@ export class PatchLibrary {
         try {
             const result = await this.cloud.list({ publicOnly, cursor, query: this.query, ...(publicOnly ? { sort: this.sort, period: this.period } : {}) }, { signal: controller.signal });
             if (!current()) return;
+            this.cloud.reconcilePatchList?.(result.patches);
             this[`${list}Patches`] = result.patches.map(record => ({ ...record, source: 'cloud' }));
             this.listPages[list] = { nextCursor: result.nextCursor, previousCursor: result.previousCursor };
         } catch (error) { if (current() && error.name !== 'AbortError') this.listErrors[list] = error; }
@@ -713,7 +732,17 @@ export class PatchLibrary {
     async open(record, { updateLocation = true, history = this.view === 'rack' ? 'replace' : 'push' } = {}) {
         if (this.replacing) throw new Error('A patch is still opening.');
         const request = ++this.loadGeneration, account = this.accountGeneration;
-        const loaded = record.source === 'cloud' ? { ...await this.cloud.get(record.id), source: 'cloud' } : record;
+        let loaded = record;
+        if (record.source === 'cloud') {
+            try {
+                const opening = this.cloud.get(record.id, record.revision);
+                this.cloud.discardPreloadedPatch?.();
+                loaded = { ...await opening, source: 'cloud' };
+            } catch (error) {
+                if (request !== this.loadGeneration || account !== this.accountGeneration) return false;
+                throw error;
+            }
+        } else this.cloud.discardPreloadedPatch?.();
         if (request !== this.loadGeneration || account !== this.accountGeneration) return false;
         const success = await this.replaceState(loaded.state, loaded);
         if (success && updateLocation) {
@@ -755,21 +784,22 @@ export class PatchLibrary {
         const location = parsePatchLocation(this.window.location.hash, this.window.location.pathname);
         if (location?.source === 'cloud') {
             try {
-                await this.ready;
-                if (href !== this.window.location.href) return false;
-                if (!this.config.enabled) throw new Error('Could not open this patch.');
                 return await this.open(location, { history: 'replace' });
             } catch (error) {
                 if (href !== this.window.location.href) return false;
                 const status = this.document.getElementById('savedPatchLoadStatus');
                 if (!status || this.surface.dataset.serverPatch !== location.id) throw error;
+                status.hidden = false;
                 status.textContent = error.status === 404 ? 'Patch unavailable. ' : 'Could not open this patch. ';
-                if (error.status === 404 && !this.user && this.config.authEnabled) {
-                    status.append(this.button('Sign in', () => this.run(() => this.signIn())), ' ');
-                }
                 const retry = element(this.document, 'a', 'Reload rack');
                 retry.href = href;
                 status.append(retry);
+                if (error.status === 404) {
+                    await this.ready; // Only the recovery action depends on sign-in availability.
+                    if (retry.isConnected && href === this.window.location.href && this.surface.dataset.serverPatch === location.id && !this.user && this.config.authEnabled) {
+                        retry.before(this.button('Sign in', () => this.run(() => this.signIn())), ' ');
+                    }
+                }
                 return false;
             }
         }
@@ -992,13 +1022,18 @@ export class PatchLibrary {
                 if (draftId !== target.id && draft.intent.id !== target.id) return false;
                 if (!await this.loadLocation()) return false;
                 this.window.sessionStorage.removeItem(DRAFT_KEY);
-                if (this.user) await this.resumeSignInIntent(draft.intent);
+                const generation = this.loadGeneration;
+                await this.ready;
+                if (generation === this.loadGeneration && this.user && this.active?.id === target.id) await this.resumeSignInIntent(draft.intent);
                 return true;
             }
             if (draftId !== target.id) return false;
         }
         await this.app.loadPatchState(draft.state, { managed: true });
         this.setActive(draft.active?.source === 'cloud' ? null : draft.active, draft.baseline);
+        // Claim the direct-link GET before displaying the edited rack clears speculative reads.
+        const account = this.accountGeneration;
+        const savedIdentity = draft.active?.source === 'cloud' ? this.cloud.get(draft.active.id).catch(() => null) : null;
         const name = this.document.getElementById('patchName'); if (name) name.value = draft.name;
         if (this.view === 'rack' && this.surface.dataset.serverPatch) this.show('rack');
         this.updateDocumentTitle();
@@ -1006,15 +1041,14 @@ export class PatchLibrary {
         this.notice('Rack restored.');
         const restoredGeneration = this.loadGeneration; const restoredActive = this.active;
         void this.ready.then(async () => {
-            if (restoredGeneration !== this.loadGeneration || restoredActive !== this.active) return;
-            const account = this.accountGeneration;
-            if (draft.active?.source === 'cloud') {
-                try {
-                    const saved = await this.cloud.get(draft.active.id);
-                    if (restoredGeneration !== this.loadGeneration || account !== this.accountGeneration || restoredActive !== this.active) return;
+            if (restoredGeneration !== this.loadGeneration || restoredActive !== this.active || account !== this.accountGeneration) return;
+            if (savedIdentity) {
+                const saved = await savedIdentity;
+                if (restoredGeneration !== this.loadGeneration || account !== this.accountGeneration || restoredActive !== this.active) return;
+                if (saved) {
                     this.setActive({ ...saved, source: 'cloud' }, draft.baseline);
                     this.setLocation(saved.id);
-                } catch { /* The recovered rack remains usable if access changed. */ }
+                }
             }
             if (!this.user || restoredGeneration !== this.loadGeneration || account !== this.accountGeneration) return;
             await this.resumeSignInIntent(draft.intent);

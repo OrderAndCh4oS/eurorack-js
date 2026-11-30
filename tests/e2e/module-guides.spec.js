@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MODULE_DEMOS } from '../../src/js/config/module-demos.js';
 import { TEST_PATCHES } from '../../src/js/config/test-patches.js';
+import { catalogueUrl } from '../../src/js/patches/catalogue-state.js';
 
 test('serves the complete module-guide directory and guide text before JavaScript', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
@@ -39,13 +40,13 @@ test('serves the complete module-guide directory and guide text before JavaScrip
     }
 });
 
-test('finds a module by family and name, reads its guide and returns to the filtered directory', async ({ page }) => {
+test('finds a module by family and name, reads its guide and returns to the filtered directory', async ({ page, baseURL }) => {
     await page.goto('/docs/modules');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Module guides');
     await page.getByRole('combobox', { name: 'Module family' }).selectOption('effect');
     await page.getByRole('searchbox').fill('shimmer');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
-    const directory = page.url();
+    const directory = catalogueUrl({ view: 'tests', category: 'effect', query: 'shimmer' }, baseURL);
     const card = page.locator('[data-module-guide="shimmer"]');
     await card.getByRole('heading').getByRole('link').click();
     await expect(page).toHaveURL(/\/docs\/modules\/shimmer$/);

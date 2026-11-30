@@ -44,7 +44,7 @@ export function createAudioAnalysis({host, getRevision, Worker = globalThis.Work
                 const ready = new Promise(resolve => {loaded = resolve;});
                 const report = new Promise(resolve => {analysed = resolve;});
                 onPhase?.('loading');
-                worker = new Worker(new URL('./analysis-worker.js', import.meta.url), {type: 'module'});
+                worker = new Worker(new URL('../audio/analysis-worker.js', import.meta.url), {type: 'module'});
                 worker.onmessage = ({data}) => {
                     if (data?.type === 'ready') loaded(data.version);
                     else if (data?.type === 'result') analysed(data.report);

@@ -5,24 +5,26 @@ import { prepareDocs, renderRackHome } from './build-docs.mjs';
 import { execFileSync } from 'node:child_process';
 import { rackShell } from '../server/rack-page.js';
 import { validateAudioAnalysisAssets } from './audio-analysis-assets.mjs';
+import { buildRack, preparePagePreloads, rackEntryHtml } from './build-rack.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const out = fileURLToPath(new URL('../dist/', import.meta.url));
 await validateAudioAnalysisAssets({root});
-// Keep native module, worker and AudioWorklet URLs intact. Only third-party
-// browser dependencies need bundling; the instrument remains plain ES modules.
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 await cp(new URL('../src/', import.meta.url), out, { recursive: true });
+const assets = await buildRack(root, out);
+const raw = rackEntryHtml(await rackShell(), assets);
 // Preview regeneration must work when the demo source has changed but its
 // committed image manifest is stale. Normal builds keep that validation strict.
 if (process.argv.includes('--instrument-only')) {
-    await cp(`${out}/index.html`, `${out}/patches.html`);
+    await writeFile(out + '/index.html', raw);
+    await writeFile(out + '/patches.html', raw);
 } else {
     const generated = root + 'web/.generated';
     await rm(generated, { recursive: true, force: true });
     const socialCards = await prepareDocs({ root, out, generated });
-    const raw = await rackShell();
+    await writeFile(generated + '/rack-assets.json', JSON.stringify(assets));
     const head = renderRackHome('<title></title>', socialCards['/']);
     const shell = raw.replace('</body>', () => '<template id="rackHomeMetadata">' + head + '</template></body>');
     await writeFile(generated + '/rack-shell.html', shell);
@@ -32,6 +34,7 @@ if (process.argv.includes('--instrument-only')) {
         cwd: root + 'web', stdio: 'inherit'
     });
 }
+await preparePagePreloads(out, assets);
 await build({
     stdin: {
         contents: "export { createAuthClient } from 'better-auth/client'; export { ulid } from 'ulid'; export { toBlob, toPng } from 'html-to-image';",

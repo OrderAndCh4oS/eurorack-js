@@ -67,7 +67,6 @@ export default {
         .module-type-formant .socket-rows { gap: 4px; }
         .module-type-formant .socket-rows .socket-grid { gap: 0 6px; }
         .module-type-formant .socket-column:last-child .jack-container:last-child { grid-column: 1 / -1; }
-        body:not(.skin-factory) .module-type-formant .module-content { gap: 2px; }
     `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {

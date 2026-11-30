@@ -236,3 +236,5 @@ Chromium measured 72 CSS px at 4 HP. Both Factory and plain skins kept all 13 co
 The v6 Chromium panel capture measured knob-body edges 2 px apart and jack bodies 8 px apart. The Factory skin adds a 1 px outer rim to knobs and output jacks. Try staggered full-size controls at 4 HP and wider socket pairs. Compare the offset layout with a 6 HP panel before accepting any width increase. Compare circular edge distances, including diagonal neighbors, in the Industrial light and dark themes. Check surrounding controls and captions, detect clipped or blocked targets, and retain the existing port and parameter IDs. [Panel styles](../../src/index.html)
 
 Both Industrial captures retained 13 targets at 4 HP. The closest painted knob edges measured 8.45 px apart, and the closest jack edges measured 8 px apart. The Studio switch begins 5 px below the Drive caption. The staggered knob rows fit within 4 HP. Both colors passed the panel-boundary, collision and target-center checks.
+
+The supported rack and preview use the same panel layout in Industrial light and dark. The panel inherits its content gap from the rack in both modes.

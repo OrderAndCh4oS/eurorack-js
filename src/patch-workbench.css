@@ -1,20 +1,4 @@
 .patch-workbench {
-    --patch-bg: #121416;
-    --patch-surface: #202428;
-    --patch-editor: #15191c;
-    --patch-console: #171b1e;
-    --patch-border: #596168;
-    --patch-border-soft: #343a40;
-    --patch-text: #ddd;
-    --patch-editor-text: #d6e1e8;
-    --patch-muted: #9aa8b1;
-    --patch-completion: #20262b;
-    --patch-completion-selected: #31516a;
-    --patch-accent: #245b35;
-    --patch-accent-text: #fff;
-    --patch-success: #7bdc91;
-    --patch-warning: #f2c66d;
-    --patch-error: #ff7d7d;
     --syntax-keyword: #c792ea;
     --syntax-literal: #f78c6c;
     --syntax-string: #c3e88d;
@@ -33,9 +17,8 @@
     max-height: 70vh;
     color: var(--patch-text);
     background: var(--patch-bg);
-    border-top: 1px solid var(--patch-border);
-    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.55);
-    font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.4;
     display: flex;
     flex-direction: column;
 }
@@ -210,7 +193,7 @@ body.skin-factory .patch-workbench {
     --patch-success: var(--factory-success);
     --patch-warning: var(--factory-warning);
     --patch-error: var(--factory-error);
-    border-top-width: 3px;
+    border-top: 3px solid var(--patch-border);
     box-shadow: none;
     font-family: inherit;
 }

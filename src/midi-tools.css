@@ -21,14 +21,36 @@
 }
 
 body {
+    position: relative;
     min-height: 100vh;
     margin: 0;
-    padding: 24px;
+    padding: 20px 24px;
     background: var(--tool-page);
     color: var(--tool-ink);
     font-family: var(--tool-font);
     letter-spacing: 0;
 }
+
+body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 10px;
+    background: var(--tool-accent);
+    border-right: 2px solid var(--tool-border);
+    pointer-events: none;
+}
+
+.tool-header {
+    max-width: 960px;
+    margin-inline: auto;
+    display: flex;
+    align-items: stretch;
+}
+.tool-header h1 { flex: 1; min-width: 0; margin-inline: 0; }
+.tool-header button { border-width: 3px 2px 1px 0; }
 
 h1,
 h2,
@@ -38,14 +60,15 @@ p {
 }
 
 h1 {
+    position: relative;
     max-width: 960px;
-    margin: 0 auto 16px;
+    margin: 0 auto;
     padding: 12px 14px;
     background: var(--tool-surface);
     border: var(--tool-border-width) solid var(--tool-border);
-    border-radius: var(--tool-radius);
+    border-width: 3px 2px 1px;
     color: var(--tool-ink);
-    font-size: 20px;
+    font-size: 22px;
     line-height: 1.2;
     text-transform: uppercase;
 }
@@ -53,6 +76,16 @@ h1 {
 h1::before {
     content: 'EURORACK JS / ';
     color: var(--tool-accent);
+}
+
+h1::after {
+    content: 'CONTROL UNIT / ACTIVE';
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    transform: translateY(-50%);
+    color: var(--tool-muted);
+    font-size: 9px;
 }
 
 h2 {
@@ -74,11 +107,11 @@ h2 {
 
 .status {
     min-height: 38px;
-    margin-bottom: 12px;
     padding: 10px 12px;
     background: var(--tool-surface-alt);
     border: var(--tool-border-width) solid var(--tool-border);
-    border-radius: var(--tool-radius);
+    border-top: 0;
+    border-bottom-width: 1px;
     color: var(--tool-muted);
     font-size: 12px;
     font-weight: 700;
@@ -104,14 +137,21 @@ h2 {
 }
 
 .channel-selector {
-    margin-bottom: 16px;
     padding: 12px;
     background: var(--tool-surface);
     border: var(--tool-border-width) solid var(--tool-border);
-    border-radius: var(--tool-radius);
+    border-top: 0;
+    border-bottom-width: 1px;
     font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
+}
+
+.channel-selector::before {
+    content: 'UNIT / MIDI';
+    margin-right: auto;
+    color: var(--tool-muted);
+    font-size: 9px;
 }
 
 .channel-selector label,
@@ -153,9 +193,12 @@ input[type='number'] {
 .controller-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
+    gap: 0;
     max-width: 960px;
-    margin: 0 auto 20px;
+    margin: 0 auto;
+    background: var(--tool-surface);
+    border-top: 1px solid var(--tool-border);
+    border-left: var(--tool-border-width) solid var(--tool-border);
 }
 
 .knob-container {
@@ -167,8 +210,8 @@ input[type='number'] {
     align-items: center;
     justify-content: center;
     background: var(--tool-surface);
-    border: var(--tool-border-width) solid var(--tool-border);
-    border-radius: var(--tool-radius);
+    border-right: var(--tool-border-width) solid var(--tool-border);
+    border-bottom: var(--tool-border-width) solid var(--tool-border);
 }
 
 .knob-label,
@@ -230,11 +273,10 @@ input[type='number'] {
 
 .keyboard-section,
 .drum-section {
-    margin-bottom: 20px;
     padding: 14px;
     background: var(--tool-surface);
     border: var(--tool-border-width) solid var(--tool-border);
-    border-radius: var(--tool-radius);
+    border-top: 0;
 }
 
 .keyboard-controls {
@@ -308,7 +350,6 @@ input[type='number'] {
     background: #151613;
     border: 1px solid #000000;
     border-radius: 0 0 3px 3px;
-    box-shadow: 0 3px 3px rgba(0, 0, 0, 0.35);
 }
 
 .black-key:hover {
@@ -326,7 +367,9 @@ input[type='number'] {
 .drum-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
+    gap: 0;
+    border-top: 1px solid var(--tool-border);
+    border-left: 1px solid var(--tool-border);
 }
 
 .drum-pad {
@@ -339,23 +382,20 @@ input[type='number'] {
     align-items: center;
     justify-content: center;
     background: var(--tool-control);
-    border: var(--tool-border-width) solid var(--tool-border);
-    border-radius: var(--tool-radius);
+    border: 0;
+    border-right: 1px solid var(--tool-border);
+    border-bottom: 1px solid var(--tool-border);
+    border-radius: 0;
     color: var(--tool-ink);
     cursor: pointer;
     transition: transform 60ms ease, background 80ms ease;
     user-select: none;
 }
 
-.drum-pad:hover {
-    border-color: var(--tool-accent);
-}
-
 .drum-pad:active,
 .drum-pad.active {
     transform: translateY(2px);
     background: var(--tool-accent);
-    border-color: var(--tool-accent);
     color: var(--tool-accent-ink);
 }
 
@@ -381,8 +421,10 @@ input[type='number'] {
 }
 
 .instructions {
-    padding: 16px 2px 0;
-    border-top: var(--tool-border-width) solid var(--tool-border);
+    padding: 16px 14px;
+    background: var(--tool-surface);
+    border: var(--tool-border-width) solid var(--tool-border);
+    border-bottom-width: 3px;
     color: var(--tool-muted);
     font-size: 12px;
     line-height: 1.5;
@@ -410,135 +452,9 @@ input[type='number'] {
     border-radius: var(--tool-radius);
 }
 
-/* Industrial mode is one continuous ruled instrument sheet, not a card layout. */
-:root.theme-industrial body {
-    position: relative;
-    padding-top: 20px;
-    padding-bottom: 20px;
-}
-
-:root.theme-industrial body::before {
-    content: '';
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 10px;
-    background: var(--tool-accent);
-    border-right: 2px solid var(--tool-border);
-    pointer-events: none;
-}
-
-:root.theme-industrial h1,
-:root.theme-industrial .status,
-:root.theme-industrial .channel-selector,
-:root.theme-industrial .controller-grid,
-:root.theme-industrial .keyboard-section,
-:root.theme-industrial .drum-section,
-:root.theme-industrial .instructions {
-    border-radius: 0;
-}
-
-:root.theme-industrial h1 {
-    position: relative;
-    margin-bottom: 0;
-    border-width: 3px 2px 1px;
-    font-size: 22px;
-}
-
-.tool-header {
-    max-width: 960px;
-    margin-inline: auto;
-    display: flex;
-    align-items: stretch;
-}
-.tool-header h1 { flex: 1; min-width: 0; margin-inline: 0; }
-.tool-header button { border-width: 3px 2px 1px 0; }
-
-:root.theme-industrial h1::after {
-    content: 'CONTROL UNIT / ACTIVE';
-    position: absolute;
-    top: 50%;
-    right: 14px;
-    transform: translateY(-50%);
-    color: var(--tool-muted);
-    font-size: 9px;
-}
-
-:root.theme-industrial .status {
-    margin-bottom: 0;
-    border-top: 0;
-    border-bottom-width: 1px;
-}
-
-:root.theme-industrial .channel-selector {
-    margin-bottom: 0;
-    border-top: 0;
-    border-bottom-width: 1px;
-}
-
-:root.theme-industrial .channel-selector::before {
-    content: 'UNIT / MIDI';
-    margin-right: auto;
-    color: var(--tool-muted);
-    font-size: 9px;
-}
-
-:root.theme-industrial .controller-grid {
-    gap: 0;
-    margin-bottom: 0;
-    background: var(--tool-surface);
-    border-top: 1px solid var(--tool-border);
-    border-left: var(--tool-border-width) solid var(--tool-border);
-}
-
-:root.theme-industrial .knob-container {
-    border-top: 0;
-    border-right: var(--tool-border-width) solid var(--tool-border);
-    border-bottom: var(--tool-border-width) solid var(--tool-border);
-    border-left: 0;
-}
-
-:root.theme-industrial .keyboard-section,
-:root.theme-industrial .drum-section {
-    margin-bottom: 0;
-    border-top: 0;
-}
-
-:root.theme-industrial .keyboard,
-:root.theme-industrial .drum-grid {
-    border-radius: 0;
-}
-
-:root.theme-industrial .black-key {
-    box-shadow: none;
-}
-
-:root.theme-industrial .drum-grid {
-    gap: 0;
-    border-top: 1px solid var(--tool-border);
-    border-left: 1px solid var(--tool-border);
-}
-
-:root.theme-industrial .drum-pad {
-    border-top: 0;
-    border-right: 1px solid var(--tool-border);
-    border-bottom: 1px solid var(--tool-border);
-    border-left: 0;
-    border-radius: 0;
-}
-
-:root.theme-industrial .instructions {
-    padding: 16px 14px;
-    background: var(--tool-surface);
-    border-right: var(--tool-border-width) solid var(--tool-border);
-    border-bottom: 3px solid var(--tool-border);
-    border-left: var(--tool-border-width) solid var(--tool-border);
-}
-
 @media (max-width: 700px) {
     body {
-        padding: 12px;
+        padding-inline: 12px;
     }
 
     .controller-grid {
@@ -549,7 +465,7 @@ input[type='number'] {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    :root.theme-industrial h1::after {
+    h1::after {
         display: none;
     }
 }

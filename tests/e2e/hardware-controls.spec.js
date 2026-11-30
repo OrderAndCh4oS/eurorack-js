@@ -6,6 +6,14 @@ const loadFactoryPatch = async (page, name, moduleId) => {
     await page.waitForFunction(id => window.eurorackApp.state.getModule(id), moduleId);
 };
 
+async function setRackMode(page, mode) {
+    const toggle = page.locator('#themeModeToggle');
+    const pressed = String(mode === 'dark');
+    if (await toggle.getAttribute('aria-pressed') !== pressed) await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', pressed);
+    await expect(page.locator('body')).toHaveClass(new RegExp(`\\btheme-${mode}\\b`));
+}
+
 for (const mode of ['light', 'dark']) {
     test(`Industrial ${mode} keeps clearance between rotary controls and across rack seams`, async ({ page }) => {
         await page.goto('/patch-preview.html');
@@ -78,8 +86,8 @@ test('module menus share the compact panel type size and the gate has a short he
 
     await expect(page.locator('#module-tgate .module-label')).toHaveText('T-GATE');
     await expect(page.locator('.sidebar-module[data-module-type="tgate"]')).toContainText('TRANSIENT GATE');
-    for (const factory of [false, true]) {
-        await page.evaluate(factory => document.body.classList.toggle('skin-factory', factory), factory);
+    for (const mode of ['light', 'dark']) {
+        await setRackMode(page, mode);
         for (const type of types.filter(type => type !== 'tgate')) {
             const menus = page.locator(`#module-${type} select`);
             await expect(menus.first()).toBeAttached();
@@ -98,8 +106,8 @@ test('ANVIL, T-GATE and FOLD PERC use the standard COMP knob label size', async 
         version: 3, plugins: { core: 1 }, midiMappings: {}, params: {}, cables: [],
         modules: types.map((type, index) => ({ id: type, type, row: 1, index }))
     }, { managed: true }), types);
-    for (const factory of [false, true]) {
-        await page.evaluate(factory => document.body.classList.toggle('skin-factory', factory), factory);
+    for (const mode of ['light', 'dark']) {
+        await setRackMode(page, mode);
         for (const type of types) {
             const labels = page.locator(`#module-${type} .knob + .knob-label`);
             const sizes = await labels.evaluateAll(items => items.map(label => getComputedStyle(label).fontSize));
@@ -189,8 +197,8 @@ test('joystick and granulita bottom jack labels fit and MUTES hold pads stay sep
         version: 3, plugins: { core: 1 }, midiMappings: {}, params: {}, cables: [],
         modules: ['joystick', 'granulita', 'mutes'].map((type, index) => ({ type, id: type, row: 1, index }))
     }, { managed: true }));
-    for (const factory of [true, false]) {
-        await page.evaluate(factory => document.body.classList.toggle('skin-factory', factory), factory);
+    for (const mode of ['light', 'dark']) {
+        await setRackMode(page, mode);
         for (const id of ['joystick', 'granulita']) {
             const panel = page.locator(`#module-${id}`);
             const geometry = await panel.evaluate(measurePanelGeometry);
@@ -258,10 +266,10 @@ test('compact drum and bus panels keep their controls and patch rows accessible'
         modules: types.map((type, index) => ({ id: type, type, row: 1, index }))
     }, { managed: true }), types);
 
-    for (const factory of [false, true]) {
-        await page.evaluate(factory => document.body.classList.toggle('skin-factory', factory), factory);
+    for (const mode of ['light', 'dark']) {
+        await setRackMode(page, mode);
         for (const layout of compactPanelLayouts) {
-            await test.step(`${layout.type} in the ${factory ? 'factory' : 'plain'} skin`, async () => {
+            await test.step(`${layout.type} in Industrial ${mode}`, async () => {
                 const panel = page.locator(`#module-${layout.type}`);
                 await expect(panel).toHaveClass(new RegExp(`\\bmodule-${layout.hp}hp\\b`));
                 await panel.scrollIntoViewIfNeeded();

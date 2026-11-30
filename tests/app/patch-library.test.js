@@ -323,6 +323,49 @@ describe('patch library coordination', () => {
         expect(await library.loadLocation()).toBe(true);
         expect(library.active.id).toBe(id);
     });
+    it.each([`/patches/${id}`, `/#saved=${id}`])('keeps an unrelated sign-in draft when opening %s', async location => {
+        const { app, cloud, library } = setup();
+        const otherId = '01K00000000000000000000001';
+        const edits = { ...state(), midiMappings: { retained: {} } };
+        const draft = JSON.stringify({ state: edits, baseline: JSON.stringify(state()), name: 'Unfinished',
+            active: { source: 'cloud', id: otherId }, createdAt: Date.now() });
+        sessionStorage.setItem(DRAFT_KEY, draft);
+        window.history.replaceState(null, '', location);
+        library.ready = Promise.resolve(); library.config.enabled = true;
+        cloud.get.mockResolvedValue({ id, name: 'Requested rack', state: state(), visibility: 'public' });
+        expect(await library.restoreDraft()).toBe(false);
+        expect(app.loadPatchState).not.toHaveBeenCalled();
+        expect(await library.loadLocation()).toBe(true);
+        expect(cloud.get.mock.calls).toEqual([[id]]);
+        expect(library.active.id).toBe(id);
+        expect(sessionStorage.getItem(DRAFT_KEY)).toBe(draft);
+
+        window.history.replaceState(null, '', `/patches/${otherId}`);
+        cloud.get.mockResolvedValue({ id: otherId, name: 'Unfinished', state: state() });
+        expect(await library.restoreDraft()).toBe(true);
+        await vi.waitFor(() => expect(library.active?.id).toBe(otherId));
+        expect(app.host.serializePatch()).toEqual(edits);
+        expect(library.isDirty()).toBe(true);
+        expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+    });
+    it('keeps the sign-in intent for its original saved URL while authentication is pending', async () => {
+        const { cloud, library } = setup();
+        const otherId = '01K00000000000000000000001';
+        window.history.replaceState(null, '', `/patches/${id}`);
+        const intent = { action: 'like', id };
+        library.storeSignInDraft(intent);
+        const original = sessionStorage.getItem(DRAFT_KEY);
+        window.history.replaceState(null, '', `/patches/${otherId}`);
+        expect(await library.restoreDraft()).toBe(false);
+        expect(sessionStorage.getItem(DRAFT_KEY)).toBe(original);
+        window.history.replaceState(null, '', `/patches/${id}`);
+        library.ready = Promise.resolve(); library.config.enabled = true; library.user = { id: 'me' };
+        cloud.get.mockResolvedValue({ id, name: 'Requested rack', state: state(), visibility: 'private' });
+        library.resumeSignInIntent = vi.fn();
+        expect(await library.restoreDraft()).toBe(true);
+        expect(library.active.id).toBe(id);
+        expect(library.resumeSignInIntent).toHaveBeenCalledWith(intent);
+    });
     it('does not reattach a recovered cloud identity after another patch opens', async () => {
         const { cloud, library } = setup(); library.ready = Promise.resolve(); const pending = deferred(); cloud.get.mockReturnValue(pending.promise);
         sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ state: state(), name: 'Recovered', active: { source: 'cloud', id, name: 'Recovered' }, baseline: JSON.stringify(state()), createdAt: Date.now() }));

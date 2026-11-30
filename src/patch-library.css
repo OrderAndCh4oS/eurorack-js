@@ -7,6 +7,9 @@ body {
     --library-toolbar: 38px;
 }
 [hidden] { display: none !important; }
+#savedPatchLoadStatus { padding: 12px; color: var(--factory-ink); font-size: 13px; }
+#savedPatchLoadStatus a { color: inherit; }
+#rackView:has(#savedPatchLoadStatus) #playerPatchChoices { display: none; }
 .patch-navigation, .patch-library, .patch-dialog, .patch-notice { color: var(--library-ink); background: var(--library-paper); font-size: 13px; line-height: 1.4; font-family: inherit; }
 .patch-navigation { position: fixed; top: 0; left: 0; right: 0; height: var(--library-toolbar); display: flex; align-items: center; gap: 6px; padding: 0 8px; border-bottom: 3px solid var(--library-line); z-index: 201; overflow: hidden; }
 .patch-view-tabs { display: flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }

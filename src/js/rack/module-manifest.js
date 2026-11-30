@@ -106,32 +106,4 @@ export const CORE_PLUGIN_MANIFEST = Object.freeze({
     modules: MODULE_MANIFEST
 });
 
-export const CATEGORY_ORDER = [
-    'midi',
-    'clock',
-    'source',
-    'voice',
-    'modulation',
-    'sequencer',
-    'quantizer',
-    'filter',
-    'effect',
-    'utility',
-    'output',
-    'other'
-];
-
-export const CATEGORY_LABELS = {
-    midi: 'MIDI',
-    clock: 'Clock',
-    source: 'Sources',
-    voice: 'Voices',
-    modulation: 'Modulation',
-    sequencer: 'Sequencers',
-    quantizer: 'Quantizers',
-    filter: 'Filters',
-    effect: 'Effects',
-    utility: 'Utility',
-    output: 'Output',
-    other: 'Other'
-};
+export { CATEGORY_ORDER, CATEGORY_LABELS } from './module-categories.js';

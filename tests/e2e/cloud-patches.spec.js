@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openTestPatch } from './patch-library-helpers.js';
+import { siteOrigin } from '../../server/sitemaps.js';
 
 const origin = 'http://127.0.0.1:4176';
 async function signedInPage(browser, identity) {
@@ -10,6 +11,28 @@ async function signedInPage(browser, identity) {
     return { context, page };
 }
 const entry = (page, name) => page.locator('.patch-entry').filter({ has: page.getByRole('heading', { name, exact: true }) });
+
+test('returns real HTML status codes for broken catalogue and saved rack links', async ({ browser }) => {
+    const reader = await browser.newContext({ baseURL: origin, javaScriptEnabled: false });
+    try {
+        const page = await reader.newPage();
+        const cursor = await page.goto('/patches?cursor=invalid-link');
+        expect(cursor.status()).toBe(400);
+        await expect(page.getByText('This page link is no longer valid.', { exact: false })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Browse public patches' })).toHaveAttribute('href', '/patches');
+
+        const saved = await page.goto('/patches/00000000000000000000000000');
+        expect(saved.status()).toBe(404);
+        await expect(page.getByText('Patch unavailable. Sign in if it belongs to you.')).toBeVisible();
+        await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content', 'noindex,nofollow');
+        await expect(page.locator('head link[rel="canonical"]')).toHaveCount(0);
+        const malformed = await page.goto('/patches/bad');
+        expect(malformed.status()).toBe(404);
+        await expect(page.getByRole('heading', { name: 'Patch not found' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Browse public patches' })).toHaveAttribute('href', '/patches');
+        await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content', 'noindex,nofollow');
+    } finally { await reader.close(); }
+});
 
 test('two users publish, like, fork, resave and revoke public image access', async ({ browser }, testInfo) => {
     test.setTimeout(90000);
@@ -56,6 +79,22 @@ test('two users publish, like, fork, resave and revoke public image access', asy
         const html = await (await anonymous.request.get(`${origin}/patches/${original.id}`)).text();
         expect(html).toContain('name="twitter:card" content="summary_large_image"');
         expect(html).toContain('property="og:image"'); expect(html).not.toContain('fixture-alice');
+        const sitemapLink = `<loc>${siteOrigin}/patches/${original.id}</loc>`;
+        expect(await (await anonymous.request.get(`${origin}/sitemap-patches.xml`)).text()).toContain(sitemapLink);
+        const reader = await browser.newContext({ baseURL: origin, javaScriptEnabled: false });
+        try {
+            const listing = await reader.newPage();
+            await listing.goto('/patches');
+            await expect(listing.getByRole('heading', { name: 'Public patches', exact: true })).toBeVisible();
+            const link = listing.getByRole('link', { name, exact: true });
+            await expect(link).toHaveAttribute('href', `/patches/${original.id}`);
+            await link.click();
+            await expect(listing.getByRole('heading', { name, exact: true })).toBeVisible();
+            await expect(listing.getByText('A rack-only sharing test.', { exact: true })).toBeVisible();
+            await expect(listing.locator('link[rel="canonical"]')).toHaveAttribute('href', `${siteOrigin}/patches/${original.id}`);
+        } finally {
+            await reader.close();
+        }
         const image = await anonymous.request.get(`${origin}${publicRecord.images.social}`);
         expect(image.status()).toBe(200); expect(image.headers()['cache-control']).toContain('must-revalidate');
         expect(image.headers()['vercel-cdn-cache-control']).toBe('no-store');
@@ -103,6 +142,11 @@ test('two users publish, like, fork, resave and revoke public image access', asy
         expect((await anonymous.request.get(`${origin}/api/patches/${original.id}`)).status()).toBe(404);
         const privatePage = await anonymous.request.get(`${origin}/patches/${original.id}`);
         expect(privatePage.status()).toBe(404); expect(await privatePage.text()).not.toContain(name);
+        const ownerHtml = await alice.page.request.get(`${origin}/patches/${original.id}`);
+        expect(ownerHtml.status()).toBe(404);
+        expect(await ownerHtml.text()).not.toContain(name);
+        expect(await ownerHtml.text()).toContain('noindex,nofollow');
+        expect(await (await anonymous.request.get(`${origin}/sitemap-patches.xml`)).text()).not.toContain(sitemapLink);
         expect((await anonymous.request.get(`${origin}${publishedFork.images.social}`)).status()).toBe(200);
         expect((await anonymous.request.get(`${origin}/api/patches/${forkId}`)).status()).toBe(200);
         expect(errors).toEqual([]);

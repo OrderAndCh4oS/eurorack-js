@@ -347,3 +347,15 @@ export const MODULE_DEMOS = [
     { id: "tgate", title: "Transient gate", patch: "Test - Transient Gate", intro: "Key a gate from a separate trigger, sharpen the attack and set how far the tail falls." },
     { id: "strip", title: "Console channel strip", patch: "Test - Console Strip", intro: "Drive the mic preamp and sweep the bell EQ to remove boxiness or bring the attack forward." },
 ];
+
+// Shared racks have an entry for each guide. Keep existing catalogue keys so a
+// player's saved search or page cursor works in the rendered and live library.
+export function buildDemoEntries(patches) {
+    return Object.values(patches).flatMap(patch => {
+        const guides = MODULE_DEMOS.filter(guide => guide.patch === patch.name);
+        const record = { ...patch, source: 'test', key: patch.name };
+        return guides.length ? guides.map((guide, index) => ({
+            ...record, guide, catalogueKey: index ? guide.id : patch.catalogueKey || patch.name
+        })) : [record];
+    });
+}

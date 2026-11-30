@@ -227,7 +227,9 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
                 return { id: user.id, name };
             });
         },
-        async get(patchId, user) { return store.transaction(async tx => project(tx, accessible(await tx.getPatch(id(patchId)), user), user)); },
+        async get(patchId, user, { includeState = true } = {}) {
+            return store.transaction(async tx => project(tx, accessible(await tx.getPatch(id(patchId)), user), user, includeState));
+        },
         async list({ user, publicOnly = false, query, before, sort = 'newest', period = 'all', limit = LIMITS.pageSize }) {
             if (!publicOnly) signedIn(user);
             assert(Number.isInteger(limit) && limit > 0 && limit <= 50, 'Page size must be between 1 and 50.');

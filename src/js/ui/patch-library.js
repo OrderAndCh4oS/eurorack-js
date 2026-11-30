@@ -1,10 +1,11 @@
 import { TEST_PATCHES } from '../config/test-patches.js';
-import { MODULE_DEMOS } from '../config/module-demos.js';
+import { buildDemoEntries, MODULE_DEMOS } from '../config/module-demos.js';
 import { CATEGORY_LABELS, CATEGORY_ORDER } from '../rack/module-manifest.js';
 import { RackState } from '../app/rack-state.js';
 import { CloudClient, newRequestId, parsePatchLocation, savedPatchUrl, rackPatchUrl, uploadThemedPreview } from '../patches/cloud-client.js';
 import { LocalPatchStore } from '../patches/local-patch-store.js';
 import { parseCatalogueLocation, catalogueUrl, paginateLocalPatches } from '../patches/catalogue-state.js';
+import { patchHead, catalogueHead } from '../patches/page-metadata.js';
 import { ContentViews, contentView } from './content-views.js';
 import { openProfileDialog } from './profile-dialog.js';
 import { chooseSignIn, emailSentNotice } from './sign-in-dialog.js';
@@ -17,15 +18,7 @@ export function testPatchAt(location) {
     return Object.hasOwn(TEST_PATCHES, name) ? TEST_PATCHES[name] : null;
 }
 
-// Keep the original test keys as cursor anchors and demo identities. A shared
-// patch can now teach more than one module, each with its own directory entry.
-const demoEntries = Object.values(TEST_PATCHES).flatMap(patch => {
-    const guides = MODULE_DEMOS.filter(guide => guide.patch === patch.name);
-    const record = { ...patch, source: 'test', key: patch.name };
-    return guides.length ? guides.map((guide, index) => ({
-        ...record, guide, catalogueKey: index ? guide.id : patch.catalogueKey || patch.name
-    })) : [record];
-});
+const demoEntries = buildDemoEntries(TEST_PATCHES);
 const LIBRARY_VIEWS = {
     mine: ['My patches', 'Saved in this browser or your account.'],
     public: ['Public patches', 'Shared patches to play and copy.'],
@@ -51,6 +44,7 @@ export class PatchLibrary {
         this.sort = 'newest'; this.period = 'all'; this.cursor = null; this.localCursor = null;
         this.listPages = { public: {}, account: {} }; this.listLoading = {}; this.listErrors = {};
         this.catalogueLocations = {};
+        this.siteOrigin = this.document.head.querySelector('meta[name="application-origin"]')?.content || this.window.location.origin;
         this.content = new ContentViews({ document: this.document, surface: this.document.getElementById('contentView') });
         this.contentLocation = null;
         // Startup already loads this URL. History may revisit the same location
@@ -61,21 +55,33 @@ export class PatchLibrary {
     init() {
         this.surface = this.document.getElementById('patchLibrary');
         if (!this.surface) return this;
+        const history = this.window.history;
+        this.historyIndex = history.state?.rackHistoryIndex ?? 0;
+        if (history.state?.rackHistoryIndex === undefined) history.replaceState({ ...history.state, rackHistoryIndex: this.historyIndex }, '');
+        // The server can describe a saved patch before this browser has opened it.
+        if (this.surface.dataset.serverPatch) this.rackLocation = new URL('/', this.window.location.origin).href;
+        if (this.surface.dataset.serverCatalogue) {
+            const state = parseCatalogueLocation(this.window.location);
+            if (state?.view === this.surface.dataset.serverCatalogue) this.serverCatalogueLocation = catalogueUrl(state, this.window.location.origin);
+        }
         this.document.addEventListener('theme-mode-change', () => { if (LIBRARY_VIEWS[this.view]) this.render(); });
         const strip = this.document.querySelector('.patch-nav-strip');
         if (strip && this.window.ResizeObserver) new this.window.ResizeObserver(() => this.revealActiveTab()).observe(strip);
-        this.document.querySelectorAll('[data-patch-view]').forEach(button => button.addEventListener('click', () => this.navigate(button.dataset.patchView)));
         this.document.getElementById('newPatch')?.addEventListener('click', () => this.run(() => this.newPatch()));
         this.document.addEventListener('click', event => {
             const link = event.target.closest('a[href]');
             if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target || link.hasAttribute('download')) return;
             const url = new URL(link.href, this.window.location.href);
             if (url.origin !== this.window.location.origin) return;
+            if (link.dataset.patchView) {
+                event.preventDefault(); this.navigate(link.dataset.patchView); return;
+            }
             if (contentView(url)) {
                 event.preventDefault(); this.openContent(url); return;
             }
             const fromContent = contentView(this.window.location) && link.closest('#contentView');
-            if (!fromContent && !link.closest('#playerPatchChoices')) return;
+            if (!fromContent && !link.closest('#playerPatchChoices, #patchLibrary')) return;
+            if (!this.config.enabled && this.surface.dataset.serverCatalogue === 'public' && link.closest('#patchLibrary')) return;
             if (url.pathname === '/' && !url.hash && !url.search) {
                 event.preventDefault(); this.navigate('rack');
             } else if (parseCatalogueLocation(url)) {
@@ -85,6 +91,9 @@ export class PatchLibrary {
                 // preserving the live rack until unsaved changes are resolved.
                 event.preventDefault();
                 void this.run(() => this.openIntroductionDemo());
+            } else if (url.pathname.startsWith('/patches/') && !url.search && !url.hash) {
+                event.preventDefault();
+                void this.run(() => this.open(parsePatchLocation('', url.pathname)));
             } else {
                 const patch = testPatchAt(url);
                 if (patch) {
@@ -92,6 +101,16 @@ export class PatchLibrary {
                     void this.run(() => this.open({ ...patch, source: 'test', key: patch.name }));
                 }
             }
+        });
+        this.content.surface?.addEventListener('submit', event => {
+            const form = event.target;
+            if (event.defaultPrevented || form.method !== 'get' || form.target) return;
+            const url = new URL(form.action);
+            if (url.origin !== this.window.location.origin || !parseCatalogueLocation(url)) return;
+            event.preventDefault();
+            url.search = new URLSearchParams(new this.window.FormData(form)).toString();
+            this.writeLocation(url.href);
+            this.applyCatalogueLocation();
         });
         this.document.getElementById('savePatch')?.addEventListener('click', () => { void this.openSave(); });
         this.document.getElementById('savePatchCopy')?.addEventListener('click', () => { void this.openSave({ copy: true }); });
@@ -106,12 +125,20 @@ export class PatchLibrary {
         this.document.getElementById('patchProfile')?.addEventListener('click', () => this.run(() => this.openProfile()));
         for (const event of ['input', 'change', 'pointerup', 'keyup']) this.document.addEventListener(event, () => queueMicrotask(() => this.updateActiveLabel()));
         const locationChanged = () => {
+            const previousIndex = this.historyIndex;
+            this.historyIndex = history.state?.rackHistoryIndex;
             if (this.handledLocation === this.window.location.href) return;
             const destination = this.window.location.href;
             const previous = this.view === 'rack' ? this.rackLocation : ['docs', 'introduction'].includes(this.view) ? this.contentLocation : this.catalogueLocations[this.view];
             this.handledLocation = destination;
             void this.run(() => this.loadLocation()).then(loaded => {
-                if (!loaded && previous && this.window.location.href === destination) this.writeLocation(previous, 'replace');
+                if (loaded || !previous || this.window.location.href !== destination) return;
+                // A cancelled Back/Forward must leave both entries available for a later visit.
+                const delta = previousIndex - this.historyIndex;
+                if (Number.isInteger(delta) && delta !== 0) {
+                    this.handledLocation = previous;
+                    history.go(delta);
+                } else this.writeLocation(previous, 'replace');
             });
         };
         this.window.addEventListener('hashchange', locationChanged);
@@ -193,6 +220,7 @@ export class PatchLibrary {
             // saved revision must still detect concurrent patch edits.
             this.active = { ...active, authorName: record.authorName, provenance: { ...active.provenance,
                 originalCreatorName: record.provenance?.originalCreatorName, parentCreatorName: record.provenance?.parentCreatorName } };
+            if (this.view === 'rack') this.updatePageMetadata();
         }));
         if (this.view === 'public' || this.view === 'mine') requests.push(this.fetchList(this.view === 'public', this.cursor, { preservePreviews: true }));
         await Promise.allSettled(requests);
@@ -203,14 +231,29 @@ export class PatchLibrary {
         this.active = record; this.baseline = baseline;
         const input = this.document.getElementById('patchName'); if (input && record?.name) input.value = record.name;
         this.updateActiveLabel();
+        if (this.view === 'rack') this.updatePageMetadata();
+    }
+    updatePageMetadata() {
+        if (LIBRARY_VIEWS[this.view]) {
+            this.content.setRackMetadata(catalogueHead(this.catalogueState(), this.siteOrigin));
+            return;
+        }
+        const path = new URL(this.rackLocation).pathname;
+        if (path.startsWith('/patches/')) {
+            const id = path.split('/')[2];
+            const record = this.active?.source === 'cloud' && this.active.id === id ? this.active : null;
+            this.content.setRackMetadata(patchHead(record, this.siteOrigin, id));
+        } else this.content.setRackMetadata();
     }
     updateDocumentTitle() {
+        if (this.view === 'rack' && this.surface?.dataset.serverPatch && !this.active) return;
         if (['docs', 'introduction'].includes(this.view)) {
             this.document.title = this.content.title || `${this.view === 'docs' ? 'Docs' : 'Introduction'} · Eurorack`;
             return;
         }
-        const name = this.view === 'rack' ? this.app.getCurrentPatchName() : LIBRARY_VIEWS[this.view][0];
-        const title = `${name} · Eurorack`;
+        const name = this.view === 'rack' ? this.app.getCurrentPatchName('') : LIBRARY_VIEWS[this.view][0];
+        const isEmptyRack = this.view === 'rack' && !name && !this.active && this.app.state?.modules.size === 0;
+        const title = isEmptyRack && this.content.homeTitle ? this.content.homeTitle : `${name || 'Untitled'} · Eurorack`;
         if (this.document.title !== title) this.document.title = title;
     }
     updateActiveLabel() {
@@ -239,12 +282,18 @@ export class PatchLibrary {
         return { view: this.view, query: this.query, category: this.category, sort: this.sort, period: this.period, cursor: this.cursor, localCursor: this.localCursor };
     }
     writeLocation(url, mode = 'push') {
-        if (this.window.location.href !== url) this.window.history[mode === 'replace' ? 'replaceState' : 'pushState'](null, '', url);
+        const history = this.window.history;
+        if (this.window.location.href !== url) {
+            const index = history.state?.rackHistoryIndex ?? 0;
+            if (mode === 'replace') history.replaceState({ ...history.state, rackHistoryIndex: index }, '', url);
+            else history.pushState({ rackHistoryIndex: index + 1 }, '', url);
+        }
         this.handledLocation = this.window.location.href;
+        this.historyIndex = history.state?.rackHistoryIndex;
     }
     navigate(view) {
-        if (view === this.view) return;
-        if (this.view === 'rack') this.rackLocation = this.window.location.href;
+        if (view === this.view && !this.surface.dataset.serverPatch) return;
+        if (this.view === 'rack' && !this.surface.dataset.serverPatch) this.rackLocation = this.window.location.href;
         if (view === 'rack') {
             this.loadGeneration++;
             this.writeLocation(this.rackLocation); this.show('rack'); return;
@@ -253,7 +302,7 @@ export class PatchLibrary {
         this.applyCatalogueLocation();
     }
     openContent(url) {
-        if (this.view === 'rack') this.rackLocation = this.window.location.href;
+        if (this.view === 'rack' && !this.surface.dataset.serverPatch) this.rackLocation = this.window.location.href;
         this.writeLocation(url.href);
         this.applyContentLocation();
     }
@@ -290,7 +339,11 @@ export class PatchLibrary {
         this.listAbort?.abort();
         if (LIBRARY_VIEWS[view]) this.lastCatalogueView = view;
         const isContent = view === 'docs' || view === 'introduction';
-        if (!isContent) this.content.hide();
+        if (!isContent) {
+            this.content.hide();
+            this.updatePageMetadata();
+        }
+        delete this.surface.dataset.serverPatch;
         this.updateDocumentTitle();
         this.document.body.classList.toggle('patch-library-open', view !== 'rack');
         const rack = this.document.getElementById('rackView') || this.document.querySelector('.app-container');
@@ -299,6 +352,8 @@ export class PatchLibrary {
         this.surface.hidden = view === 'rack' || isContent;
         this.document.querySelectorAll('[data-patch-view], [data-content-view]').forEach(button => {
             if ((button.dataset.patchView || button.dataset.contentView) === view) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+            const href = button.dataset.patchView === 'rack' ? this.rackLocation : this.catalogueLocations[button.dataset.patchView];
+            if (href) button.href = href;
         });
         this.revealActiveTab();
         if (isContent) { void this.content.show(this.window.location); return; }
@@ -312,6 +367,18 @@ export class PatchLibrary {
     }
     render({ preserveFocus = true, previewImages } = {}) {
         if (!this.surface || !LIBRARY_VIEWS[this.view]) return;
+        if (this.serverCatalogueLocation === this.window.location.href && this.surface.dataset.serverCatalogue === this.view) {
+            // The server form can already be in use while the instrument is starting.
+            const query = this.surface.querySelector('input[name="q"]');
+            if (query && query.value !== query.defaultValue) this.searchDraft = query.value;
+            preserveFocus = true;
+            if (this.view === 'public' && (this.cloudLoading || this.listLoading.public || this.listErrors.public || !this.config.enabled)) {
+                this.surface.setAttribute('aria-busy', String(!!(this.cloudLoading || this.listLoading.public)));
+                return;
+            }
+        }
+        this.serverCatalogueLocation = null;
+        delete this.surface.dataset.serverCatalogue;
         const focused = preserveFocus && this.surface.contains(this.document.activeElement) ? this.document.activeElement : null;
         const focusName = ['q', 'category', 'sort', 'period'].includes(focused?.name) ? focused.name : null;
         const searchDraft = focusName === 'q' ? { value: focused.value, start: focused.selectionStart, end: focused.selectionEnd } : null;
@@ -427,11 +494,13 @@ export class PatchLibrary {
         const card = element(this.document, 'article', undefined, 'patch-entry'); card.dataset.patchName = record.name; card.dataset.patchSource = record.source; if (record.id) card.dataset.patchId = record.id;
         if (record.guide) card.dataset.moduleGuide = record.guide.id;
         if (record.visibility) card.dataset.patchVisibility = record.visibility;
-        const frame = element(this.document, record.guide ? 'a' : 'div', undefined, 'patch-preview-frame');
-        if (record.guide) {
-            frame.href = `/docs/modules/${record.guide.id}`;
-            frame.setAttribute('aria-label', `Read the ${record.guide.title} guide`);
-            frame.tabIndex = -1; // The title below is the keyboard link to the same guide.
+        const href = record.guide ? `/docs/modules/${record.guide.id}`
+            : record.source === 'cloud' && record.visibility === 'public' ? `/patches/${encodeURIComponent(record.id)}` : null;
+        const frame = element(this.document, href ? 'a' : 'div', undefined, 'patch-preview-frame');
+        if (href) {
+            frame.href = href;
+            frame.setAttribute('aria-label', record.guide ? `Read the ${record.guide.title} guide` : `Open ${record.name} in rack`);
+            frame.tabIndex = -1; // The title is the keyboard link to the same destination.
         }
         frame.append(element(this.document, 'span', 'Rack preview', 'patch-preview-placeholder'));
         if (record.images?.thumbnail) this.showCloudPreview(frame, record, previewImages?.get(record.id));
@@ -441,10 +510,10 @@ export class PatchLibrary {
         const category = record.guide && this.app.host.registry?.get(record.guide.id)?.category;
         meta.append(element(this.document, 'span', CATEGORY_LABELS[category] || sourceLabel(record)), element(this.document, 'span', `${record.moduleCount ?? record.state?.modules?.length ?? 0} modules`));
         const title = element(this.document, 'h3');
-        if (record.guide) {
-            const guideLink = element(this.document, 'a', record.guide.title);
-            guideLink.href = frame.href;
-            title.append(guideLink);
+        if (href) {
+            const link = element(this.document, 'a', record.guide?.title || record.name);
+            link.href = href;
+            title.append(link);
         } else title.textContent = record.name;
         caption.append(meta, title);
         if (record.authorName) caption.append(element(this.document, 'p', `${record.canEdit ? 'By you' : `By ${record.authorName}`}`));
@@ -642,7 +711,13 @@ export class PatchLibrary {
         const loaded = record.source === 'cloud' ? { ...await this.cloud.get(record.id), source: 'cloud' } : record;
         if (request !== this.loadGeneration || account !== this.accountGeneration) return false;
         const success = await this.replaceState(loaded.state, loaded);
-        if (success && updateLocation) this.setLocation(loaded.source === 'cloud' ? loaded.id : null, history);
+        if (success && updateLocation) {
+            if (loaded.source === 'test' || loaded.source === 'demo') {
+                const url = new URL('/', this.window.location.origin);
+                url.searchParams.set(loaded.source, loaded.key || loaded.name);
+                this.setRackLocation(url.href, history);
+            } else this.setLocation(loaded.source === 'cloud' ? loaded.id : null, history);
+        }
         return success;
     }
     setLocation(id, history = 'replace') {
@@ -651,7 +726,12 @@ export class PatchLibrary {
     }
     setRackLocation(url, history = 'replace') {
         this.rackLocation = url;
-        if (this.view === 'rack') this.writeLocation(url, history);
+        const tab = this.document.querySelector('a[data-patch-view="rack"]');
+        if (tab) tab.href = url;
+        if (this.view === 'rack') {
+            this.writeLocation(url, history);
+            this.updatePageMetadata();
+        }
     }
     async openIntroductionDemo(options = {}) {
         const request = ++this.loadGeneration;
@@ -663,10 +743,10 @@ export class PatchLibrary {
         if (this.applyContentLocation()) return true;
         if (this.applyCatalogueLocation()) return true;
         const href = this.window.location.href;
+        if (href === this.rackLocation && this.view !== 'rack') { this.loadGeneration++; this.show('rack'); return true; }
         if (isIntroductionDemoLocation(this.window.location)) return this.openIntroductionDemo({ history: 'replace' });
         const testPatch = testPatchAt(this.window.location);
         if (testPatch) return this.open({ ...testPatch, source: 'test', key: testPatch.name }, { history: 'replace' });
-        if (href === this.rackLocation && this.view !== 'rack') { this.loadGeneration++; this.show('rack'); return true; }
         const location = parsePatchLocation(this.window.location.hash, this.window.location.pathname);
         if (location?.source === 'cloud') {
             await this.ready;
@@ -885,6 +965,7 @@ export class PatchLibrary {
         await this.app.loadPatchState(draft.state, { managed: true });
         this.setActive(draft.active?.source === 'cloud' ? null : draft.active, draft.baseline);
         const name = this.document.getElementById('patchName'); if (name) name.value = draft.name;
+        if (this.view === 'rack' && this.surface.dataset.serverPatch) this.show('rack');
         this.updateDocumentTitle();
         this.window.sessionStorage.removeItem(DRAFT_KEY);
         this.notice('Rack restored.');

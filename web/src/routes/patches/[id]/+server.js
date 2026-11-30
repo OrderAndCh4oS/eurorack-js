@@ -1,0 +1,29 @@
+import { render } from 'svelte/server';
+import { patchHtml } from '../../../../../server/html.js';
+import { patchHead } from '../../../../../src/js/patches/page-metadata.js';
+import { publicRead, patchResponse, rackResponse } from '../../../lib/server/patches.js';
+import PatchSummary from './PatchSummary.svelte';
+
+export async function GET({ url, params, request, locals }) {
+    if (!/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(params.id)) {
+        return patchResponse(`<!doctype html><html lang="en"><head><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+            <title>Patch not found · Eurorack</title><link rel="stylesheet" href="/industrial-theme.css">
+            <link rel="stylesheet" href="/patch-library.css"></head><body class="theme-industrial theme-light skin-factory">
+            <main class="patch-library"><header class="patch-library-header"><div><h1>Patch not found</h1>
+            <p class="patch-library-intro">This link does not identify a saved rack.</p>
+            <p><a href="/patches">Browse public patches</a></p></div></header></main></body></html>`, 404, true);
+    }
+    const response = await publicRead(locals, '/api/patches/' + params.id + '?view=summary', request.signal);
+    const record = response.ok ? await response.json() : null;
+    const patch = record?.visibility === 'public' ? record : null;
+    const status = patch ? 200 : response.ok || response.status === 404 ? 404 : 503;
+    if (url.searchParams.get('view') === 'details') {
+        return patchResponse(patchHtml(patch, locals.siteOrigin, params.id, status), status, true);
+    }
+    const { body } = render(PatchSummary, { props: { patch, status } });
+    return rackResponse(await locals.rackShell(), {
+        head: patchHead(patch, locals.siteOrigin, params.id), body, origin: locals.siteOrigin,
+        patchId: params.id, status
+    });
+}

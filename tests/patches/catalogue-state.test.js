@@ -6,6 +6,15 @@ const names = page => page.patches.map(patch => patch.key);
 const fixture = (key, created = '2026-11-14T10:00:00.000Z', extra = {}) => ({ key, name: key, created, ...extra });
 
 describe('catalogue URLs', () => {
+    it('links the default demo directory from both old and new URLs and keeps guide pages separate', () => {
+        for (const path of ['/patches?view=tests', '/patches/modules']) {
+            const state = parseCatalogueLocation(new URL(path, origin));
+            expect(state.view).toBe('tests');
+            expect(catalogueUrl(state, origin)).toBe(`${origin}/patches/modules`);
+            expect(catalogueUrl({ ...state, category: 'effect' }, origin)).toBe(`${origin}/patches?view=tests&category=effect`);
+        }
+        expect(parseCatalogueLocation(new URL('/docs/modules', origin))).toBeNull();
+    });
     it('round-trips public search, popular period and opaque page cursor', () => {
         const state = { view: 'public', query: 'plucks & bells', sort: 'popular', period: 'week', cursor: 'cursor+/=', localCursor: null };
         const url = catalogueUrl(state, origin);

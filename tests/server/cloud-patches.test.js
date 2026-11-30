@@ -381,6 +381,10 @@ describe('publication, previews and social pages', () => {
     it('serves the saved rack editor at its canonical path without exposing private metadata', async () => {
         const patch = await published();
         const path = `/patches/${patch.id}`;
+        const summary = await (await request('/api' + path + '?view=summary')).json();
+        expect(summary).toMatchObject({ id: patch.id, visibility: 'public', name: patch.name, images: patch.images });
+        expect(summary).not.toHaveProperty('state');
+        expect(summary).not.toHaveProperty('stateHash');
         const response = await request(path);
         expect(response.status).toBe(200);
         const html = await response.text();
@@ -395,6 +399,7 @@ describe('publication, previews and social pages', () => {
         expect(details).toContain('id="patch-detail"');
         expect(details).toContain(`href="${path}">Open in rack`);
         await service.setVisibility(alice, patch.id, { expectedRevision: 1, visibility: 'private' });
+        expect((await request('/api' + path + '?view=summary')).status).toBe(404);
         const privateHtml = await (await request(path, { user: 'alice' })).text();
         expect(privateHtml).toContain('id="rackView"');
         expect(privateHtml).toContain('name="robots" content="noindex,nofollow"');

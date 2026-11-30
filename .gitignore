@@ -9,3 +9,5 @@ dist/
 .env*
 !.env.example
 .vercel
+web/.svelte-kit/
+web/.generated/

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DOCS_PAGES, readSocialCards, renderDocPage, renderIntroduction, renderMarkdown, renderRackHome, resolveDocumentLink } from '../scripts/build-docs.mjs';
+import { DOCS_PAGES, prepareGuide, readSocialCards, renderIntroduction, renderMarkdown, renderRackHome, resolveDocumentLink } from '../scripts/build-docs.mjs';
 import sharp from 'sharp';
 
 let socialCards;
@@ -34,17 +34,19 @@ describe('published Markdown documentation', () => {
     });
     for (const entry of DOCS_PAGES) {
         it(`renders ${entry.path} with navigable headings and metadata`, async () => {
-            const html = renderDocPage(entry, await readFile(entry.source, 'utf8'), { socialCard: socialCards[entry.path] });
-            const page = new DOMParser().parseFromString(html, 'text/html');
+            const guide = prepareGuide(entry, await readFile(entry.source, 'utf8'), socialCards[entry.path]);
+            const page = new DOMParser().parseFromString(`<head>${guide.head}</head><body>${guide.intro}${guide.html}</body>`, 'text/html');
             expectSocialCard(page, socialCards[entry.path]);
-            expect(page.querySelectorAll('h1')).toHaveLength(1);
+            // The Svelte article owns the H1. Its Markdown body begins below it.
+            expect(page.querySelectorAll('h1')).toHaveLength(0);
+            expect(guide.title).toBe(entry.title);
             expect(page.title).toBe(`${entry.title} · Eurorack`);
-            expect(page.querySelector('main[data-content-page]').dataset.pageTitle).toBe(page.title);
             expect(page.querySelector('link[rel="canonical"]').href).toBe(`https://eurorackjs.orderandchaos.xyz${entry.path}`);
+            for (const heading of guide.headings) expect(page.getElementById(heading.id)).not.toBeNull();
             for (const anchor of page.querySelectorAll('a[href^="#"]')) {
                 expect(page.getElementById(decodeURIComponent(anchor.hash.slice(1))), anchor.outerHTML).not.toBeNull();
             }
-            expect(page.querySelector('a[href$=".md"]')?.href).toMatch(/^https:\/\/github.com\//);
+            expect(guide.sourceUrl).toBe('https://github.com/OrderAndCh4oS/eurorack-js/blob/main/' + entry.source);
         });
     }
     it('includes the rack and its own share metadata in the homepage HTML', async () => {

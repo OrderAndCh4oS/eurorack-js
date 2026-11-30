@@ -6,12 +6,11 @@ const PAGE_METADATA = [
     'meta[name^="twitter:"]', 'meta[property^="twitter:"]'
 ].join(',');
 
-function readMetadata(document) {
-    return [...document.head.querySelectorAll(PAGE_METADATA)].map(node => node.cloneNode(true));
+function readMetadata(root) {
+    return [...root.querySelectorAll(PAGE_METADATA)].map(node => node.cloneNode(true));
 }
 
 export function contentView(location) {
-    if (/^\/docs\/modules\/?$/.test(location.pathname)) return null;
     if (/^\/docs(?:\/(?:modules\/)?[a-z0-9-]+)?\/?$/.test(location.pathname)) return 'docs';
     if (/^\/introduction\/?$/.test(location.pathname)) return 'introduction';
     return null;
@@ -26,6 +25,9 @@ export class ContentViews {
         this.pages = new Map();
         this.title = null;
         this.rackMetadata = null;
+        const home = document.getElementById('rackHomeMetadata')?.content;
+        this.homeMetadata = home ? readMetadata(home) : this.window.location.pathname === '/' ? readMetadata(document.head) : [];
+        this.homeTitle = home?.querySelector('title')?.textContent || (this.window.location.pathname === '/' ? document.title : '');
     }
     hide() {
         this.request?.abort();
@@ -41,8 +43,17 @@ export class ContentViews {
         this.document.head.querySelectorAll(PAGE_METADATA).forEach(node => node.remove());
         this.document.head.append(...metadata.map(node => this.document.importNode(node, true)));
     }
+    setRackMetadata(html) {
+        if (html === undefined) {
+            this.replaceMetadata(this.homeMetadata);
+            return;
+        }
+        const template = this.document.createElement('template');
+        template.innerHTML = html;
+        this.replaceMetadata(readMetadata(template.content));
+    }
     applyMetadata(metadata) {
-        if (this.rackMetadata === null) this.rackMetadata = readMetadata(this.document);
+        if (this.rackMetadata === null) this.rackMetadata = readMetadata(this.document.head);
         this.replaceMetadata(metadata);
     }
     async show(location) {
@@ -76,7 +87,7 @@ export class ContentViews {
                 const html = new this.window.DOMParser().parseFromString(await response.text(), 'text/html');
                 const content = html.querySelector('main[data-content-page]');
                 if (!content) throw new Error('Page unavailable');
-                page = { content, title: html.title || content.dataset.pageTitle, metadata: readMetadata(html) };
+                page = { content, title: html.title || content.dataset.pageTitle, metadata: readMetadata(html.head) };
                 this.pages.set(url.pathname, page);
             }
             if (request.signal.aborted || this.request !== request) return;

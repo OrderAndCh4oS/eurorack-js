@@ -197,6 +197,7 @@ export async function renderIntroduction(root, socialCard) {
     const replacements = {
         '<!-- SITE_NAVIGATION -->': renderSiteNavigation('/introduction'),
         '<!-- INTRODUCTION_PREVIEW -->': image,
+        '{{INTRODUCTION_IMAGE_RATIO}}': String(ratio),
         '<!-- SOCIAL_IMAGE_TAGS -->': renderSocialImageTags(socialCard),
         '{{INTRODUCTION_DEMO_NAME}}': escapeHtml(introductionDemo.name),
         '{{INTRODUCTION_DEMO_DESCRIPTION}}': escapeHtml(introductionDemo.description),

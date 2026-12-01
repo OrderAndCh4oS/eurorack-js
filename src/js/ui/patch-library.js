@@ -529,7 +529,8 @@ export class PatchLibrary {
         const section = this.section(title, this[`${list}Patches`], error ? 'Could not load patches. Try again.' : loading ? 'Loading patches…' : empty, this.listPages[list], 'cursor', previewImages);
         const status = element(this.document, 'p', this.previewStatus || '', 'patch-preview-status');
         status.setAttribute('role', 'status'); status.hidden = !this.previewStatus;
-        section.querySelector('h2').after(status);
+        // Repair progress is announced without moving the gallery readers are browsing.
+        section.append(status);
         if (error) {
             if (this[`${list}Patches`].length) {
                 const stale = element(this.document, 'p', list === 'public' ? 'Showing the saved public list. Could not refresh patches.' : 'Showing your saved list. Could not refresh patches.');

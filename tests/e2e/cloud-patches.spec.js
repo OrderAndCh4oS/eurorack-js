@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openTestPatch } from './patch-library-helpers.js';
-import { siteOrigin } from '../../server/sitemaps.js';
+import { siteOrigin } from '../../server/rendering/sitemaps.js';
 
 const origin = 'http://127.0.0.1:4176';
 async function signedInPage(browser, identity) {

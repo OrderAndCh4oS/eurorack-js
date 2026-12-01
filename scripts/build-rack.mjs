@@ -3,7 +3,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { rackModulePreloadTag } from '../server/rack-assets.js';
+import { rackModulePreloadTag } from '../server/rendering/rack-assets.js';
 
 async function bundle(root, out, name, entries, options = {}) {
     const result = await build({

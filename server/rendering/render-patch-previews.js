@@ -13,7 +13,7 @@ async function serveRendererFile(route) {
     if (url.origin !== origin) return route.abort();
     const path = url.pathname;
     if (!rendererFiles.has(path) && !/^\/js\/(?:[\w-]+\/)*[\w-]+\.js$/.test(path)) return route.abort();
-    const body = await readFile(new URL(`../src${path}`, import.meta.url));
+    const body = await readFile(new URL(`../../src${path}`, import.meta.url));
     return route.fulfill({ contentType: types[path.split('.').at(-1)], body });
 }
 

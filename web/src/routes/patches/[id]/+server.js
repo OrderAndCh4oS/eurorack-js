@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
-import { patchHtml } from '../../../../../server/html.js';
-import { rackModulePreloadTag } from '../../../../../server/rack-assets.js';
+import { patchHtml } from '../../../../../server/rendering/html.js';
+import { rackModulePreloadTag } from '../../../../../server/rendering/rack-assets.js';
 import { patchHead } from '../../../../../src/js/patches/page-metadata.js';
 import { publicRead, patchResponse, rackResponse } from '../../../lib/server/patches.js';
 import PatchSummary from './PatchSummary.svelte';

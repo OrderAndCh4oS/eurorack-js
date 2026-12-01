@@ -58,6 +58,6 @@ describe('build-time static page manifest', () => {
             expect(rule.headers.some(header => header.key === 'Vercel-CDN-Cache-Control')).toBe(true);
         }
         expect(config.headers.find(rule => rule.source === '/patches/modules').missing.map(item => item.key)).toEqual(['q', 'category', 'cursor']);
-        expect(config.rewrites.find(rule => rule.source === '/patches' && !rule.has)?.destination).toBe('/api?__path=/patches');
+        expect(config.rewrites.find(rule => rule.source === '/patches' && !rule.has)?.destination).toBe('/api/site?__path=/patches');
     });
 });

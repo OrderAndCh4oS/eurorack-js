@@ -3,8 +3,8 @@ import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { Pool } from 'pg';
 import { ulid } from 'ulid';
-import { MemoryStore } from '../../server/memory-store.js';
-import { PostgresStore } from '../../server/postgres-store.js';
+import { MemoryStore } from '../../server/storage/memory-store.js';
+import { PostgresStore } from '../../server/storage/postgres-store.js';
 
 const ownerId = `image-access-${ulid()}`;
 function fixture() {

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { createImageByteCache } from '../../server/image-byte-cache.js';
+import { createImageByteCache } from '../../server/storage/image-byte-cache.js';
 
 function deferred() {
     let resolve, reject;

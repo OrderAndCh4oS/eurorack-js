@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { playablePatchAt } from '../src/js/patches/playable-demos.js';
 import { playableFile } from './playable-demo-pages.mjs';
-import { isSiteRoute, serveSite } from '../server/site-handler.js';
-import { productionHandler } from '../server/handler.js';
+import { isSiteRoute, serveSite } from '../server/rendering/site-handler.js';
+import { productionHandler } from '../server/handlers/dev-handler.js';
 import { staticPageCacheControl, pageDigest } from './static-page-manifest.mjs';
 
 const port = Number(process.env.PORT || 4176);
@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL('../dist/', import.meta.url));
 const hasPlayablePages = existsSync(resolve(root, 'playable-demos'));
 let handler = productionHandler;
 if (process.env.EURORACK_TEST_BACKEND === '1') {
-    // The test identity provider is never imported by api/index.js or on Vercel.
+    // The test identity provider is never imported by api/* or on Vercel.
     if (process.env.NODE_ENV !== 'test' || process.env.VERCEL) throw new Error('Test backend requires local NODE_ENV=test.');
     const { createTestBackend } = await import('../tests/server/test-backend.js');
     handler = createTestBackend({ baseUrl: origin }).handler;

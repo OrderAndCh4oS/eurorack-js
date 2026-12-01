@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import shell from '../../../.generated/rack-shell.html?raw';
-import { siteOrigin } from '../../../../server/sitemaps.js';
+import { siteOrigin } from '../../../../server/rendering/sitemaps.js';
 import { catalogueHead } from '../../../../src/js/patches/page-metadata.js';
 import { rackHtml } from '../../lib/server/patches.js';
 import Catalogue from '../patches/Catalogue.svelte';

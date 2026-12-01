@@ -1,6 +1,6 @@
 import { compactVerify, createRemoteJWKSet } from 'jose';
 import { z } from 'zod';
-import { assert, HttpError } from './validation.js';
+import { assert, HttpError } from '../services/primitives.js';
 
 const subjects = {
     'sign-in': 'Sign in to Eurorack JS',

@@ -4,15 +4,15 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { createLocalJWKSet } from 'jose';
 import sharp from 'sharp';
 import { ulid } from 'ulid';
-import { authOptions } from '../../server/auth.js';
-import { createHandler } from '../../server/handler.js';
-import { createS3ImageStore } from '../../server/image-store.js';
-import { MemoryStore } from '../../server/memory-store.js';
-import { createNeonEmailHandler } from '../../server/neon-auth-email.js';
-import { neonMagicLink } from '../../server/neon-magic-link.js';
-import { createPatchService } from '../../server/patch-service.js';
-import { PostgresStore } from '../../server/postgres-store.js';
-import { LIMITS } from '../../server/validation.js';
+import { authOptions } from '../../server/auth/better-auth.js';
+import { createHandler } from '../../server/handlers/dev-handler.js';
+import { createS3ImageStore } from '../../server/storage/image-storage.js';
+import { MemoryStore } from '../../server/storage/memory-store.js';
+import { createNeonEmailHandler } from '../../server/auth/neon-auth-email.js';
+import { neonMagicLink } from '../../server/auth/neon-magic-link.js';
+import { createPatchService } from '../../server/services/patch-service.js';
+import { PostgresStore } from '../../server/storage/postgres-store.js';
+import { LIMITS } from '../../server/services/validation.js';
 
 const origin = 'https://rack.example';
 const validState = {

@@ -5,7 +5,7 @@ import { DOCS_PAGES } from '../../scripts/docs-manifest.mjs';
 import { MODULE_DEMOS } from '../../src/js/config/module-demos.js';
 import { TEST_PATCHES } from '../../src/js/config/test-patches.js';
 import socialCards from '../../src/social-cards/manifest.json' with { type: 'json' };
-import { siteOrigin } from '../../server/sitemaps.js';
+import { siteOrigin } from '../../server/rendering/sitemaps.js';
 
 const demoUrl = name => '/?' + new URLSearchParams({ test: name });
 

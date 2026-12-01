@@ -1,5 +1,5 @@
 import { put, get, del } from '@vercel/blob';
-import { LIMITS, assert } from './validation.js';
+import { LIMITS, assert } from '../services/primitives.js';
 
 const BLOB_TIMEOUT_MS = 15000;
 

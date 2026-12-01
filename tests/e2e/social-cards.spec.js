@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 import { ulid } from 'ulid';
-import { siteOrigin } from '../../server/sitemaps.js';
+import { siteOrigin } from '../../server/rendering/sitemaps.js';
 
 test('unfurls the public patch and serves its image cross-origin until the owner makes it private', async ({ browser, baseURL: origin }) => {
     const owner = await browser.newContext();

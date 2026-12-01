@@ -1,7 +1,7 @@
 // The playable rack takes ownership of these same surfaces once its audio UI is ready.
-import { withRackHead } from '../../../../server/rack-page.js';
+import { withRackHead } from '../../../../server/rendering/rack-page.js';
 import { playerMediaQuery } from '../../../../src/js/ui/rack-player.js';
-import { publicCatalogueResponse } from '../../../../server/catalogue-cache.js';
+import { publicCatalogueResponse } from '../../../../server/services/catalogue-cache.js';
 
 export function rackHtml(shell, { head, body, origin, view, patchId }) {
     const surface = /(<section id="patchLibrary"[^>]*?) hidden><\/section>/;

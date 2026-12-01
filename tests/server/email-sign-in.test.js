@@ -5,11 +5,11 @@ import { betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { magicLink } from 'better-auth/plugins';
 import { createLocalJWKSet } from 'jose';
-import { authOptions } from '../../server/auth.js';
-import { readConfig } from '../../server/config.js';
-import { createHandler } from '../../server/handler.js';
-import { createNeonEmailHandler } from '../../server/neon-auth-email.js';
-import { MemoryStore } from '../../server/memory-store.js';
+import { authOptions } from '../../server/auth/better-auth.js';
+import { readConfig } from '../../server/runtime/config.js';
+import { createHandler } from '../../server/handlers/dev-handler.js';
+import { createNeonEmailHandler } from '../../server/auth/neon-auth-email.js';
+import { MemoryStore } from '../../server/storage/memory-store.js';
 
 const origin = 'https://rack.example';
 const neonUrl = 'https://ep-fixture.neonauth.example/neondb/auth';

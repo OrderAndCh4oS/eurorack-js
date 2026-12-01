@@ -23,6 +23,8 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
     const imageBytes = createImageByteCache();
     let activePreviewRenders = 0;
     const timestamp = () => now().toISOString();
+    const readTx = work => (store.readTransaction ? store.readTransaction(work) : store.transaction(work));
+    const logCause = error => ({ name: error?.name || 'Error', code: typeof error?.code === 'string' ? error.code : undefined });
     function signedIn(user) { assert(user?.id, 'Sign in to continue.', 401, 'sign_in_required'); return user; }
     function accessible(patch, user) { assert(patch && (patch.visibility === 'public' || patch.ownerId === user?.id), 'Patch not found.', 404, 'not_found'); return patch; }
     function owned(patch, user) { signedIn(user); assert(patch && patch.ownerId === user.id, 'Patch not found.', 404, 'not_found'); return patch; }
@@ -42,6 +44,10 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
     }
     async function rate(tx, user, kind, maximum) {
         const allowed = await tx.consumeRate(`${kind}:${user.id}`, Math.floor(now().getTime() / 60000), maximum);
+        assert(allowed, 'Too many requests. Try again in a minute.', 429, 'rate_limited');
+    }
+    async function rateForKey(tx, key, kind, maximum) {
+        const allowed = await tx.consumeRate(`${kind}:${key}`, Math.floor(now().getTime() / 60000), maximum);
         assert(allowed, 'Too many requests. Try again in a minute.', 429, 'rate_limited');
     }
     async function quota(tx, user, nextBytes, previousBytes = 0, creating = false) {
@@ -96,22 +102,38 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
         } catch (error) {
             // An interrupted PUT may already have reached the provider. Every
             // attempt uses fresh keys, so cleanup can never remove active images.
-            const unused = await store.transaction(async tx => {
-                const keys = [];
-                for (const key of uploaded) {
-                    if (await tx.objectReferences(key) === 0) { await tx.addGarbage(key); keys.push(key); }
+            let unused = [];
+            try {
+                unused = await store.transaction(async tx => {
+                    const keys = [];
+                    for (const key of uploaded) {
+                        if (await tx.objectReferences(key) === 0) { await tx.addGarbage(key); keys.push(key); }
+                    }
+                    return keys;
+                });
+            } catch (cleanupError) {
+                console.error('Failed to queue orphan rack preview objects', logCause(cleanupError));
+            }
+            const results = await Promise.allSettled(unused.map(async key => {
+                await imageStore.delete(key);
+                await store.deleteGarbage(key);
+            }));
+            for (const result of results) {
+                if (result.status === 'rejected') {
+                    console.warn('Orphan rack preview delete deferred to cleanup queue', logCause(result.reason));
                 }
-                return keys;
-            }).catch(() => []);
-            await Promise.allSettled(unused.map(key => imageStore.delete(key)));
+            }
             throw error;
         }
     }
-    async function checkImageQuota(tx, ownerId, bytes) {
+    async function checkImageQuota(tx, ownerId, bytes, { isOwner = true } = {}) {
         const totals = await tx.totals(ownerId);
-        assert(totals.imageBytes + bytes <= LIMITS.accountImageBytes, 'Your preview storage is full. Save in this browser instead.', 413, 'image_quota');
+        if (totals.imageBytes + bytes > LIMITS.accountImageBytes) {
+            if (!isOwner) throw new HttpError(503, 'image_unavailable', 'Preview unavailable. Try again later.');
+            throw new HttpError(413, 'image_quota', 'Your preview storage is full. Save in this browser instead.');
+        }
     }
-    async function fillStoredPreviews(user, patchId) {
+    async function fillStoredPreviews(user, patchId, { rateKey } = {}) {
         assert(imageStore, 'Previews are unavailable.', 503, 'images_unavailable');
         const claim = await store.transaction(async tx => {
             const patch = accessible(await tx.getPatch(patchId), user);
@@ -124,6 +146,7 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
             }
             const target = preview || patch;
             if (target.previewRender?.stateHash === patch.stateHash && target.previewRender.until > now().getTime()) return { result: { pending: true } };
+            await rateForKey(tx, rateKey || user?.id || 'anonymous', 'preview_render', 12);
             // Rendering uses only the stored, built-in patch. Anonymous readers
             // may request public artwork but cannot provide state or pixels.
             const validated = validateState(patch.state, contracts);
@@ -160,7 +183,7 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
                     'The saved rack changed during preview generation.', 409, 'preview_mismatch');
                 const replaced = Object.keys(added).map(key => preview?.variants[key]).filter(Boolean);
                 const growth = bytes - replaced.reduce((sum, old) => sum + old.bytes, 0);
-                if (growth > 0) await checkImageQuota(tx, latest.ownerId, growth);
+                if (growth > 0) await checkImageQuota(tx, latest.ownerId, growth, { isOwner: latest.ownerId === user?.id });
                 const previewId = preview?.id || token;
                 const paletteVersions = { ...preview?.paletteVersions };
                 for (const mode of blank) paletteVersions[mode] = token;
@@ -176,16 +199,23 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
                 return { previewId, images: patchImages(updated), revision: updated.revision };
             });
         } catch (error) {
-            await store.transaction(async tx => {
-                const current = preview ? await tx.getPreview(preview.id) : await tx.getPatch(patchId);
-                if (current?.previewRender?.token === token) {
-                    // A failed renderer or full account should not start again
-                    // on every catalogue request. An expired lease is retryable.
-                    current.previewRender.until = now().getTime() + 30000;
-                    if (preview) await tx.putPreview(current);
-                    else await tx.putPatch(current);
-                }
-            });
+            if (!(error instanceof HttpError)) {
+                console.error('Rack preview generation failed', { patchId, ...logCause(error) });
+            }
+            try {
+                await store.transaction(async tx => {
+                    const current = preview ? await tx.getPreview(preview.id) : await tx.getPatch(patchId);
+                    if (current?.previewRender?.token === token) {
+                        // A failed renderer or full account should not start again
+                        // on every catalogue request. An expired lease is retryable.
+                        current.previewRender.until = now().getTime() + 30000;
+                        if (preview) await tx.putPreview(current);
+                        else await tx.putPatch(current);
+                    }
+                });
+            } catch (cooldownError) {
+                console.error('Failed to record rack preview retry cooldown', { patchId, ...logCause(cooldownError) });
+            }
             throw error;
         }
     }
@@ -216,7 +246,7 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
         return { name, description: textField(body.description, 'Description', 1000, previous?.description || '') };
     }
     return {
-        async me(user) { return user ? store.transaction(tx => profile(tx, signedIn(user))) : null; },
+        async me(user) { return user ? readTx(tx => profile(tx, signedIn(user))) : null; },
         async updateProfile(user, body) {
             signedIn(user);
             assert(body && Object.keys(body).every(key => key === 'name') && typeof body.name === 'string', 'Enter a public name.');
@@ -228,7 +258,7 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
             });
         },
         async get(patchId, user, { includeState = true } = {}) {
-            return store.transaction(async tx => project(tx, accessible(await tx.getPatch(id(patchId)), user), user, includeState));
+            return readTx(async tx => project(tx, accessible(await tx.getPatch(id(patchId)), user), user, includeState));
         },
         async list({ user, publicOnly = false, query, before, sort = 'newest', period = 'all', limit = LIMITS.pageSize }) {
             if (!publicOnly) signedIn(user);
@@ -236,7 +266,7 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
             query = textField(query, 'Search', 100, '');
             const ownerId = publicOnly ? undefined : user.id;
             const page = cataloguePage({ publicOnly, ownerId, query, sort, period, limit, cursor: before, now: now() });
-            return store.transaction(async tx => {
+            return readTx(async tx => {
                 const records = await tx.listPatches({ ownerId, publicOnly, query, sort, ...page, limit: limit + 1 });
                 const hasMore = records.length > limit;
                 const selected = records.slice(0, limit);
@@ -254,30 +284,32 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
         },
         async uploadPreview(user, body, bytes, darkBytes) {
             signedIn(user); assert(imageStore, 'Previews are unavailable. Try again later.', 503, 'images_unavailable');
+            const rendererVersion = textField(body.rendererVersion, 'Renderer version', 40, 'rack-v1');
+            const theme = textField(body.theme, 'Theme', 40, 'industrial-light');
             const validated = validateState(body.state, contracts);
             await store.transaction(async tx => rate(tx, user, 'preview', 12));
             const variants = await rasterVariants(bytes);
             if (darkBytes) Object.assign(variants, await rasterVariants(darkBytes, 'dark'));
+            const totalBytes = Object.values(variants).reduce((sum, image) => sum + image.body.length, 0);
+            await readTx(tx => checkImageQuota(tx, user.id, totalBytes));
             const checked = !!darkBytes && (!validated.state.modules.length ||
                 (await hasRackDetail(variants.thumbnail.body) && await hasRackDetail(variants['dark-thumbnail'].body)));
             const previewId = generateId();
-            const rendererVersion = textField(body.rendererVersion, 'Renderer version', 40, 'rack-v1');
-            const theme = textField(body.theme, 'Theme', 40, 'industrial-light');
-            await storeVariants(previewId, variants, async (tx, stored, bytes) => {
-                await checkImageQuota(tx, user.id, bytes);
+            await storeVariants(previewId, variants, async (tx, stored, storedBytes) => {
+                await checkImageQuota(tx, user.id, storedBytes);
                 await tx.putPreview({ id: previewId, ownerId: user.id, stateHash: validated.stateHash, createdAt: timestamp(),
-                    rendererVersion, theme, bytes, checked, variants: stored });
+                    rendererVersion, theme, bytes: storedBytes, checked, variants: stored });
             });
             return { id: previewId, stateHash: validated.stateHash };
         },
-        async ensurePreviews(user, patchId) {
+        async ensurePreviews(user, patchId, options = {}) {
             id(patchId);
             if (activePreviewRenders >= 2) {
                 accessible(await store.getPatch(patchId), user);
                 return { pending: true };
             }
             activePreviewRenders++;
-            try { return await fillStoredPreviews(user, patchId); }
+            try { return await fillStoredPreviews(user, patchId, options); }
             finally { activePreviewRenders--; }
         },
         async create(user, body) {
@@ -410,7 +442,10 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
             if (includeAccess && (notModified || head)) return { ...headers, bytes: null, notModified };
             let bytes;
             try { bytes = await imageBytes.get(stored.key, () => imageStore.get(stored.key)); }
-            catch { throw new HttpError(503, 'image_unavailable', 'Preview unavailable. Try again later.'); }
+            catch (error) {
+                console.error('Rack preview image read failed', { patchId, variant, ...logCause(error) });
+                throw new HttpError(503, 'image_unavailable', 'Preview unavailable. Try again later.');
+            }
             // Storage may be slow. Recheck visibility and the active image after retrieval so a
             // privacy change or newer saved rack cannot be overtaken by an in-flight download.
             const latest = accessible(await store.getImageAccess(patchId, previewId), user);
@@ -418,7 +453,7 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
             return includeAccess ? { ...headers, bytes, visibility: latest.visibility, length: bytes.length } : bytes;
         },
         async cleanupPreviews() {
-            assert(imageStore, 'Image storage is not configured.', 503);
+            assert(imageStore, 'Image storage is not configured.', 503, 'images_unavailable');
             // A 24 hour grace period keeps failed/slow saves retryable. Detach associations and
             // queue their unused keys atomically; remote object deletion cannot be rolled back.
             const removed = await store.transaction(async tx => {
@@ -430,6 +465,9 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
                     await tx.deletePreview(preview.id); removed++;
                 }
                 for (const key of candidates) if (await tx.objectReferences(key) === 0) await tx.addGarbage(key);
+                if (typeof tx.pruneRates === 'function') {
+                    await tx.pruneRates(Math.floor(now().getTime() / 60000) - 1440);
+                }
                 return removed;
             });
             const garbage = await store.listGarbage(75);
@@ -438,7 +476,10 @@ export function createPatchService({ store, imageStore, now = () => new Date(), 
                 // association is removed, neither a copy nor a save can introduce a new one.
                 await Promise.all(garbage.slice(offset, offset + 5).map(async key => {
                     try { await imageStore.delete(key); await store.deleteGarbage(key); }
-                    catch { /* The durable queue retains failed deletions for the next run. */ }
+                    catch (error) {
+                        // The durable queue retains failed deletions for the next run.
+                        console.warn('Rack preview object cleanup failed; will retry', logCause(error));
+                    }
                 }));
             }
             return { removed, pendingObjects: await store.garbageCount() };

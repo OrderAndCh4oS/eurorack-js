@@ -49,6 +49,10 @@ CREATE TABLE IF NOT EXISTS patch_profiles (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS patch_request_patch ON patch_requests(patch_id);
+CREATE INDEX IF NOT EXISTS patch_records_preview ON patch_records ((data->>'previewId')) WHERE data->>'previewId' IS NOT NULL;
+CREATE INDEX IF NOT EXISTS patch_previews_created ON patch_previews (((data->>'createdAt')::timestamptz), id);
+CREATE INDEX IF NOT EXISTS patch_image_garbage_created ON patch_image_garbage (created_at, key);
+CREATE INDEX IF NOT EXISTS patch_rate_limits_bucket ON patch_rate_limits (bucket);
 -- Requests outlive deleted patches, so older fork credits can retain the parent's
 -- stable creator identity even if that source patch was removed already.
 UPDATE patch_records p SET data=jsonb_set(p.data, '{parentCreatorId}', to_jsonb(r.owner_id))

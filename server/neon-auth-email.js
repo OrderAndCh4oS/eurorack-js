@@ -20,10 +20,30 @@ export function createNeonEmailHandler({ neonUrl, apiKey, from }, appOrigin,
             || !/^\d{13}$/.test(timestamp) || Math.abs(Date.now() - Number(timestamp)) > 300000) throw unauthorized();
         // Neon's detached JWS signs base64url(timestamp + "." + base64url(raw body)).
         const payload = Buffer.from(`${timestamp}.${body.toString('base64url')}`).toString('base64url');
-        const { protectedHeader } = await compactVerify(`${header}.${payload}.${mac}`, keys, { algorithms: ['EdDSA'] })
-            .catch(() => { throw unauthorized(); });
+        let protectedHeader;
+        try {
+            ({ protectedHeader } = await compactVerify(`${header}.${payload}.${mac}`, keys, { algorithms: ['EdDSA'] }));
+        } catch (error) {
+            const code = typeof error?.code === 'string' ? error.code : undefined;
+            const verificationFailure = code === 'ERR_JWS_SIGNATURE_VERIFICATION_FAILED'
+                || code === 'ERR_JWS_INVALID'
+                || code === 'ERR_JWKS_NO_MATCHING_KEY'
+                || code === 'ERR_JOSE_ALG_NOT_ALLOWED';
+            if (verificationFailure) {
+                console.warn('Neon email event signature rejected', { name: error?.name || 'Error', code });
+                throw unauthorized();
+            }
+            console.error('Neon email event key verification failed', { name: error?.name || 'Error', code });
+            throw new HttpError(503, 'email_verification_unavailable', 'Email verification is temporarily unavailable.');
+        }
         if (!protectedHeader.kid || protectedHeader.kid !== headers.get('x-neon-signature-kid')) throw unauthorized();
-        const event = JSON.parse(body.toString('utf8'));
+        let event;
+        try {
+            event = JSON.parse(body.toString('utf8'));
+        } catch (error) {
+            console.warn('Neon email event JSON parse failed', { name: error?.name || 'Error' });
+            throw new HttpError(400, 'invalid_email_event', 'Invalid Neon email event.');
+        }
         const data = event.event_data, email = event.user?.email;
         const issuedLink = URL.canParse(data?.link_url) ? new URL(data.link_url) : null;
         const authPath = branch.pathname.replace(/\/$/, '') + '/';
@@ -56,12 +76,21 @@ export function createNeonEmailHandler({ neonUrl, apiKey, from }, appOrigin,
         }
         const href = link.href.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
         const note = 'If you didn’t request this email, you can ignore it.';
-        const response = await fetch('https://api.resend.com/emails', {
-            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(6000),
-            headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `neon-auth/${event.event_id}` },
-            body: JSON.stringify({ from, to: [email], subject, text: `${subject}\n\n${link.href}\n\n${note}`,
-                html: `<p><a href="${href}">${subject}</a></p><p>${note}</p>` })
-        });
+        let response;
+        try {
+            response = await fetch('https://api.resend.com/emails', {
+                method: 'POST', redirect: 'error', signal: AbortSignal.timeout(6000),
+                headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `neon-auth/${event.event_id}` },
+                body: JSON.stringify({ from, to: [email], subject, text: `${subject}\n\n${link.href}\n\n${note}`,
+                    html: `<p><a href="${href}">${subject}</a></p><p>${note}</p>` })
+            });
+        } catch (error) {
+            console.error('Resend authentication email request failed', {
+                name: error?.name || 'Error',
+                code: typeof error?.code === 'string' ? error.code : undefined
+            });
+            throw new HttpError(502, 'email_delivery_failed', 'Email delivery is temporarily unavailable.');
+        }
         if (!response.ok) {
             const error = await response.json().catch(() => ({}));
             console.warn('Resend rejected an authentication email', { status: response.status,

@@ -9,6 +9,10 @@ export class MemoryStore {
         const before = structuredClone(this.data);
         try { return await work(this); } catch (error) { this.data = before; throw error; } finally { release(); }
     }
+    async readTransaction(work) {
+        await this.queue;
+        return work(this);
+    }
     async getPatch(id) { return structuredClone(this.data.patches.get(id)); }
     async getImageAccess(patchId, previewId) {
         // Image reads are outside transaction callbacks. Wait for any pending
@@ -53,7 +57,6 @@ export class MemoryStore {
     async getPreview(id) { return structuredClone(this.data.previews.get(id)); }
     async putPreview(record) { this.data.previews.set(record.id, structuredClone(record)); }
     async deletePreview(id) { this.data.previews.delete(id); }
-    async previewReferences(id) { return [...this.data.patches.values()].filter(p => p.previewId === id).length; }
     async listPreviews() { return structuredClone([...this.data.previews.values()]); }
     async listUnusedPreviews(beforeISO, limit = 25) {
         if (!Number.isInteger(limit) || limit < 1 || limit > 25) throw new RangeError('Preview cleanup batch must be between 1 and 25.');
@@ -88,5 +91,11 @@ export class MemoryStore {
         const fullKey = `${key}:${bucket}`;
         const count = (this.data.rates.get(fullKey) || 0) + 1;
         this.data.rates.set(fullKey, count); return count <= maximum;
+    }
+    async pruneRates(beforeBucket) {
+        for (const key of this.data.rates.keys()) {
+            const bucket = Number(key.slice(key.lastIndexOf(':') + 1));
+            if (Number.isFinite(bucket) && bucket < beforeBucket) this.data.rates.delete(key);
+        }
     }
 }

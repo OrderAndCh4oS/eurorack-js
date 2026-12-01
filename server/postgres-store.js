@@ -4,15 +4,31 @@
 export class PostgresStore {
     constructor(pool, client = null) { this.pool = pool; this.client = client; }
     query(sql, values = []) { return (this.client || this.pool).query(sql, values); }
-    async transaction(work) {
+    async _runTransaction(work, { readOnly = false } = {}) {
+        if (this.client) throw new Error('Nested database transactions are not supported.');
         const client = await this.pool.connect();
+        let releaseError;
         try {
-            await client.query('BEGIN');
-            await client.query('SELECT pg_advisory_xact_lock(716335822)');
+            await client.query(readOnly ? 'BEGIN READ ONLY' : 'BEGIN');
+            if (!readOnly) await client.query('SELECT pg_advisory_xact_lock(716335822)');
             const result = await work(new PostgresStore(this.pool, client));
-            await client.query('COMMIT'); return result;
-        } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
+            await client.query('COMMIT');
+            return result;
+        } catch (error) {
+            try { await client.query('ROLLBACK'); }
+            catch (rollbackError) {
+                releaseError = rollbackError;
+                console.error('Database rollback failed', {
+                    readOnly,
+                    name: rollbackError?.name || 'Error',
+                    code: typeof rollbackError?.code === 'string' ? rollbackError.code : undefined
+                });
+            }
+            throw error;
+        } finally { client.release(releaseError); }
     }
+    transaction(work) { return this._runTransaction(work, { readOnly: false }); }
+    readTransaction(work) { return this._runTransaction(work, { readOnly: true }); }
     async getPatch(id) { return (await this.query('SELECT data FROM patch_records WHERE id=$1', [id])).rows[0]?.data; }
     async getImageAccess(patchId, previewId) {
         // One statement gives a consistent snapshot without taking the global write
@@ -46,19 +62,26 @@ export class PostgresStore {
         // Only these server-selected SQL fragments vary; all request values remain parameters.
         const operator = direction === 'previous' ? '>' : '<';
         const order = direction === 'previous' ? 'ASC' : 'DESC';
-        const score = sort === 'popular' ? `(SELECT count(*)::int FROM patch_likes l WHERE l.patch_id=p.id
-            AND l.created_at <= $4::timestamptz AND ($5::timestamptz IS NULL OR l.created_at >= $5::timestamptz))` : '0';
+        const values = [ownerId || null, !!publicOnly, query, asOf];
+        let score = '0';
+        if (sort === 'popular') {
+            values.push(since);
+            const sinceParam = `$${values.length}`;
+            score = `(SELECT count(*)::int FROM patch_likes l WHERE l.patch_id=p.id
+            AND l.created_at <= $4::timestamptz AND (${sinceParam}::timestamptz IS NULL OR l.created_at >= ${sinceParam}::timestamptz))`;
+        }
+        values.push(boundary?.id || null, boundary?.score ?? null, limit);
+        const [boundaryId, boundaryScore, limitParam] = [values.length - 2, values.length - 1, values.length].map(n => `$${n}`);
         return (await this.query(`WITH ranked AS (
             SELECT p.id, p.data, ${score} AS score FROM patch_records p
             LEFT JOIN patch_profiles profile ON profile.user_id=p.data->>'ownerId'
             WHERE ($1::text IS NULL OR p.data->>'ownerId'=$1) AND (NOT $2::boolean OR p.data->>'visibility'='public')
-            AND strpos(lower(concat(p.data->>'name',' ',p.data->>'description',' ',COALESCE(profile.name,p.data->>'authorName'))),lower($3))>0
+            AND ($3 = '' OR strpos(lower(concat(p.data->>'name',' ',p.data->>'description',' ',COALESCE(profile.name,p.data->>'authorName'))),lower($3))>0)
             AND (p.data->>'createdAt')::timestamptz <= $4::timestamptz
-            AND ($5::timestamptz IS NULL OR $5::timestamptz <= $4::timestamptz)
         ) SELECT data, score FROM ranked
-            WHERE ($6::text IS NULL OR (score, id) ${operator} ($7::int, $6::text))
-            ORDER BY score ${order}, id ${order} LIMIT $8`,
-        [ownerId || null, !!publicOnly, query, asOf, since, boundary?.id || null, boundary?.score ?? null, limit])).rows.map(row => ({ ...row.data, popularityCount: row.score }));
+            WHERE (${boundaryId}::text IS NULL OR (score, id) ${operator} (${boundaryScore}::int, ${boundaryId}::text))
+            ORDER BY score ${order}, id ${order} LIMIT ${limitParam}`,
+        values)).rows.map(row => ({ ...row.data, popularityCount: row.score }));
     }
     async totals(ownerId) {
         const result = await this.query(`SELECT count(*)::int AS count, COALESCE(sum((data->>'stateBytes')::int),0)::bigint AS "stateBytes",
@@ -69,7 +92,6 @@ export class PostgresStore {
     async getPreview(id) { return (await this.query('SELECT data FROM patch_previews WHERE id=$1', [id])).rows[0]?.data; }
     async putPreview(record) { await this.query('INSERT INTO patch_previews(id,data) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET data=EXCLUDED.data', [record.id, record]); }
     async deletePreview(id) { await this.query('DELETE FROM patch_previews WHERE id=$1', [id]); }
-    async previewReferences(id) { return (await this.query("SELECT count(*)::int AS count FROM patch_records WHERE data->>'previewId'=$1", [id])).rows[0].count; }
     async listPreviews() { return (await this.query('SELECT data FROM patch_previews')).rows.map(r => r.data); }
     async listUnusedPreviews(beforeISO, limit = 25) {
         if (!Number.isInteger(limit) || limit < 1 || limit > 25) throw new RangeError('Preview cleanup batch must be between 1 and 25.');
@@ -105,5 +127,8 @@ export class PostgresStore {
     async consumeRate(key, bucket, maximum) {
         const result = await this.query('INSERT INTO patch_rate_limits(key,bucket,count) VALUES($1,$2,1) ON CONFLICT(key,bucket) DO UPDATE SET count=patch_rate_limits.count+1 RETURNING count', [key, bucket]);
         return result.rows[0].count <= maximum;
+    }
+    async pruneRates(beforeBucket) {
+        await this.query('DELETE FROM patch_rate_limits WHERE bucket < $1', [beforeBucket]);
     }
 }

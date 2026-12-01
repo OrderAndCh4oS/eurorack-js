@@ -19,6 +19,7 @@ export function authOptions(pool, env) {
         session: { cookieCache: { enabled: false } },
         rateLimit: { enabled: true, storage: 'database', window: 60, max: 60 },
         advanced: { database: { generateId: () => ulid() }, disableOriginCheck: false, disableCSRFCheck: false,
+            ipAddress: { ipAddressHeaders: ['x-vercel-forwarded-for', 'x-real-ip', 'x-forwarded-for'] },
             useSecureCookies: (env.BETTER_AUTH_URL || env.APP_URL).startsWith('https:') }
     };
 }

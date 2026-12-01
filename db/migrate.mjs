@@ -6,7 +6,8 @@ import { readConfig } from '../server/config.js';
 
 const config = readConfig();
 if (!config.databaseConfigured) throw new Error('Set DATABASE_URL or STORAGE_URL to a PostgreSQL database first.');
-const pool = new Pool({ connectionString: config.databaseUrl, max: 2 });
+const pool = new Pool({ connectionString: config.databaseUrl, max: 2, connectionTimeoutMillis: 10000 });
+pool.on('error', error => console.error('Migration database pool error', { name: error?.name || 'Error', code: typeof error?.code === 'string' ? error.code : undefined }));
 try {
     // Uses the installed, pinned Better Auth version's actual schema, including its rate limits.
     // Schema generation does not contact Google or start a login server. Database setup can
@@ -15,11 +16,19 @@ try {
     const migrations = await getMigrations(authOptions(pool, migrationEnv));
     await migrations.runMigrations();
     const client = await pool.connect();
+    let releaseError;
     try {
         await client.query('BEGIN');
         await client.query('SELECT pg_advisory_xact_lock(716335822)');
         await client.query(await readFile(new URL('./001-patches.sql', import.meta.url), 'utf8'));
         await client.query('COMMIT');
-    } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
+    } catch (error) {
+        try { await client.query('ROLLBACK'); }
+        catch (rollbackError) {
+            releaseError = rollbackError;
+            console.error('Migration rollback failed', { name: rollbackError?.name || 'Error', code: typeof rollbackError?.code === 'string' ? rollbackError.code : undefined });
+        }
+        throw error;
+    } finally { client.release(releaseError); }
     console.log('Better Auth and patch database migrations applied.');
 } finally { await pool.end(); }

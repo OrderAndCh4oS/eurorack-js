@@ -17,5 +17,6 @@ export async function serveSite(request, patchApi) {
     return (await server).respond(request, { platform: {
         siteOrigin, patchApi,
         rackShell: () => shell ??= readFile(new URL('../web/.generated/rack-shell.html', import.meta.url), 'utf8')
+            .catch(error => { shell = null; throw error; })
     } });
 }

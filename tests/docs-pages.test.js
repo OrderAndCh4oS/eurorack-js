@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DOCS_PAGES, prepareGuide, readSocialCards, renderIntroduction, renderMarkdown, renderRackHome, resolveDocumentLink } from '../scripts/build-docs.mjs';
 import sharp from 'sharp';
+import { PUBLIC_CATALOGUE_PAGES } from '../src/js/patches/catalogue-state.js';
 
 let socialCards;
 beforeAll(async () => { socialCards = await readSocialCards(process.cwd()); });
@@ -74,7 +75,7 @@ describe('published Markdown documentation', () => {
     });
     it('ships distinct, optimized 1200×630 PNGs for every public content page', async () => {
         const cards = Object.values(socialCards);
-        expect(new Set(cards.map(card => card.file)).size).toBe(DOCS_PAGES.length + 2);
+        expect(new Set(cards.map(card => card.file)).size).toBe(DOCS_PAGES.length + Object.keys(PUBLIC_CATALOGUE_PAGES).length + 2);
         for (const card of cards) {
             const image = await readFile(`src/social-cards/${card.file}`);
             const metadata = await sharp(image).metadata();

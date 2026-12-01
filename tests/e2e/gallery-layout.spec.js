@@ -27,7 +27,7 @@ async function checkGeometry(browser, baseURL, width, records, signedIn) {
     const page = await context.newPage();
     const runtime = Promise.withResolvers(), images = Promise.withResolvers();
     try {
-        if (signedIn) await context.addCookies([{ name: 'eurorack-test-user', value: 'bob', url: baseURL }]);
+        if (signedIn) await context.addCookies([{ name: 'eurorack-test-user', value: 'gallery', url: baseURL }]);
         await page.route(/\/js\/app\/rack-[a-f0-9]{16}\.js$/, async route => { await runtime.promise; await route.continue(); });
         await page.route(/\/patches\/[^/]+\/images\//, async route => { await images.promise; await route.continue(); });
         await page.goto('/patches', { waitUntil: 'commit' });
@@ -67,7 +67,7 @@ async function checkGeometry(browser, baseURL, width, records, signedIn) {
 }
 
 test('public gallery cards stay in place through hydration, owner actions and delayed thumbnails', async ({ browser, request, baseURL }) => {
-    const owner = { origin: baseURL, cookie: 'eurorack-test-user=bob' };
+    const owner = { origin: baseURL, cookie: 'eurorack-test-user=gallery' };
     const png = await sharp({ create: { width: 200, height: 80, channels: 3, background: '#e8e1d2' } })
         .composite([{ input: { create: { width: 60, height: 45, channels: 3, background: '#665546' } } }]).png().toBuffer();
     const upload = await request.post('/api/patch-previews', { headers: owner, multipart: { state: JSON.stringify(state),

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { readFile } from 'node:fs/promises';
 import { patchHtml } from '../../server/html.js';
+import { withRackHead } from '../../server/rack-page.js';
+import { renderRackHome } from '../../scripts/build-docs.mjs';
+import { patchHead } from '../../src/js/patches/page-metadata.js';
 
 const patchId = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
 const baseUrl = 'https://rack.example';
@@ -14,6 +18,24 @@ const render = record => new DOMParser().parseFromString(patchHtml(record, baseU
 const content = (document, name) => document.querySelector(`meta[name="${name}"], meta[property="${name}"]`)?.getAttribute('content');
 
 describe('saved patch social HTML', () => {
+    it('replaces the complete homepage card in the rack shell, including when a patch is made private', async () => {
+        const home = renderRackHome(await readFile('src/index.html', 'utf8'), { file: 'home.png', mimeType: 'image/png', width: 1200, height: 630, alt: 'Rack homepage' });
+        const saved = withRackHead(home, patchHead(patch(), baseUrl, patchId));
+        const hidden = withRackHead(saved, patchHead(null, baseUrl, patchId));
+        for (const html of [home, saved, hidden]) {
+            expect(html.match(/<title>/g)).toHaveLength(1);
+            const document = new DOMParser().parseFromString(html, 'text/html');
+            const data = document.getElementById('rackHomeMetadata');
+            expect(data.type).toBe('application/json');
+            expect(data.textContent).not.toContain('<');
+            expect(JSON.parse(data.textContent)).toContain('https://eurorackjs.orderandchaos.xyz/social-cards/home.png');
+        }
+        expect(saved.match(/<meta property="og:image"/g)).toHaveLength(1);
+        expect(saved.match(/<meta name="twitter:image"/g)).toHaveLength(1);
+        expect(saved).toContain('<meta property="og:title" content="Afterimage · Eurorack">');
+        expect(hidden).not.toMatch(/<meta (?:name="twitter:|property="og:)|<link rel="canonical"|Afterimage/);
+    });
+
     it('uses a concise shared description and includes the rack card image', () => {
         const document = render(patch());
         for (const name of ['description', 'og:description', 'twitter:description']) {

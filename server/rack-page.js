@@ -28,7 +28,9 @@ export function rackShell() {
 }
 
 export function withRackHead(html, head) {
-    return html.replace(/<title>[^<]*<\/title>/, () => head);
+    const slot = /<!-- rack-page-metadata -->[\s\S]*?<!-- \/rack-page-metadata -->/;
+    if (!slot.test(html)) throw new Error('Rack shell is missing its page metadata slot.');
+    return html.replace(slot, () => `<!-- rack-page-metadata -->\n${head}\n<!-- /rack-page-metadata -->`);
 }
 
 export async function rackPage(patch, baseUrl, patchId) {

@@ -36,7 +36,13 @@ export class ContentViews {
         this.pages = new Map();
         this.title = null;
         this.rackMetadata = null;
-        const home = document.getElementById('rackHomeMetadata')?.content;
+        const storedHome = document.getElementById('rackHomeMetadata');
+        let home = storedHome?.content; // Previously built pages used a template.
+        if (storedHome?.type === 'application/json') {
+            const template = document.createElement('template');
+            template.innerHTML = JSON.parse(storedHome.textContent);
+            home = template.content;
+        }
         this.homeMetadata = home ? readMetadata(home) : this.window.location.pathname === '/' ? readMetadata(document.head) : [];
         this.homeTitle = home?.querySelector('title')?.textContent || (this.window.location.pathname === '/' ? document.title : '');
         this.window.addEventListener('pageshow', event => {

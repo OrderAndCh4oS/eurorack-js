@@ -301,7 +301,8 @@ Port names are source-defined in each module's `ui.inputs[]` and `ui.outputs[]`.
 1. Create file: `src/js/config/patches/{name}.js`
 2. For a module or integration test, import in `src/js/config/test-patches.js`
 3. Add to `TEST_PATCHES` for the Module demos directory; the complete `FACTORY_PATCHES` regression aggregate includes it automatically
-4. Run focused tests: `npm test -- tests/config/patch-catalogs.test.js tests/config/factory-patches.test.js tests/app/patch-format.test.js`
+4. When adding or renaming a playable demo, refresh its static Vercel share route with `node scripts/playable-demo-pages.mjs --write-routes`.
+5. Run focused tests: `npm test -- tests/config/patch-catalogs.test.js tests/config/factory-patches.test.js tests/app/patch-format.test.js tests/playable-demo-routes.test.js`
 
 The app imports `TEST_PATCHES` directly. Retained musical demos, SFX, and drum compositions are exported separately as `ARCHIVED_DEMO_PATCHES` from `src/js/config/patches/index.js`, with an importable collection and source index in `archive/demo-patches/`. Keep them outside the main and Module demos views. Update the archive JSON whenever an archived source changes.
 

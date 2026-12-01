@@ -1,4 +1,6 @@
-import { catalogueUrl } from './catalogue-state.js';
+import { catalogueUrl, PUBLIC_CATALOGUE_PAGES } from './catalogue-state.js';
+import socialCards from '../../social-cards/manifest.json' with { type: 'json' };
+import { staticPageHead } from './static-page-head.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SOCIAL_DESCRIPTION_LIMIT = 200;
@@ -34,35 +36,31 @@ export function patchHead(patch, baseUrl, patchId) {
     const publicPatch = patch?.visibility === 'public' ? patch : null;
     const title = publicPatch ? `${patch.name} · Eurorack` : 'Saved patch · Eurorack';
     const description = publicPatch ? socialDescription(publicPatch) : 'Sign in to view this patch.';
-    const canonical = `${baseUrl}/patches/${patchId}`;
-    const image = publicPatch?.images?.social ? `${baseUrl}${patch.images.social}` : null;
+    const canonical = new URL('/patches/' + patchId, baseUrl).href;
+    const image = publicPatch?.images?.social ? new URL(publicPatch.images.social, canonical).href : null;
     const meta = (property, content, name = false) => `<meta ${name ? 'name' : 'property'}="${property}" content="${escape(content)}">`;
-    return `<title>${escape(title)}</title>${meta('description', description, true)}
-${publicPatch ? `<link rel="canonical" href="${escape(canonical)}">${meta('og:type', 'website')}${meta('og:site_name', 'Eurorack')}${meta('og:title', title)}${meta('og:description', description)}${meta('og:url', canonical)}${meta('twitter:card', image ? 'summary_large_image' : 'summary', true)}${meta('twitter:title', title, true)}${meta('twitter:description', description, true)}${image ? `${meta('og:image', image)}${meta('og:image:width', '1200')}${meta('og:image:height', '630')}${meta('og:image:alt', `Rack for ${patch.name}`)}${meta('twitter:image', image, true)}${meta('twitter:image:alt', `Rack for ${patch.name}`, true)}` : ''}` : meta('robots', 'noindex,nofollow', true)}`;
-}
-
-const catalogues = {
-    public: ['Public patches', 'Explore shared Eurorack patches. Open a rack to hear it and play its controls.'],
-    mine: ['My patches', 'Patches saved in your browser or your account.'],
-    tests: ['Module demos', 'Explore Eurorack modules through playable patches and listening guides.']
-};
-
-export function catalogueHead(state, origin) {
-    const [name, description] = catalogues[state.view];
-    const title = name + ' · Eurorack';
-    const canonical = catalogueUrl(state, origin);
-    // Each public cursor includes a request-time snapshot, even for the same second page.
-    const index = state.view !== 'mine' && !state.cursor && !state.query && !state.category && state.sort !== 'popular';
-    const tags = [
-        `<title>${title}</title>`,
-        `<meta name="description" content="${description}">`,
-        `<meta name="robots" content="${index ? 'index,follow' : 'noindex,follow'}">`
-    ];
-    if (state.view !== 'mine') {
-        tags.push(`<link rel="canonical" href="${escape(canonical)}">`,
-            `<meta property="og:title" content="${title}">`,
-            `<meta property="og:description" content="${description}">`,
-            `<meta property="og:url" content="${escape(canonical)}">`);
+    const tags = [`<title>${escape(title)}</title>`, meta('description', description, true)];
+    if (!publicPatch) return [...tags, meta('robots', 'noindex,nofollow', true)].join('\n');
+    tags.push(
+        `<link rel="canonical" href="${escape(canonical)}">`, meta('robots', 'index,follow,max-image-preview:large', true),
+        meta('og:type', 'website'), meta('og:site_name', 'EurorackJS'),
+        meta('og:title', title), meta('og:description', description), meta('og:url', canonical),
+        meta('twitter:card', image ? 'summary_large_image' : 'summary', true),
+        meta('twitter:title', title, true), meta('twitter:description', description, true)
+    );
+    if (image) {
+        const alt = `Rack for ${publicPatch.name}`;
+        tags.push(meta('og:image', image), meta('og:image:type', 'image/png'), meta('og:image:width', '1200'),
+            meta('og:image:height', '630'), meta('og:image:alt', alt), meta('twitter:image', image, true),
+            meta('twitter:image:alt', alt, true));
     }
     return tags.join('\n');
+}
+
+export function catalogueHead(state, origin) {
+    const page = PUBLIC_CATALOGUE_PAGES[state.view];
+    if (!page) return '<title>My patches · Eurorack</title><meta name="description" content="Patches saved in your browser or your account."><meta name="robots" content="noindex,follow">';
+    // Each public cursor includes a request-time snapshot, even for the same second page.
+    const filtered = state.cursor || state.query || state.category || state.sort === 'popular';
+    return staticPageHead({ ...page, path: catalogueUrl(state, origin) }, socialCards.cards[page.path], origin, filtered ? 'noindex,follow' : undefined);
 }

@@ -332,7 +332,6 @@ export function getPatchScriptCompletions({ source, cursor, registry, lastPatch 
     }
     const setValue = before.match(/\.set\s*\(\s*(['"])(.*?)\1\s*,\s*(['"])(.*?)\3\s*,\s*([^,)]*)$/);
     if (setValue) {
-        const prefix = setValue[4].trim();
         const module = model.modules.get(setValue[2]);
         const control = controlsFor(module ? registry.get(module.type) : null).find(item => item.param === setValue[4]);
         const valuePrefix = setValue[5].trim();

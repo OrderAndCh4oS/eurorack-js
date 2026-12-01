@@ -181,9 +181,12 @@ export class ModuleSourceBrowser {
     refresh() {
         if (this.disposed || !this.root || this.writingStore) return Promise.resolve(false);
         let records = [];
+        this.localStoreError = null;
         try {
             records = this.localStore?.list?.() || [];
-        } catch {
+        } catch (error) {
+            console.warn('Could not read browser modules', { name: error?.name || 'Error' });
+            this.localStoreError = error;
             // Built-in source remains available if browser storage is unavailable.
         }
         const localIds = new Set();
@@ -225,7 +228,12 @@ export class ModuleSourceBrowser {
             if (!entries.length && query) continue;
             const group = this.element('section', 'module-source-group');
             group.append(this.element('h3', '', label));
-            if (!entries.length) group.append(this.element('p', 'module-source-empty', 'No saved modules.'));
+            if (!entries.length) {
+                const emptyText = kind === 'local' && this.localStoreError
+                    ? 'Could not read saved modules from browser storage.'
+                    : 'No saved modules.';
+                group.append(this.element('p', 'module-source-empty', emptyText));
+            }
             for (const entry of entries) {
                 const button = this.element('button', 'module-source-item');
                 button.type = 'button';
@@ -285,8 +293,9 @@ export class ModuleSourceBrowser {
             this.pane.setAttribute('aria-busy', 'false');
             this.setStatus('');
             return true;
-        } catch {
+        } catch (error) {
             if (this.disposed || version !== this.selectionVersion) return false;
+            console.warn('Could not load module source', { id, kind, name: error?.name || 'Error' });
             this.pane.setAttribute('aria-busy', 'false');
             this.setStatus('Could not load source.', 'error');
             this.retryButton.hidden = false;
@@ -392,6 +401,7 @@ export class ModuleSourceBrowser {
         if (this.pending.has(id)) return this.pending.get(id);
         const controller = new AbortController();
         this.controllers.add(controller);
+        const timer = setTimeout(() => controller.abort(), 15000);
         const request = (async () => {
             // Only the repository manifest can select a first-party source file.
             const response = await this.fetch(new URL(`../modules/${id}/index.js`, import.meta.url), { signal: controller.signal });
@@ -405,6 +415,7 @@ export class ModuleSourceBrowser {
         try {
             return await request;
         } finally {
+            clearTimeout(timer);
             this.pending.delete(id);
             this.controllers.delete(controller);
         }
@@ -418,9 +429,10 @@ export class ModuleSourceBrowser {
             if (this.disposed || version !== this.selectionVersion) return false;
             this.setStatus('Copied code.');
             return true;
-        } catch {
+        } catch (error) {
             if (this.disposed || version !== this.selectionVersion) return false;
-            this.setStatus('Could not copy code.', 'error');
+            console.warn('Could not copy module source', { name: error?.name || 'Error' });
+            this.setStatus('Could not copy code. Select the code and copy it manually.', 'error');
             return false;
         }
     }

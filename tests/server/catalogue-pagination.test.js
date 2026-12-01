@@ -4,6 +4,7 @@ import { monotonicFactory } from 'ulid';
 import { MemoryStore } from '../../server/memory-store.js';
 import { createPatchService } from '../../server/patch-service.js';
 import { createHandler } from '../../server/handler.js';
+import { rackResponse, publicRead } from '../../web/src/lib/server/patches.js';
 
 const DAY = 86400000;
 const alice = { id: 'alice', name: 'Alice' }, bob = { id: 'bob', name: 'Bob' };
@@ -23,6 +24,116 @@ async function votes(record, count, ageDays = 0) {
     for (let i = 0; i < count; i++) await store.setLike(record.id, `voter-${i}`, true, new Date(clock.getTime() - ageDays * DAY).toISOString());
 }
 const names = page => page.patches.map(p => p.name);
+
+describe('public catalogue HTTP caching', () => {
+    const origin = 'https://rack.example';
+    const endpoint = '/api/public-patches?limit=2';
+    const get = (path = endpoint, { tag, user, method = 'GET' } = {}) => new Request(origin + path, {
+        method, headers: { ...(tag ? { 'if-none-match': tag } : {}), ...(user ? { cookie: user } : {}) }
+    });
+    let handler;
+    beforeEach(() => {
+        handler = createHandler({ service, store, baseUrl: origin, authenticate: async request =>
+            ({ alice, bob })[request.headers.get('cookie')] || null });
+    });
+    it('revalidates a multi-page result without changing its live ranking window or missing new arrivals', async () => {
+        await patch('One'); await patch('Two'); await patch('Three');
+        const first = await handler(get());
+        const tag = first.headers.get('etag');
+        expect(tag).toMatch(/^W\//);
+        expect(first.headers.get('cache-control')).toMatch(/private.*must-revalidate/);
+        expect(first.headers.get('vary')).toContain('Cookie');
+        const page = await first.json();
+        clock = new Date(clock.getTime() + 2700);
+        const fresh = await (await handler(get())).json();
+        expect(fresh.nextCursor).not.toBe(page.nextCursor);
+        const cached = await handler(get(endpoint, { tag }));
+        expect(cached.status).toBe(304);
+        expect(await cached.text()).toBe('');
+        const head = await handler(get(endpoint, { method: 'HEAD' }));
+        expect(head.headers.get('etag')).toBe(tag);
+        expect(await head.text()).toBe('');
+        expect(cached.headers.get('vercel-cdn-cache-control')).toBe('no-store');
+        expect(cached.headers.get('cdn-cache-control')).toBe('no-store');
+        expect(cached.headers.get('etag')).toBe(tag);
+        // A new traversal beyond the short reuse window receives a new exact cursor.
+        clock = new Date(clock.getTime() + 60_000);
+        const later = await handler(get(endpoint, { tag }));
+        expect(later.status).toBe(200);
+        clock = new Date(clock.getTime() + 250);
+        await patch('Just published', { createdAt: clock.toISOString() });
+        const updated = await handler(get(endpoint, { tag: later.headers.get('etag') }));
+        expect(updated.status).toBe(200);
+        expect(names(await updated.json())).toEqual(['Just published', 'Three']);
+        const nextEndpoint = endpoint + '&cursor=' + fresh.nextCursor;
+        const nextPage = await handler(get(nextEndpoint));
+        expect(names(await nextPage.json())).toEqual(['One']);
+        clock = new Date(clock.getTime() + 60_000);
+        expect((await handler(get(nextEndpoint, { tag: nextPage.headers.get('etag') }))).status).toBe(304);
+    });
+    it('rechecks visibility, profile, reactions and account projections before allowing a cached JSON body', async () => {
+        const record = await patch('Public');
+        const anonymous = await handler(get());
+        const tag = anonymous.headers.get('etag');
+        const owner = await handler(get(endpoint, { tag, user: 'alice' }));
+        expect(owner.status).toBe(200);
+        expect((await owner.json()).patches[0].canEdit).toBe(true);
+        expect((await handler(get(endpoint, { tag: owner.headers.get('etag') }))).status).toBe(200);
+        await service.like(bob, record.id, true);
+        const liked = await handler(get(endpoint, { tag, user: 'bob' }));
+        expect(liked.status).toBe(200);
+        expect((await liked.json()).patches[0]).toMatchObject({ likedByMe: true, canEdit: false, likeCount: 1 });
+        await service.updateProfile(alice, { name: 'Renamed' });
+        expect((await (await handler(get(endpoint, { tag: liked.headers.get('etag'), user: 'bob' }))).json()).patches[0].authorName).toBe('Renamed');
+        await service.setVisibility(alice, record.id, { expectedRevision: 1, visibility: 'private' });
+        const revoked = await handler(get(endpoint, { tag: owner.headers.get('etag'), user: 'alice' }));
+        expect(revoked.status).toBe(200);
+        expect((await revoked.json()).patches).toEqual([]);
+        expect((await handler(get('/api/patches', { user: 'alice' }))).headers.get('cache-control')).toContain('no-store');
+        for (const path of ['/api/patches', '/api/public-patches?cursor=invalid']) {
+            const response = await handler(get(path, { tag }));
+            expect(response.status).toBe(path === '/api/patches' ? 401 : 400);
+            expect(response.headers.get('cache-control')).toContain('no-store');
+            expect(response.headers.has('etag')).toBe(false);
+        }
+    });
+    it('caches anonymous list HTML with inert escaped data before startup and revalidates the full rendered page', async () => {
+        const name = '</script><script>alert(1)</script>';
+        await patch('Hidden', { visibility: 'private' });
+        await patch('First'); await patch('Second'); await patch(name);
+        const shell = '<html><head><meta charset="utf-8"><script type="module" async id="patchPreload" src="/js/start-1.js"></script><title></title></head><body class="rack"><section id="patchLibrary" hidden></section></body></html>';
+        async function html(path, tag, source = shell) {
+            // This read has the same anonymous boundary as the actual Svelte endpoint.
+            const page = await (await publicRead({ patchApi: handler, siteOrigin: origin }, endpoint)).json();
+            return rackResponse(source, { head: '<title>Public patches</title>',
+                body: `<a href="/patches?cursor=${page.nextCursor}" rel="next">Next</a>`,
+                origin, view: 'public', status: 200 }, { request: get(path, { user: 'alice', tag }), page });
+        }
+        const response = await html('/patches');
+        expect(response.headers.get('cache-control')).toBe('private, max-age=0, stale-while-revalidate=60');
+        expect(response.headers.get('vercel-cdn-cache-control')).toBe('no-store');
+        const body = await response.text();
+        const data = /<script type="application\/json" id="publicCatalogueData">([^<]*)<\/script>/.exec(body);
+        const page = JSON.parse(data[1]);
+        expect(body.indexOf('id="publicCatalogueData"')).toBeLessThan(body.indexOf('id="patchPreload"'));
+        expect(body).not.toContain(name);
+        expect(names(page)).toEqual([name, 'Second']);
+        expect(page.patches.every(record => !record.canEdit && !('state' in record) && !('ownerId' in record))).toBe(true);
+        const tag = response.headers.get('etag');
+        clock = new Date(clock.getTime() + 1000);
+        expect((await html('/patches', tag)).status).toBe(304);
+        expect((await html('/patches', tag, shell.replace('start-1', 'start-2'))).status).toBe(200);
+        const filtered = await html('/patches?q=partial', tag);
+        expect(filtered.status).toBe(200);
+        expect(filtered.headers.get('cache-control')).toContain('must-revalidate');
+        expect(filtered.headers.get('cache-control')).not.toContain('stale-while-revalidate');
+        for (const [view, status] of [['public', 503], ['mine', 200]]) {
+            const other = rackResponse(shell, { head: '', body: '', origin, view, status });
+            expect(other.headers.get('cache-control')).toContain('no-store');
+            expect(await other.text()).not.toContain('publicCatalogueData');
+        }
+    });
+});
 
 describe('catalogue ranking and keyset pages', () => {
     it('ranks by likes received in each rolling period, including likes on older patches', async () => {

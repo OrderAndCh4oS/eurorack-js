@@ -38,5 +38,5 @@ export async function GET({ url, request, locals }) {
     } });
     return rackResponse(await locals.rackShell(), {
         head: catalogueHead(state, locals.siteOrigin), body, origin: locals.siteOrigin, view: state.view, status
-    });
+    }, state.view === 'public' && status === 200 ? { request, page } : undefined);
 }

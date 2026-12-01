@@ -6,7 +6,7 @@ import { CloudClient, parsePatchLocation, savedPatchUrl, rackPatchUrl } from '..
 const id = '01K00000000000000000000000';
 const state = () => ({ version: 3, plugins: { core: 1 }, modules: [], params: {}, cables: [], midiMappings: {} });
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
-function setup() {
+function setup(publicCatalogue = null) {
     let current = state();
     document.body.innerHTML = '<input id="patchName" value="My rack"><div id="patchLibrary" hidden></div><div id="rackView"></div><span id="activePatchLabel"></span><div id="patchNotice"></div><button id="savedPatchLink"></button><button id="savedPatchDetails" hidden></button><div class="patch-account-actions"><button id="patchProfile" hidden>My profile</button><button id="patchAccount"></button></div>';
     const app = { document, host: { serializePatch: () => structuredClone(current) }, theme: 'industrial', themeMode: 'light', renderAllCables: vi.fn(),
@@ -14,7 +14,7 @@ function setup() {
     const cloud = { get: vi.fn(), create: vi.fn(), copy: vi.fn(), update: vi.fn(), uploadPreview: vi.fn(), cancel: vi.fn(),
         updateProfile: vi.fn(), me: vi.fn(async () => ({ user: null })), signOut: vi.fn(async () => {}),
         configuration: vi.fn(async () => ({ enabled: false })), list: vi.fn(async () => ({ patches: [], nextCursor: null, previousCursor: null })) };
-    const library = new PatchLibrary({ app, cloud, createId: async () => id,
+    const library = new PatchLibrary({ app, cloud, publicCatalogue, createId: async () => id,
         previewLoader: async () => ({ cacheLocalPatchPreviews: vi.fn() }) });
     library.surface = document.getElementById('patchLibrary');
     return { app, cloud, library, edit: value => { current = value; } };
@@ -26,6 +26,168 @@ beforeEach(() => {
 });
 
 describe('patch library coordination', () => {
+    const publicPage = name => ({ patches: [{ id, name, visibility: 'public' }], nextCursor: null, previousCursor: null });
+    const catalogue = () => ({ peek: vi.fn(() => publicPage('Cached')), firstPage: vi.fn(), invalidate: vi.fn(), preload: vi.fn(), warmImages: vi.fn() });
+
+    it.each(['page', 'session'])('shows cached public cards immediately and revalidates once when the %s resolves first', async first => {
+        const cache = catalogue();
+        const { library, cloud } = setup(cache);
+        const config = deferred(), result = deferred();
+        cloud.configuration.mockReturnValue(config.promise);
+        cache.firstPage.mockReturnValue(result.promise);
+        const ready = library.initializeCloud();
+        library.show('public');
+        const heading = () => library.surface.querySelector('h3')?.textContent;
+        expect(heading()).toBe('Cached');
+        if (first === 'page') {
+            result.resolve(publicPage('Fresh')); await vi.waitFor(() => expect(heading()).toBe('Fresh'));
+            config.resolve({ enabled: true }); await ready;
+        } else {
+            config.resolve({ enabled: true }); await ready;
+            expect(heading()).toBe('Cached'); result.resolve(publicPage('Fresh'));
+        }
+        await vi.waitFor(() => expect(heading()).toBe('Fresh'));
+        expect(library.surface.getAttribute('aria-busy')).toBe('false');
+        expect(cache.firstPage).toHaveBeenCalledTimes(1);
+        expect(cloud.list).not.toHaveBeenCalled();
+    });
+
+    it.each([null, { id: 'alice' }])('revalidates direct public HTML once after discovering %j', async user => {
+        const cache = catalogue(), session = deferred();
+        const { library, cloud } = setup(cache);
+        window.history.replaceState(null, '', '/patches');
+        library.surface.dataset.serverCatalogue = 'public';
+        cloud.configuration.mockResolvedValue({ enabled: true });
+        cloud.me.mockReturnValue(session.promise);
+        cloud.list.mockResolvedValue(publicPage('Account'));
+        cache.firstPage.mockResolvedValue(publicPage('Anonymous'));
+        library.init();
+        expect(library.surface.querySelector('h3')?.textContent).toBe('Cached');
+        expect(cloud.list).not.toHaveBeenCalled(); expect(cache.firstPage).not.toHaveBeenCalled();
+        session.resolve({ user }); await library.ready;
+        await vi.waitFor(() => expect(library.surface.querySelector('h3')?.textContent).toBe(user ? 'Account' : 'Anonymous'));
+        expect(cloud.list).toHaveBeenCalledTimes(user ? 1 : 0);
+        expect(cache.firstPage).toHaveBeenCalledTimes(user ? 0 : 1);
+    });
+
+    it('refreshes every return, keeps public rows on timeout and allows a retry', async () => {
+        const cache = catalogue();
+        const { library } = setup(cache); library.config.enabled = true;
+        cache.firstPage.mockResolvedValueOnce(publicPage('Current')).mockRejectedValueOnce(new DOMException('Timed out', 'AbortError')).mockResolvedValueOnce(publicPage('Retry'));
+        library.show('public');
+        await vi.waitFor(() => expect(library.surface.querySelector('h3')?.textContent).toBe('Current'));
+        library.show('rack'); library.show('public');
+        expect(library.surface.querySelector('h3')?.textContent).toBe('Cached');
+        await vi.waitFor(() => expect(library.surface.textContent).toContain('Could not refresh patches.'));
+        expect(library.surface.querySelector('h3')?.textContent).toBe('Cached');
+        [...library.surface.querySelectorAll('button')].find(button => button.textContent === 'Try again').click();
+        await vi.waitFor(() => expect(library.surface.querySelector('h3')?.textContent).toBe('Retry'));
+        expect(cache.firstPage).toHaveBeenCalledTimes(3);
+    });
+
+    it.each([403, 404])('clears previously cached rows when refresh returns %i', async status => {
+        const cache = catalogue(); const { library } = setup(cache); library.config.enabled = true;
+        cache.firstPage.mockRejectedValue(Object.assign(new Error('Unavailable'), { status }));
+        library.show('public');
+        await vi.waitFor(() => expect(library.surface.textContent).toContain('Could not load patches.'));
+        expect(cache.invalidate).toHaveBeenCalledOnce();
+        expect(library.surface.querySelector('h3')).toBeNull();
+    });
+
+    it.each([null, { id: 'bob' }])('revalidates once after browser Back restores a catalogue for %j', async restoredUser => {
+        const cache = catalogue(), session = deferred();
+        const { cloud, library } = setup(cache);
+        window.history.replaceState(null, '', '/patches');
+        cloud.configuration.mockResolvedValue({ enabled: true });
+        cloud.me.mockResolvedValue({ user: { id: 'alice' } });
+        cloud.list.mockResolvedValue({ patches: [{ ...publicPage('Alice').patches[0], canEdit: true }] });
+        cache.firstPage.mockResolvedValue(publicPage('Anonymous'));
+        library.init(); await library.ready;
+        await vi.waitFor(() => expect(library.surface.textContent).toContain('Make private'));
+        cloud.list.mockClear(); cache.firstPage.mockClear(); cloud.me.mockClear();
+        cloud.me.mockReturnValue(session.promise); cloud.list.mockResolvedValue(publicPage('Current'));
+        const pageShow = persisted => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+        pageShow(false);
+        expect(cloud.me).not.toHaveBeenCalled();
+        pageShow(true); window.dispatchEvent(new Event('focus'));
+        expect(library.surface.querySelector('h3')?.textContent).toBe('Cached');
+        expect(library.surface.textContent).not.toContain('Make private');
+        session.resolve({ user: restoredUser });
+        await vi.waitFor(() => expect(library.surface.querySelector('h3')?.textContent).toBe(restoredUser ? 'Current' : 'Anonymous'));
+        expect(cloud.me).toHaveBeenCalledOnce();
+        expect(cloud.list).toHaveBeenCalledTimes(restoredUser ? 1 : 0);
+        expect(cache.firstPage).toHaveBeenCalledTimes(restoredUser ? 0 : 1);
+        expect(library.surface.textContent).not.toContain('Make private');
+    });
+
+    it.each([true, false])('treats a configuration outage separately from a disabled catalogue (outage %s)', async unavailable => {
+        const cache = catalogue(); const { library, cloud } = setup(cache);
+        const config = deferred(); cloud.configuration.mockReturnValue(config.promise);
+        cache.firstPage.mockRejectedValue(new TypeError('Offline'));
+        const ready = library.initializeCloud(); library.show('public');
+        config.resolve({ enabled: false, unavailable }); await ready;
+        expect(library.surface.querySelector('h3')?.textContent).toBe(unavailable ? 'Cached' : undefined);
+        expect(library.surface.textContent).toContain(unavailable ? 'Could not refresh patches' : 'Public patches are unavailable');
+    });
+
+    it('enables owner actions from the signed-in list and ignores the late anonymous read', async () => {
+        const cache = catalogue(), anonymous = deferred(), signedIn = deferred();
+        const { library, cloud } = setup(cache);
+        cache.firstPage.mockReturnValue(anonymous.promise);
+        cache.invalidate.mockImplementation(() => cache.peek.mockReturnValue(null));
+        cloud.configuration.mockResolvedValue({ enabled: true });
+        cloud.me.mockResolvedValue({ user: { id: 'alice' } });
+        cloud.list.mockReturnValue(signedIn.promise);
+        const ready = library.initializeCloud(); library.show('public');
+        expect(library.surface.textContent).toContain('Cached');
+        expect(library.surface.textContent).not.toContain('Make private');
+        await ready;
+        expect(cloud.list).toHaveBeenCalledTimes(1);
+        expect(library.surface.textContent).toContain('Cached');
+        expect(library.surface.textContent).not.toContain('Make private');
+        signedIn.resolve({ patches: [{ ...publicPage('Mine').patches[0], canEdit: true }] });
+        await vi.waitFor(() => expect(library.surface.textContent).toContain('Make private'));
+        expect(cache.warmImages).toHaveBeenCalledTimes(1);
+        anonymous.resolve(publicPage('Old')); await Promise.resolve();
+        expect(library.surface.querySelector('h3')?.textContent).toBe('Mine');
+        cloud.me.mockResolvedValue({ user: { id: 'bob' } }); cloud.list.mockResolvedValue(publicPage('Public'));
+        await library.refreshSession();
+        await vi.waitFor(() => expect(library.surface.querySelector('h3')?.textContent).toBe('Public'));
+        expect(cache.invalidate).toHaveBeenCalledTimes(1);
+        expect(library.surface.textContent).not.toContain('Make private');
+    });
+
+    it('keeps filtered, paginated and account lists isolated from the public snapshot', async () => {
+        const cache = catalogue(); const { library, cloud } = setup(cache); library.config.enabled = true;
+        library.query = 'drums'; library.show('public');
+        expect(library.surface.textContent).not.toContain('Cached');
+        library.query = ''; library.cursor = 'next'; library.show('public');
+        library.cursor = null; library.user = { id: 'alice' }; library.show('mine');
+        expect(cache.firstPage).not.toHaveBeenCalled(); expect(cache.peek).not.toHaveBeenCalled();
+        expect(cloud.list).toHaveBeenCalledTimes(3);
+        await Promise.resolve();
+    });
+
+    it('retains the server-rendered dark thumbnail through the cached render and fresh response', async () => {
+        const cache = catalogue(), result = deferred();
+        const { app, library } = setup(cache);
+        library.config.enabled = true; app.themeMode = 'dark';
+        const page = publicPage('Rack');
+        page.patches[0].images = { thumbnail: '/light.png', dark: { thumbnail: '/dark.png' } };
+        cache.peek.mockReturnValue(page); cache.firstPage.mockReturnValue(result.promise);
+        window.history.replaceState(null, '', '/patches');
+        library.surface.dataset.serverCatalogue = 'public'; library.serverCatalogueLocation = window.location.href;
+        library.surface.innerHTML = `<article class="patch-entry" data-patch-source="cloud" data-patch-id="${id}">
+            <a class="patch-preview-frame"><img src="/light.png" srcset="/dark.png" data-dark-srcset="/dark.png"></a></article>`;
+        const thumbnail = library.surface.querySelector('img');
+        Object.defineProperties(thumbnail, { complete: { value: true }, naturalWidth: { value: 100 } });
+        library.show('public');
+        expect(library.surface.querySelector('img')).toBe(thumbnail);
+        result.resolve(page); await vi.waitFor(() => expect(library.listLoading.public).toBe(false));
+        expect(library.surface.querySelector('img')).toBe(thumbnail);
+        expect(thumbnail.getAttribute('src')).toBe('/dark.png'); expect(thumbnail.hasAttribute('srcset')).toBe(false);
+    });
+
     it('opens the saved rack while configuration and account discovery are pending', async () => {
         const { app, cloud, library } = setup(); const config = deferred(), session = deferred();
         window.history.replaceState(null, '', `/patches/${id}`);

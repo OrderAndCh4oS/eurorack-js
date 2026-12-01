@@ -315,16 +315,4 @@ describe('Matrix - 4x4 Matrix Mixer', () => {
             Object.entries(inputs).forEach(([name, buffer]) => expect(matrix.inputs[name]).toBe(buffer));
         });
     });
-
-    describe('module metadata', () => {
-        it('has valid metadata and UI contract', () => {
-            expect(matrixModule.id).toBe('matrix');
-            expect(matrixModule.category).toBe('utility');
-            expect(matrixModule.hp).toBe(8);
-            expect(matrixModule.ui.knobs.length).toBe(16);
-            expect(matrixModule.ui.switches.length).toBe(4);
-            expect(matrixModule.ui.inputs.map(input => input.port)).toEqual(['in1', 'in2', 'in3', 'in4']);
-            expect(matrixModule.ui.outputs.map(output => output.port)).toEqual(['outA', 'outB', 'outC', 'outD']);
-        });
-    });
 });

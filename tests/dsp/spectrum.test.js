@@ -17,28 +17,6 @@ describe('SPECTRUM - Spectrum Analyzer', () => {
         });
     });
 
-    describe('module metadata', () => {
-        it('should have correct id', () => {
-            expect(spectrumModule.id).toBe('spectrum');
-        });
-
-        it('should have correct name', () => {
-            expect(spectrumModule.name).toBe('SPECTRUM');
-        });
-
-        it('should have correct HP width', () => {
-            expect(spectrumModule.hp).toBe(12);
-        });
-
-        it('should have utility category', () => {
-            expect(spectrumModule.category).toBe('utility');
-        });
-
-        it('should have render function for custom UI', () => {
-            expect(typeof spectrumModule.render).toBe('function');
-        });
-    });
-
     describe('initialization', () => {
         it('should create FFT magnitude buffer', () => {
             expect(dsp.magnitudes).toBeInstanceOf(Float32Array);

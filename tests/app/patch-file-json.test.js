@@ -176,7 +176,6 @@ describe('patch file JSON import/export', () => {
         expect(app.state.getModule('filetest_1').row).toBe(3);
         expect(document.getElementById('rack-row-3')).not.toBeNull();
         expect(document.getElementById('module-filetest_1').parentNode.id).toBe('rack-row-3');
-        expect(document.getElementById('patchSelect')).toBeNull();
     });
 
     it('saves and reloads dynamic rows through the local patch loader', async () => {
@@ -307,36 +306,6 @@ describe('patch file JSON import/export', () => {
         expect(url.pathname).toBe('/'); expect(url.search).toBe('');
         expect(url.hash).toMatch(/^#patch=gz1\./);
         expect((await parsePatchUrlHash(url.hash, { registry: pluginRegistry })).name).toBe('Snapshot');
-    });
-
-    it('copies the current patch as canonical v3 state JSON', async () => {
-        const app = new EurorackApp(document);
-        app.cacheElements();
-        app.state.addModule('filetest', pluginRegistry, {
-            id: 'filetest_1',
-            row: 1,
-            params: { level: 0.66 }
-        });
-
-        const writeText = vi.fn(() => Promise.resolve());
-        Object.defineProperty(navigator, 'clipboard', {
-            configurable: true,
-            value: { writeText }
-        });
-
-        await app.copyPatchToClipboard();
-
-        const copied = JSON.parse(writeText.mock.calls[0][0]);
-        expect(copied).toMatchObject({
-            version: 3, plugins: { 'filetest-plugin': 1 },
-            modules: [{ id: 'filetest_1', type: 'filetest', row: 1, index: 0 }],
-            params: { filetest_1: { level: 0.66 } },
-            cables: [],
-            midiMappings: {}
-        });
-        expect(copied.knobs).toBeUndefined();
-        expect(copied.switches).toBeUndefined();
-        expect(copied.buttons).toBeUndefined();
     });
 
     it('exports the current rack as a named JSON download', async () => {

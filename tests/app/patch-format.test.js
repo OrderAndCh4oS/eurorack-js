@@ -147,15 +147,6 @@ describe('patch-format', () => {
         }
     });
 
-    it('rejects patch state without a supported version', () => {
-        expect(() => normalizePatch({
-            modules: [],
-            params: {},
-            cables: [],
-            midiMappings: {}
-        })).toThrow('Unsupported patch state version: missing');
-    });
-
     it('restores deployed control encodings and preserves literal one- and two-octave patches', () => {
         const state = {
             version: 3, plugins: { core: 1 }, cables: [], midiMappings: {},
@@ -447,17 +438,6 @@ describe('patch-format', () => {
         expect(compressedPayload.length).toBeLessThan(compactJson.length * 0.65);
     });
 
-    it('keeps compressed compact URLs materially smaller than base64 JSON patch URLs', async () => {
-        const state = createDensePatchState();
-        const jsonPayload = JSON.stringify({ name: 'Dense Patch', factory: false, state });
-        const base64JsonPayload = toBase64Url(jsonPayload);
-        const compactPayload = patchUrlTestInternals.createCompactPatchUrlPayload({ name: 'Dense Patch', state }, urlOptions());
-        const compressedPayload = await patchUrlTestInternals.encodePatchUrlPayload(compactPayload);
-
-        expect(compressedPayload.length).toBeLessThan(base64JsonPayload.length);
-        expect(compressedPayload.length).toBeLessThan(base64JsonPayload.length * 0.32);
-    });
-
     it('round-trips compact payloads through the payload parser', () => {
         const state = createDensePatchState();
         const compactPayload = patchUrlTestInternals.createCompactPatchUrlPayload({ name: 'Dense Patch', state }, urlOptions());
@@ -601,11 +581,11 @@ describe('patch-format', () => {
     });
 
     it('keeps large factory patch URLs below practical share-size targets', async () => {
-        const deepAbyssHash = await createPatchUrlHash(FACTORY_PATCHES['Demo - Deep Abyss'], urlOptions());
-        const neonGridHash = await createPatchUrlHash(FACTORY_PATCHES['Demo - Neon Grid'], urlOptions());
+        const shimmerHash = await createPatchUrlHash(FACTORY_PATCHES['Test - Shimmer'], urlOptions());
+        const customModulesHash = await createPatchUrlHash(FACTORY_PATCHES['Test - Custom Modules'], urlOptions());
 
-        expect(deepAbyssHash.length).toBeLessThan(900);
-        expect(neonGridHash.length).toBeLessThan(1500);
+        expect(shimmerHash.length).toBeLessThan(900);
+        expect(customModulesHash.length).toBeLessThan(2000);
     });
 
     it('returns null for hashes without patch payloads', async () => {

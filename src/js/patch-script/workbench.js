@@ -7,11 +7,11 @@ import { highlightPatchScript } from './syntax-highlighter.js';
 import { ModuleSourceBrowser } from './module-source-browser.js';
 import { LocalModuleStore } from '../local-modules/store.js';
 
-export const STARTER_SCRIPT_ID = '__starter__';
+const STARTER_SCRIPT_ID = '__starter__';
 export const CURRENT_RACK_SCRIPT_ID = '__current_rack__';
 export const PATCH_GUIDE_URL = '/docs/patch-workbench-guide';
 export const PATCH_REFERENCE_URL = '/docs/patch-workbench';
-export const STARTER_SCRIPT = `patch()
+const STARTER_SCRIPT = `patch()
   .module('vco', 'osc', { coarse: 0.3 })
   .module('out', 'main', { volume: 0.65 })
   .connect('osc.triangle', 'main.L')

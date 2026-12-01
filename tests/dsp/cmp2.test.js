@@ -584,49 +584,4 @@ describe('CMP2 Module', () => {
             expect(dsp.outputs.ff[bufferSize - 1] === 0 || dsp.outputs.ff[bufferSize - 1] === 10).toBe(true);
         });
     });
-
-    describe('Module Metadata', () => {
-        it('should have correct module id', () => {
-            expect(cmp2Module.id).toBe('cmp2');
-        });
-
-        it('should have correct HP width', () => {
-            expect(cmp2Module.hp).toBe(6);
-        });
-
-        it('should have UI definition', () => {
-            expect(cmp2Module.ui).toBeDefined();
-            expect(cmp2Module.ui.knobs).toBeDefined();
-            expect(cmp2Module.ui.inputs).toBeDefined();
-            expect(cmp2Module.ui.outputs).toBeDefined();
-        });
-
-        it('should define shift and size knobs for both comparators', () => {
-            const knobParams = cmp2Module.ui.knobs.map(k => k.param);
-            expect(knobParams).toContain('shift1');
-            expect(knobParams).toContain('size1');
-            expect(knobParams).toContain('shift2');
-            expect(knobParams).toContain('size2');
-        });
-
-        it('should define all inputs', () => {
-            const inputPorts = cmp2Module.ui.inputs.map(i => i.port);
-            expect(inputPorts).toContain('in1');
-            expect(inputPorts).toContain('in2');
-            expect(inputPorts).toContain('shiftCV1');
-            expect(inputPorts).toContain('sizeCV1');
-        });
-
-        it('should define all outputs', () => {
-            const outputPorts = cmp2Module.ui.outputs.map(o => o.port);
-            expect(outputPorts).toContain('out1');
-            expect(outputPorts).toContain('not1');
-            expect(outputPorts).toContain('out2');
-            expect(outputPorts).toContain('not2');
-            expect(outputPorts).toContain('and');
-            expect(outputPorts).toContain('or');
-            expect(outputPorts).toContain('xor');
-            expect(outputPorts).toContain('ff');
-        });
-    });
 });

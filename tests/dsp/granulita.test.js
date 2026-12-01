@@ -344,11 +344,6 @@ describe('GRANULITA (Granular Chord Generator)', () => {
             }
         });
 
-        it('should output only wet signal at blend = 1', () => {
-            granulita.params.blend = 1; // Full wet
-            expect(granulita.params.blend).toBe(1);
-        });
-
         it('does not pass dry input at full wet before grains are triggered', () => {
             granulita.params.blend = 1;
             granulita.params.hitMode = 2;
@@ -366,121 +361,10 @@ describe('GRANULITA (Granular Chord Generator)', () => {
         });
     });
 
-    describe('pitch knob behavior', () => {
-        it('should have no transposition at pitch = 0.5', () => {
-            granulita.params.pitch = 0.5;
-            expect(granulita.params.pitch).toBe(0.5);
-        });
-
-        it('should transpose down at pitch < 0.5', () => {
-            granulita.params.pitch = 0;
-            expect(granulita.params.pitch).toBe(0);
-        });
-
-        it('should transpose up at pitch > 0.5', () => {
-            granulita.params.pitch = 1;
-            expect(granulita.params.pitch).toBe(1);
-        });
-    });
-
-    describe('chord knob behavior', () => {
-        it('should select from 16 chord types', () => {
-            // Test that chord values 0-15 are valid
-            for (let c = 0; c < 16; c++) {
-                granulita.params.chord = c / 15;
-                expect(granulita.params.chord).toBeGreaterThanOrEqual(0);
-                expect(granulita.params.chord).toBeLessThanOrEqual(1);
-            }
-        });
-    });
-
-    describe('voice knob behavior', () => {
-        it('should select which voice tracks input (0-3)', () => {
-            granulita.params.voice = 0;
-            expect(granulita.params.voice).toBe(0);
-
-            granulita.params.voice = 0.75;
-            expect(granulita.params.voice).toBe(0.75);
-        });
-    });
-
-    describe('verb knob behavior', () => {
-        it('should control reverb decay at low values', () => {
-            granulita.params.verb = 0.2;
-            expect(granulita.params.verb).toBe(0.2);
-        });
-
-        it('should add shimmer at high values', () => {
-            granulita.params.verb = 0.7;
-            expect(granulita.params.verb).toBe(0.7);
-        });
-
-        it('should go infinite past 0.75', () => {
-            granulita.params.verb = 0.9;
-            expect(granulita.params.verb).toBe(0.9);
-        });
-    });
-
-    describe('count knob behavior', () => {
-        it('should have few grains at low count', () => {
-            granulita.params.count = 0.1;
-            expect(granulita.params.count).toBe(0.1);
-        });
-
-        it('should have many grains at high count', () => {
-            granulita.params.count = 1;
-            expect(granulita.params.count).toBe(1);
-        });
-    });
-
-    describe('length knob behavior', () => {
-        it('should have short grains at low length', () => {
-            granulita.params.length = 0;
-            expect(granulita.params.length).toBe(0);
-        });
-
-        it('should have long grains at high length', () => {
-            granulita.params.length = 1;
-            expect(granulita.params.length).toBe(1);
-        });
-    });
-
-    describe('direction switch behavior', () => {
-        it('should play forward at direction = 2 (FWD)', () => {
-            granulita.params.direction = 2;
-            expect(granulita.params.direction).toBe(2);
-        });
-
-        it('should play backward at direction = 0 (REV)', () => {
-            granulita.params.direction = 0;
-            expect(granulita.params.direction).toBe(0);
-        });
-
-        it('should play randomly at direction = 1 (BTH)', () => {
-            granulita.params.direction = 1;
-            expect(granulita.params.direction).toBe(1);
-        });
-    });
-
     describe('hitMode switch behavior', () => {
         function fillAudio(buffer) {
             for (let i = 0; i < buffer.length; i++) buffer[i] = 2 * Math.sin(2 * Math.PI * i / 8);
         }
-
-        it('should freeze at hitMode = 0 (FRZ)', () => {
-            granulita.params.hitMode = 0;
-            expect(granulita.params.hitMode).toBe(0);
-        });
-
-        it('should sync grains at hitMode = 1 (SYNC)', () => {
-            granulita.params.hitMode = 1;
-            expect(granulita.params.hitMode).toBe(1);
-        });
-
-        it('should trigger at hitMode = 2 (TRIG)', () => {
-            granulita.params.hitMode = 2;
-            expect(granulita.params.hitMode).toBe(2);
-        });
 
         it('FRZ continuously emits grains without requiring a Hit edge', () => {
             const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0);
@@ -566,79 +450,166 @@ describe('GRANULITA (Granular Chord Generator)', () => {
         });
     });
 
-    describe('hit gate input', () => {
-        it('should respond to gate above 2V threshold', () => {
-            // Fill buffer
-            for (let j = 0; j < 10; j++) {
-                for (let i = 0; i < 512; i++) {
-                    granulita.inputs.inL[i] = Math.sin(i * 0.1) * 3;
-                    granulita.inputs.inR[i] = Math.sin(i * 0.1) * 3;
+    describe('CV modulation and LED indicators', () => {
+        function primeGranulita(params = {}, cv = {}, blocks = 16) {
+            let seed = 0x1234567;
+            const randomSpy = vi.spyOn(Math, 'random').mockImplementation(() => {
+                seed = (1664525 * seed + 1013904223) >>> 0;
+                return seed / 0x100000000;
+            });
+            try {
+                const instance = createGranulita({ sampleRate: 4000, bufferSize: 256 });
+                Object.assign(instance.params, {
+                    blend: 1,
+                    pitch: 0.5,
+                    chord: 0,
+                    voice: 0,
+                    verb: 0,
+                    count: 0.5,
+                    length: 0.3,
+                    direction: 2,
+                    hitMode: 0,
+                    ...params
+                });
+                for (const [port, value] of Object.entries(cv)) {
+                    instance.inputs[port].fill(value);
                 }
-                granulita.process();
+                const out = [];
+                for (let b = 0; b < blocks; b++) {
+                    for (let i = 0; i < 256; i++) {
+                        const s = Math.sin((b * 256 + i) * 0.35) * 3;
+                        instance.inputs.inL[i] = s;
+                        instance.inputs.inR[i] = s;
+                    }
+                    instance.process();
+                    if (b >= 8) out.push(...instance.outputs.outL);
+                }
+                return out;
+            } finally {
+                randomSpy.mockRestore();
             }
+        }
 
-            // Apply gate above threshold
-            granulita.inputs.hit.fill(3); // 3V > 2V threshold
-            granulita.process();
+        function diffEnergy(a, b) {
+            let sum = 0;
+            for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+            return sum / a.length;
+        }
 
-            // Gate should be detected
-            expect(granulita.inputs.hit[0]).toBe(3);
+        function zeroCrossings(samples) {
+            let n = 0;
+            for (let i = 1; i < samples.length; i++) {
+                if ((samples[i] >= 0) !== (samples[i - 1] >= 0)) n++;
+            }
+            return n;
+        }
+
+        it('transposes grain pitch down at pitch = 0 and up at pitch = 1', () => {
+            const down = primeGranulita({ pitch: 0, chord: 0, count: 0.25 });
+            const neutral = primeGranulita({ pitch: 0.5, chord: 0, count: 0.25 });
+            const up = primeGranulita({ pitch: 1, chord: 0, count: 0.25 });
+
+            expect(zeroCrossings(up)).toBeGreaterThan(zeroCrossings(neutral));
+            expect(zeroCrossings(neutral)).toBeGreaterThan(zeroCrossings(down));
         });
 
-        it('should not respond to gate below 2V threshold', () => {
-            granulita.inputs.hit.fill(1); // 1V < 2V threshold
-            granulita.process();
+        it('changes harmonic grain content across chord, voice, count, length, and direction controls', () => {
+            const base = primeGranulita({ chord: 0, voice: 0, count: 0.25, length: 0.2, direction: 2 });
 
-            expect(granulita.inputs.hit[0]).toBe(1);
-        });
-    });
-
-    describe('CV modulation', () => {
-        it('should respond to blend CV', () => {
-            granulita.inputs.blendCV.fill(2.5); // +2.5V
-            granulita.process();
-            expect(granulita.inputs.blendCV[0]).toBe(2.5);
+            expect(diffEnergy(base, primeGranulita({ chord: 0.6, voice: 0, count: 0.25, length: 0.2, direction: 2 }))).toBeGreaterThan(0.05);
+            expect(diffEnergy(base, primeGranulita({ chord: 0.6, voice: 0.75, count: 0.25, length: 0.2, direction: 2 }))).toBeGreaterThan(0.05);
+            expect(diffEnergy(base, primeGranulita({ chord: 0, voice: 0, count: 1, length: 0.2, direction: 2 }))).toBeGreaterThan(0.05);
+            expect(diffEnergy(base, primeGranulita({ chord: 0, voice: 0, count: 0.25, length: 0.85, direction: 2 }))).toBeGreaterThan(0.05);
+            expect(diffEnergy(base, primeGranulita({ chord: 0, voice: 0, count: 0.25, length: 0.2, direction: 0 }))).toBeGreaterThan(0.05);
         });
 
-        it('should respond to pitch CV', () => {
-            granulita.inputs.pitchCV.fill(2.5);
-            granulita.process();
-            expect(granulita.inputs.pitchCV[0]).toBe(2.5);
+        it('extends wet tail decay as verb increases', () => {
+            const tailEnergy = verb => {
+                const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0.005);
+                try {
+                    const instance = createGranulita({ sampleRate: 44100, bufferSize: 512 });
+                    Object.assign(instance.params, { blend: 1, verb, count: 0.6, length: 0.15, hitMode: 2 });
+                    for (let b = 0; b < 6; b++) {
+                        for (let i = 0; i < 512; i++) {
+                            instance.inputs.inL[i] = Math.sin((b * 512 + i) * 0.1) * 3;
+                            instance.inputs.inR[i] = instance.inputs.inL[i];
+                        }
+                        instance.inputs.hit.fill(b === 3 ? 5 : 0);
+                        instance.process();
+                    }
+                    instance.inputs.inL.fill(0);
+                    instance.inputs.inR.fill(0);
+                    instance.inputs.hit.fill(0);
+                    let tail = 0;
+                    for (let b = 0; b < 30; b++) {
+                        instance.process();
+                        if (b >= 15) tail += instance.outputs.outL.reduce((s, v) => s + Math.abs(v), 0);
+                    }
+                    return tail;
+                } finally {
+                    randomSpy.mockRestore();
+                }
+            };
+
+            expect(tailEnergy(0.85)).toBeGreaterThan(tailEnergy(0.1) * 2);
         });
 
-        it('should respond to chord CV', () => {
-            granulita.inputs.chordCV.fill(2.5);
-            granulita.process();
-            expect(granulita.inputs.chordCV[0]).toBe(2.5);
+        it('responds to hit triggers above 2V and ignores sub-threshold gates in TRIG mode', () => {
+            const runWithHit = hitLevel => {
+                const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0.005);
+                try {
+                    const instance = createGranulita({ sampleRate: 44100, bufferSize: 512 });
+                    Object.assign(instance.params, { blend: 1, verb: 0, count: 0.6, length: 0.3, hitMode: 2 });
+                    for (let b = 0; b < 6; b++) {
+                        for (let i = 0; i < 512; i++) {
+                            instance.inputs.inL[i] = Math.sin((b * 512 + i) * 0.1) * 3;
+                            instance.inputs.inR[i] = instance.inputs.inL[i];
+                        }
+                        instance.process();
+                    }
+                    instance.inputs.hit.fill(hitLevel);
+                    instance.process();
+                    return Math.max(...instance.outputs.outL.map(Math.abs));
+                } finally {
+                    randomSpy.mockRestore();
+                }
+            };
+
+            expect(runWithHit(1)).toBeLessThan(0.001);
+            expect(runWithHit(3)).toBeGreaterThan(0.1);
         });
 
-        it('should respond to voice CV', () => {
-            granulita.inputs.voiceCV.fill(2.5);
-            granulita.process();
-            expect(granulita.inputs.voiceCV[0]).toBe(2.5);
+        it('modulates pitch, chord, voice, verb, count, and length via CV inputs', () => {
+            const base = primeGranulita({ chord: 0.6, voice: 0, verb: 0.2, count: 0.3, length: 0.3 });
+
+            expect(diffEnergy(base, primeGranulita({ chord: 0.6, voice: 0, verb: 0.2, count: 0.3, length: 0.3 }, { pitchCV: 2.5 }))).toBeGreaterThan(0.05);
+            expect(diffEnergy(base, primeGranulita({ chord: 0.6, voice: 0, verb: 0.2, count: 0.3, length: 0.3 }, { chordCV: 2.0 }))).toBeGreaterThan(0.05);
+            expect(diffEnergy(base, primeGranulita({ chord: 0.6, voice: 0, verb: 0.2, count: 0.3, length: 0.3 }, { voiceCV: 3.5 }))).toBeGreaterThan(0.05);
+            expect(diffEnergy(base, primeGranulita({ chord: 0.6, voice: 0, verb: 0.2, count: 0.3, length: 0.3 }, { verbCV: 3.5 }))).toBeGreaterThan(0.01);
+            expect(diffEnergy(base, primeGranulita({ chord: 0.6, voice: 0, verb: 0.2, count: 0.3, length: 0.3 }, { countCV: 3.5 }))).toBeGreaterThan(0.05);
+            expect(diffEnergy(base, primeGranulita({ chord: 0.6, voice: 0, verb: 0.2, count: 0.3, length: 0.3 }, { lengthCV: 3.5 }))).toBeGreaterThan(0.05);
         });
 
-        it('should respond to verb CV', () => {
-            granulita.inputs.verbCV.fill(2.5);
+        it('shifts dry/wet balance with blendCV', () => {
+            for (let i = 0; i < 512; i++) {
+                granulita.inputs.inL[i] = Math.sin(i * 0.1) * 3;
+                granulita.inputs.inR[i] = Math.sin(i * 0.1) * 3;
+            }
+            granulita.params.blend = 0;
+            granulita.params.hitMode = 2;
+            granulita.inputs.blendCV.fill(0);
             granulita.process();
-            expect(granulita.inputs.verbCV[0]).toBe(2.5);
+            const dryPeak = Math.max(...granulita.outputs.outL.map(Math.abs));
+
+            granulita.inputs.blendCV.fill(5);
+            granulita.process();
+            const wetPeak = Math.max(...granulita.outputs.outL.map(Math.abs));
+
+            expect(dryPeak).toBeGreaterThan(2.5);
+            expect(wetPeak).toBeLessThan(0.1);
         });
 
-        it('should respond to count CV', () => {
-            granulita.inputs.countCV.fill(2.5);
-            granulita.process();
-            expect(granulita.inputs.countCV[0]).toBe(2.5);
-        });
-
-        it('should respond to length CV', () => {
-            granulita.inputs.lengthCV.fill(2.5);
-            granulita.process();
-            expect(granulita.inputs.lengthCV[0]).toBe(2.5);
-        });
-    });
-
-    describe('LED indicators', () => {
-        it('should update active LED based on signal', () => {
+        it('lights the active LED when processing loud signal', () => {
             for (let j = 0; j < 10; j++) {
                 for (let i = 0; i < 512; i++) {
                     granulita.inputs.inL[i] = Math.sin(i * 0.1) * 5;
@@ -647,7 +618,7 @@ describe('GRANULITA (Granular Chord Generator)', () => {
                 granulita.process();
             }
 
-            expect(typeof granulita.leds.active).toBe('number');
+            expect(granulita.leds.active).toBeGreaterThan(0);
         });
     });
 
@@ -810,50 +781,5 @@ describe('GRANULITA (Granular Chord Generator)', () => {
         dsp.params.blend = 1;
         dsp.process();
         for (const out of Object.values(dsp.outputs)) expect(Math.max(...out.map(Math.abs))).toBeLessThan(0.0001);
-    });
-
-    describe('freeze mode behavior', () => {
-        it('should freeze buffer when hitMode=FRZ and gate is high', () => {
-            // Fill buffer first
-            for (let j = 0; j < 10; j++) {
-                for (let i = 0; i < 512; i++) {
-                    granulita.inputs.inL[i] = Math.sin(i * 0.1) * 3;
-                    granulita.inputs.inR[i] = Math.sin(i * 0.1) * 3;
-                }
-                granulita.process();
-            }
-
-            // Set freeze mode and high gate
-            granulita.params.hitMode = 0; // FRZ
-            granulita.inputs.hit.fill(5); // High gate
-
-            // Record buffer write position (if accessible) or just verify processing
-            granulita.process();
-
-            // In freeze mode, grains should still play but buffer shouldn't update
-            expect(granulita.params.hitMode).toBe(0);
-        });
-    });
-
-    describe('module metadata', () => {
-        it('should have correct module id', () => {
-            expect(granulitaModule.id).toBe('granulita');
-        });
-
-        it('should have correct HP size', () => {
-            expect(granulitaModule.hp).toBe(8);
-        });
-
-        it('should have correct category', () => {
-            expect(granulitaModule.category).toBe('effect');
-        });
-
-        it('should have UI definition', () => {
-            expect(granulitaModule.ui).toBeDefined();
-            expect(granulitaModule.ui.knobs).toBeDefined();
-            expect(granulitaModule.ui.switches).toBeDefined();
-            expect(granulitaModule.ui.inputs).toBeDefined();
-            expect(granulitaModule.ui.outputs).toBeDefined();
-        });
     });
 });

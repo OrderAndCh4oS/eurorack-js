@@ -29,10 +29,10 @@ Hard requirements:
 - Add an `Implementation Plan` section to the research doc before writing module code. Include module ID, category, branch/worktree or workspace path, DSP model, params, inputs, outputs, LEDs, factory patch needs, focused tests, full validation command, and known assumptions.
 - Write `tests/dsp/{moduleId}.test.js` before or alongside implementation, covering initialization, voltage/output ranges, params, CV/audio/gate/trigger behavior, reset, LEDs, and buffer integrity.
 - Implement `src/js/modules/{moduleId}/index.js` as a self-contained module with metadata, `createDSP()`, and declarative/custom UI.
-- Register the module in `src/js/rack/module-manifest.js` with `{ id: '{moduleId}', load: () => import('../modules/{moduleId}/index.js') }`. The module definition owns `category`.
+- Register the module in `src/js/rack/module-manifest.js` and `src/js/rack/core-definitions.js` (same order, preserving `m0`..`mN` aliases) and bump the shared worklet graph revision in `src/js/audio/worklet-engine.js`, `src/js/audio/worklet/processor.js`, and `src/js/audio/worklet/core-plugin.js`. The module definition owns `category`.
 - Update `AGENTS.md`, `README.md`, and `docs/creating-modules.md` if the module adds a new module, pattern, category guidance, or workflow detail.
 - Create a factory test patch at `src/js/config/patches/test-{moduleId}.js` that demonstrates the module connected to audible or visible output.
-- Import that patch in `src/js/config/patches/index.js` and add it to `FACTORY_PATCHES` so it appears in the app dropdown.
+- Import that patch in `src/js/config/test-patches.js` and add it to `TEST_PATCHES` (`FACTORY_PATCHES` includes it automatically), then refresh playable demo routes with `node scripts/playable-demo-pages.mjs --write-routes`.
 - Use exact port names from each module definition's `ui.inputs[]` and `ui.outputs[]`; do not guess cable ports.
 - Keep unrelated changes out of the module work. Do not revert user changes.
 
@@ -47,7 +47,8 @@ Coordinator workflow:
 
 Validation:
 - Run `npm test -- tests/dsp/{moduleId}.test.js tests/rack/module-contracts.test.js tests/research/module-queue.test.js`
-- Run `npm test -- tests/config/factory-patches.test.js tests/app/patch-format.test.js`
+- Run `npm test -- tests/config/patch-catalogs.test.js tests/config/factory-patches.test.js tests/app/patch-format.test.js tests/playable-demo-routes.test.js`
+- Run `npm run audit:dsp -- --module {moduleId} --matrix --strict-voltage`
 - Run `npm test` before marking the queue row `done`.
 
 Final response:

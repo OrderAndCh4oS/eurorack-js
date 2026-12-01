@@ -11,7 +11,7 @@ if (process.env.VERCEL_ENV) {
         console.log(`Neon email sign-in: ${endpoint} → ${baseUrl}/api/webhooks/neon-auth`);
     }
 }
-const migrateTarget = process.env.EURORACK_MIGRATE_DATABASE || (process.env.EURORACK_MIGRATE_PREVIEW === '1' ? 'preview' : null);
+const migrateTarget = process.env.EURORACK_MIGRATE_DATABASE || null;
 if (migrateTarget) {
     if (process.env.VERCEL !== '1' || !['preview', 'production'].includes(migrateTarget) || process.env.VERCEL_ENV !== migrateTarget) {
         throw new Error('Migration target must exactly match this Vercel deployment environment.');

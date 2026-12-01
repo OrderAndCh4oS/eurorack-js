@@ -155,10 +155,6 @@ export class PluginRegistry {
         return this.getAllDefinitions().filter(definition => definition.category === category);
     }
 
-    getCategories() {
-        return CATEGORY_ORDER.filter(category => this.getByCategory(category).length > 0);
-    }
-
     getModuleOrder(id) {
         return this.moduleOrder.get(id) ?? Number.MAX_SAFE_INTEGER;
     }

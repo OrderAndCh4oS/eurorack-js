@@ -51,7 +51,6 @@ test('each print has two palettes and edits survive a shared patch link', async 
     const picker = page.getByRole('dialog', { name: 'Edit spacer' });
     await panels.first().click({ button: 'right' });
     await checkPrintColours(picker.locator('canvas'));
-    await picker.screenshot({ path: info.outputPath('style-picker-dark.png') });
     await page.keyboard.press('Escape');
     await page.locator('#themeModeToggle').click();
     expect(await pixels()).toEqual(light);
@@ -61,7 +60,6 @@ test('each print has two palettes and edits survive a shared patch link', async 
     await expect(picker.getByRole('radio')).toHaveCount(6);
     await checkPrintColours(picker.locator('canvas'));
     await expect(picker.getByRole('radio', { name: 'Contour' })).toBeChecked();
-    await picker.screenshot({ path: info.outputPath('style-picker.png') });
     await picker.getByText('Prism', { exact: true }).click();
     await picker.getByRole('button', { name: 'Apply' }).click();
     expect(await styles()).toEqual(['prism', ...prints.slice(1)]);

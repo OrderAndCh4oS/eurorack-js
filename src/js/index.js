@@ -32,14 +32,11 @@ export {
     cleanupRenderedModule,
     renderModule,
     syncParamToModuleUI,
-    updateModuleLEDs,
-    applyParamsToUI
+    updateModuleLEDs
 } from './ui/renderer.js';
 
 export {
     createModuleToolkit,
-    THEMES,
-    LED_THRESHOLDS,
     createKnob,
     createJack,
     createSwitch,
@@ -53,14 +50,11 @@ export {
     createContent,
     createModuleLabel,
     createPanel,
-    groupInRow,
-    appendAll,
     updateKnobRotation,
     setupKnobDrag,
     setKnobValue,
     getKnobValue,
-    updateLED,
-    setSwitchState
+    updateLED
 } from './ui/toolkit/index.js';
 
 export { clamp, expMap } from './utils/math.js';

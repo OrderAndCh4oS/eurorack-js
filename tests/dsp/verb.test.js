@@ -134,54 +134,29 @@ describe('VERB (Reverb)', () => {
     });
 
     describe('time knob behavior', () => {
-        it('should create shorter decay at low time', () => {
-            // Input impulse
-            verb.inputs.audioL.fill(0);
-            verb.inputs.audioL[0] = 5;
-            verb.inputs.audioR.fill(0);
-
-            verb.params.time = 0.1; // Short reverb
-            verb.params.mix = 1; // Full wet
-            verb.params.damp = 0.5;
-
-            // Process many buffers and measure decay
-            let outputAfter10 = 0;
-            for (let i = 0; i < 20; i++) {
-                verb.process();
-                if (i === 10) {
-                    outputAfter10 = Math.max(...verb.outputs.outL.map(Math.abs));
+        it('decays faster at low time than high time', () => {
+            const measureTail = time => {
+                const instance = createVerb();
+                instance.params.time = time;
+                instance.params.mix = 1;
+                instance.params.damp = 0.5;
+                instance.inputs.audioL[0] = 5;
+                let tailEnergy = 0;
+                for (let i = 0; i < 30; i++) {
+                    instance.process();
+                    if (i >= 15) {
+                        for (let s = 0; s < 512; s++) tailEnergy += Math.abs(instance.outputs.outL[s]);
+                    }
+                    instance.inputs.audioL.fill(0);
+                    instance.inputs.audioR.fill(0);
                 }
-                verb.inputs.audioL.fill(0);
-                verb.inputs.audioR.fill(0);
-            }
+                return tailEnergy;
+            };
 
-            // Short time should decay faster
-            expect(outputAfter10).toBeDefined();
-        });
-
-        it('should create longer decay at high time', () => {
-            // Input impulse
-            verb.inputs.audioL.fill(0);
-            verb.inputs.audioL[0] = 5;
-            verb.inputs.audioR.fill(0);
-
-            verb.params.time = 0.9; // Long reverb
-            verb.params.mix = 1;
-            verb.params.damp = 0.5;
-
-            // Process and track output
-            let hasOutputAfter20 = false;
-            for (let i = 0; i < 30; i++) {
-                verb.process();
-                if (i > 20 && verb.outputs.outL.some(v => Math.abs(v) > 0.001)) {
-                    hasOutputAfter20 = true;
-                }
-                verb.inputs.audioL.fill(0);
-                verb.inputs.audioR.fill(0);
-            }
-
-            // Long time should still have reverb tail
-            expect(hasOutputAfter20).toBe(true);
+            const shortTail = measureTail(0.1);
+            const longTail = measureTail(0.9);
+            expect(longTail).toBeGreaterThan(shortTail * 2);
+            expect(longTail).toBeGreaterThan(0.5);
         });
     });
 
@@ -218,42 +193,74 @@ describe('VERB (Reverb)', () => {
             expect(Math.abs(inputSum - outputSum)).toBeGreaterThan(0.1);
         });
 
-        it('should blend dry and wet at mix = 0.5', () => {
+        it('blends dry and wet signals at mix = 0.5', () => {
             verb.params.mix = 0.5;
-            expect(verb.params.mix).toBe(0.5);
-        });
-    });
-
-    describe('damp knob behavior', () => {
-        it('should preserve high frequencies at low damp', () => {
-            verb.params.damp = 0.1;
-            expect(verb.params.damp).toBe(0.1);
-        });
-
-        it('should attenuate high frequencies at high damp', () => {
-            verb.params.damp = 0.9;
-            expect(verb.params.damp).toBe(0.9);
-        });
-    });
-
-    describe('CV modulation', () => {
-        it('should respond to mix CV', () => {
-            verb.inputs.mixCV.fill(2); // +2V
+            verb.params.time = 0.8;
+            verb.inputs.audioL[0] = 4;
             verb.process();
 
-            expect(verb.inputs.mixCV[0]).toBe(2);
+            expect(verb.outputs.outL[0]).toBeCloseTo(2, 1);
+            verb.inputs.audioL.fill(0);
+            let wetTail = 0;
+            for (let b = 0; b < 8; b++) {
+                verb.process();
+                wetTail = Math.max(wetTail, ...verb.outputs.outL.map(Math.abs));
+            }
+            expect(wetTail).toBeGreaterThan(0.05);
         });
     });
 
-    describe('LED indicators', () => {
-        it('should update active LED based on signal', () => {
+    describe('damp, CV modulation, and LED indicators', () => {
+        it('attenuates high-frequency tail energy more at high damp than low damp', () => {
+            const hfEnergy = damp => {
+                const instance = createVerb();
+                instance.params.time = 0.8;
+                instance.params.mix = 1;
+                instance.params.damp = damp;
+                for (let i = 0; i < 512; i++) {
+                    instance.inputs.audioL[i] = (i % 2 === 0 ? 4 : -4);
+                }
+                let diffEnergy = 0;
+                for (let b = 0; b < 15; b++) {
+                    instance.process();
+                    if (b >= 4) {
+                        for (let i = 1; i < 512; i++) {
+                            diffEnergy += Math.abs(instance.outputs.outL[i] - instance.outputs.outL[i - 1]);
+                        }
+                    }
+                    instance.inputs.audioL.fill(0);
+                }
+                return diffEnergy;
+            };
+
+            expect(hfEnergy(0.1)).toBeGreaterThan(hfEnergy(0.9) * 1.2);
+        });
+
+        it('modulates wet/dry blend with mixCV', () => {
+            for (let i = 0; i < 512; i++) verb.inputs.audioL[i] = 3;
+            verb.params.mix = 0;
+            verb.inputs.mixCV.fill(0);
+            verb.process();
+            const dryOut = verb.outputs.outL[0];
+
+            const wetVerb = createVerb();
+            for (let i = 0; i < 512; i++) wetVerb.inputs.audioL[i] = 3;
+            wetVerb.params.mix = 0;
+            wetVerb.inputs.mixCV.fill(5);
+            wetVerb.process();
+            const cvWetOut = wetVerb.outputs.outL[0];
+
+            expect(dryOut).toBeCloseTo(3, 2);
+            expect(cvWetOut).toBeCloseTo(1.5, 1);
+        });
+
+        it('lights active LED when processing loud signal', () => {
             for (let i = 0; i < 512; i++) {
                 verb.inputs.audioL[i] = Math.sin(i * 0.1) * 5;
             }
             verb.process();
 
-            // LED should indicate activity
-            expect(typeof verb.leds.active).toBe('number');
+            expect(verb.leds.active).toBeGreaterThan(0);
         });
     });
 

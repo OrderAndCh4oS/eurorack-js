@@ -131,7 +131,7 @@ describe('CHORUS Module', () => {
             // Fast rate should have more variation
             const slowVariation = Math.max(...slowLeds) - Math.min(...slowLeds);
             const fastVariation = Math.max(...fastLeds) - Math.min(...fastLeds);
-            expect(fastVariation).toBeGreaterThanOrEqual(slowVariation);
+            expect(fastVariation).toBeGreaterThan(slowVariation);
         });
     });
 
@@ -290,19 +290,6 @@ describe('CHORUS Module', () => {
             expect([...rail.outputs.outL]).toEqual([...rail.outputs.outL].sort((a, b) => a - b));
             expect(rail.outputs.outL[2] - rail.outputs.outL[1]).toBeLessThan(0.1);
             expect(rail.outputs.outL.every(value => value <= 5)).toBe(true);
-        });
-    });
-
-    describe('Module Metadata', () => {
-        it('should have correct module id', () => {
-            expect(chorusModule.id).toBe('chorus');
-        });
-
-        it('should have UI definition', () => {
-            expect(chorusModule.ui).toBeDefined();
-            expect(chorusModule.ui.knobs).toBeDefined();
-            expect(chorusModule.ui.inputs).toBeDefined();
-            expect(chorusModule.ui.outputs).toBeDefined();
         });
     });
 });

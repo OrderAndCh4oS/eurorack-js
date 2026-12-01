@@ -479,41 +479,4 @@ describe('Rnd Module', () => {
             expect(dsp.outputs.smooth[0]).toBeLessThan(1);
         });
     });
-
-    describe('Module Metadata', () => {
-        it('should have correct module id', () => {
-            expect(rndModule.id).toBe('rnd');
-        });
-
-        it('should have correct HP width', () => {
-            expect(rndModule.hp).toBe(3);
-        });
-
-        it('should have UI definition', () => {
-            expect(rndModule.ui).toBeDefined();
-            expect(rndModule.ui.knobs).toBeDefined();
-            expect(rndModule.ui.inputs).toBeDefined();
-            expect(rndModule.ui.outputs).toBeDefined();
-        });
-
-        it('should define rate, amp, and integer seed knobs', () => {
-            const knobParams = rndModule.ui.knobs.map(k => k.param);
-            expect(knobParams).toContain('rate');
-            expect(knobParams).toContain('amp');
-            expect(rndModule.ui.knobs).toContainEqual(expect.objectContaining({
-                param: 'seed',
-                min: 0,
-                max: 65535,
-                default: 0,
-                step: 1
-            }));
-        });
-
-        it('should define correct outputs', () => {
-            const outputPorts = rndModule.ui.outputs.map(o => o.port);
-            expect(outputPorts).toContain('step');
-            expect(outputPorts).toContain('smooth');
-            expect(outputPorts).toContain('gate');
-        });
-    });
 });

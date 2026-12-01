@@ -123,8 +123,8 @@ describe('PHASER Module', () => {
             }
             const highFbMax = Math.max(...dsp.outputs.outL.map(Math.abs));
 
-            // High feedback may produce different amplitude due to resonance
-            expect(Math.abs(highFbMax - lowFbMax)).toBeGreaterThanOrEqual(0);
+            // Feedback changes the resonant amplitude response
+            expect(Math.abs(highFbMax - lowFbMax)).toBeGreaterThan(0.01);
         });
     });
 
@@ -156,7 +156,7 @@ describe('PHASER Module', () => {
 
             const slowVar = Math.max(...slowLeds) - Math.min(...slowLeds);
             const fastVar = Math.max(...fastLeds) - Math.min(...fastLeds);
-            expect(fastVar).toBeGreaterThanOrEqual(slowVar);
+            expect(fastVar).toBeGreaterThan(slowVar);
         });
     });
 
@@ -248,16 +248,6 @@ describe('PHASER Module', () => {
             dsp.onInputDisconnected('inR');
             dsp.process();
             expect(dsp.outputs.outR.every(value => value === 2)).toBe(true);
-        });
-    });
-
-    describe('Module Metadata', () => {
-        it('should have correct module id', () => {
-            expect(phaserModule.id).toBe('phaser');
-        });
-
-        it('should have UI definition', () => {
-            expect(phaserModule.ui).toBeDefined();
         });
     });
 });

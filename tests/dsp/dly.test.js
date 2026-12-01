@@ -96,17 +96,29 @@ describe('DLY (Delay)', () => {
             expect(peakValue).toBeGreaterThan(4); // Close to original 5V impulse
         });
 
-        it('should have longer delay at max time', () => {
-            dly.params.time = 1; // Max delay ~1 second
+        it('delays an impulse later at higher time settings', () => {
+            const findDelay = time => {
+                const instance = createDLY({ sampleRate: 1000, bufferSize: 1200 });
+                instance.params.time = time;
+                instance.params.feedback = 0;
+                instance.params.mix = 1;
+                instance.inputs.audio[0] = 5;
+                instance.process();
+                let bestIdx = -1, bestVal = 0;
+                for (let i = 1; i < 1200; i++) {
+                    if (Math.abs(instance.outputs.out[i]) > bestVal) {
+                        bestVal = Math.abs(instance.outputs.out[i]);
+                        bestIdx = i;
+                    }
+                }
+                return { bestIdx, bestVal };
+            };
 
-            // At 44100 Hz, 1 second = 44100 samples
-            // Internal buffer should be large enough
-            expect(dly.params.time).toBe(1);
-        });
-
-        it('should have shorter delay at min time', () => {
-            dly.params.time = 0;
-            expect(dly.params.time).toBe(0);
+            const shortDelay = findDelay(0.1);
+            const longDelay = findDelay(0.8);
+            expect(shortDelay.bestVal).toBeGreaterThan(4);
+            expect(longDelay.bestVal).toBeGreaterThan(4);
+            expect(longDelay.bestIdx).toBeGreaterThan(shortDelay.bestIdx + 500);
         });
     });
 
@@ -167,9 +179,20 @@ describe('DLY (Delay)', () => {
             expect(repeatCount).toBeGreaterThan(2);
         });
 
-        it('should approach infinite repeats near max feedback', () => {
-            dly.params.feedback = 0.99;
-            expect(dly.params.feedback).toBeGreaterThan(0.9);
+        it('sustains repeats much longer near max feedback than moderate feedback', () => {
+            const tailPeak = feedback => {
+                const instance = createDLY({ sampleRate: 1000, bufferSize: 100 });
+                instance.params.time = 0.05;
+                instance.params.feedback = feedback;
+                instance.params.mix = 1;
+                instance.inputs.audio[0] = 5;
+                instance.process();
+                instance.inputs.audio.fill(0);
+                for (let b = 0; b < 15; b++) instance.process();
+                return Math.max(...instance.outputs.out.map(Math.abs));
+            };
+
+            expect(tailPeak(0.95)).toBeGreaterThan(tailPeak(0.3) * 10);
         });
     });
 
@@ -207,9 +230,16 @@ describe('DLY (Delay)', () => {
             expect(Math.abs(inputSum - outputSum)).toBeGreaterThan(0.1);
         });
 
-        it('should blend dry and wet at mix = 0.5', () => {
-            dly.params.mix = 0.5;
-            expect(dly.params.mix).toBe(0.5);
+        it('blends dry and wet impulses equally at mix = 0.5', () => {
+            const blend = createDLY({ sampleRate: 1000, bufferSize: 120 });
+            blend.params.time = 0.05;
+            blend.params.feedback = 0;
+            blend.params.mix = 0.5;
+            blend.inputs.audio[0] = 4;
+            blend.process();
+
+            expect(blend.outputs.out[0]).toBeCloseTo(2, 2);
+            expect(blend.outputs.out[50]).toBeCloseTo(2, 2);
         });
     });
 
@@ -274,8 +304,7 @@ describe('DLY (Delay)', () => {
             }
             dly.process();
 
-            // LED should indicate activity
-            expect(typeof dly.leds.active).toBe('number');
+            expect(dly.leds.active).toBeGreaterThan(0);
         });
     });
 

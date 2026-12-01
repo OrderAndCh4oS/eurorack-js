@@ -429,20 +429,6 @@ export class RackHost {
         return patch;
     }
 
-    getModuleSnapshot(moduleId) {
-        const moduleState = this.state.getModule(moduleId);
-        if (!moduleState) return null;
-        const dsp = moduleState.instance;
-        return Object.freeze({
-            id: moduleState.id,
-            type: moduleState.type,
-            row: moduleState.row,
-            params: structuredClone(moduleState.params),
-            leds: dsp?.leds ? { ...dsp.leds } : {},
-            uiState: dsp?.getUiState?.() || null
-        });
-    }
-
     async destroy() {
         const context = await this.stopAudio();
         await context?.close?.();

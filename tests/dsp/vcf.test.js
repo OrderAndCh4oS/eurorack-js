@@ -111,8 +111,10 @@ describe('createVCF', () => {
             const bpfSum = vcf.outputs.bpf.reduce((a, b) => a + Math.abs(b), 0);
             const hpfSum = vcf.outputs.hpf.reduce((a, b) => a + Math.abs(b), 0);
 
-            // At least two should be different
-            expect(lpfSum !== bpfSum || bpfSum !== hpfSum || lpfSum !== hpfSum).toBe(true);
+            // All three filter tap outputs should be distinct
+            expect(lpfSum).not.toBeCloseTo(bpfSum, 1);
+            expect(bpfSum).not.toBeCloseTo(hpfSum, 1);
+            expect(lpfSum).not.toBeCloseTo(hpfSum, 1);
         });
     });
 
@@ -139,26 +141,29 @@ describe('createVCF', () => {
         });
 
         it('should boost signal at resonance', () => {
-            for (let i = 0; i < 512; i++) {
-                vcf.inputs.audio[i] = Math.sin(i * 0.2) * 2;
-            }
+            const driveAtCutoff = instance => {
+                instance.params.cutoff = 0.5;
+                // Cutoff at 0.5 is ~632 Hz; feed a 632 Hz sine continuously
+                let phase = 0;
+                const inc = 2 * Math.PI * 632 / 44100;
+                for (let b = 0; b < 8; b++) {
+                    for (let i = 0; i < 512; i++) {
+                        instance.inputs.audio[i] = Math.sin(phase) * 1;
+                        phase += inc;
+                    }
+                    instance.process();
+                }
+                return Math.max(...instance.outputs.lpf.map(Math.abs));
+            };
 
-            vcf.params.cutoff = 0.5;
             vcf.params.resonance = 0;
-            for (let i = 0; i < 5; i++) vcf.process();
-            const noResOutput = Math.max(...vcf.outputs.lpf.map(Math.abs));
+            const noResOutput = driveAtCutoff(vcf);
 
             const vcf2 = createVCF();
-            for (let i = 0; i < 512; i++) {
-                vcf2.inputs.audio[i] = Math.sin(i * 0.2) * 2;
-            }
-            vcf2.params.cutoff = 0.5;
             vcf2.params.resonance = 0.8;
-            for (let i = 0; i < 5; i++) vcf2.process();
-            const highResOutput = Math.max(...vcf2.outputs.lpf.map(Math.abs));
+            const highResOutput = driveAtCutoff(vcf2);
 
-            // Higher resonance should boost signal around cutoff
-            expect(highResOutput).toBeGreaterThan(noResOutput * 0.8);
+            expect(highResOutput).toBeGreaterThan(noResOutput * 1.5);
         });
     });
 

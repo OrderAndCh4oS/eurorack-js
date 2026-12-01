@@ -46,7 +46,6 @@ test('the top bar switches the live rack, drawers, catalogue and reading views',
     await navigation.getByRole('link', { name: 'Docs' }).click();
     await expect(page.locator('.docs-page')).toHaveCSS('background-color', darkPaper);
     await expect(page.locator('.docs-intro')).toHaveCSS('color', 'rgb(168, 165, 152)');
-    await page.screenshot({ path: testInfo.outputPath('industrial-dark-docs.png') });
     await page.reload();
     await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true');
     await toggle(page).click();
@@ -63,7 +62,6 @@ test('the phone player, library and standalone pages share the mode', async ({ p
     await toggle(page).click();
     await expect(page.locator('#playerFooter')).toHaveCSS('color', darkInk);
     await expect(toggle(page)).toHaveCSS('background-color', 'rgb(255, 74, 10)');
-    await page.screenshot({ path: testInfo.outputPath('industrial-dark-player.png') });
     await page.getByRole('button', { name: 'Patches', exact: true }).click();
     await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true');
 

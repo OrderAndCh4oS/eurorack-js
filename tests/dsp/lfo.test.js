@@ -240,25 +240,6 @@ describe('create2hpLFO', () => {
     });
 
     describe('reset trigger', () => {
-        it('should reset phase on rising edge', () => {
-            lfo.params.rateKnob = 0.5;
-
-            // Run for a while to advance phase
-            for (let i = 0; i < 5; i++) {
-                lfo.process();
-            }
-            const beforeReset = [...lfo.outputs.primary];
-
-            // Trigger reset
-            lfo.inputs.reset.fill(5);
-            lfo.process();
-            const afterReset = [...lfo.outputs.primary];
-
-            // After reset, phase should restart from 0
-            // First sample should be near start of waveform
-            expect(afterReset[0]).toBeDefined();
-        });
-
         it('should reset at the exact trigger sample and output phase zero there', () => {
             const exact = create2hpLFO({ sampleRate: 1000, bufferSize: 32 });
             exact.params.range = 1;
@@ -327,24 +308,16 @@ describe('create2hpLFO', () => {
                 const sampleRate = 44100;
                 const lfo = create2hpLFO({ sampleRate, bufferSize: 512 });
                 lfo.params.range = 0; // Slow mode
-                lfo.params.rateKnob = 0; // Minimum
+                lfo.params.rateKnob = 0; // Minimum (1/27 Hz)
 
-                // At 27s cycle, frequency = 1/27 ≈ 0.037 Hz
-                // Phase increment per sample = 0.037 / 44100 ≈ 8.4e-7
-                // After 44100 samples (1 second), phase should advance ~0.037
-
-                let totalPhaseAdvance = 0;
-                const samplesPerSecond = sampleRate;
-
-                for (let i = 0; i < samplesPerSecond / 512; i++) {
-                    const prevVal = lfo.outputs.primary[0];
+                for (let i = 0; i < Math.round(sampleRate / 512); i++) {
                     lfo.process();
                 }
 
-                // After 1 second at 27s cycle rate, we should be about 1/27 through the cycle
-                // Output should still be in early part of waveform (sine starts at 2.5V going up)
-                expect(lfo.outputs.primary[0]).toBeGreaterThanOrEqual(0);
-                expect(lfo.outputs.primary[0]).toBeLessThanOrEqual(5);
+                // After 1s of a 27s sine (2.5 + 2.5*sin(2*pi/27)) ≈ 3.08V
+                const end = lfo.outputs.primary[511];
+                expect(end).toBeGreaterThan(2.9);
+                expect(end).toBeLessThan(3.3);
             });
 
             it('should produce ~20Hz at maximum rate in slow mode', () => {
@@ -378,14 +351,16 @@ describe('create2hpLFO', () => {
                 const sampleRate = 44100;
                 const lfo = create2hpLFO({ sampleRate, bufferSize: 512 });
                 lfo.params.range = 1; // Fast mode
-                lfo.params.rateKnob = 0; // Minimum
+                lfo.params.rateKnob = 0; // Minimum (~0.303 Hz)
 
-                // At 3.3s cycle, frequency ≈ 0.303 Hz
-                // In 1 second, we should see about 1/3 of a cycle
-                lfo.process();
+                for (let i = 0; i < Math.round(sampleRate / 512); i++) {
+                    lfo.process();
+                }
 
-                expect(lfo.outputs.primary[0]).toBeGreaterThanOrEqual(0);
-                expect(lfo.outputs.primary[0]).toBeLessThanOrEqual(5);
+                // After 1s of a 3.3s sine (2.5 + 2.5*sin(2*pi/3.3)) ≈ 4.86V
+                const end = lfo.outputs.primary[511];
+                expect(end).toBeGreaterThan(4.5);
+                expect(end).toBeLessThanOrEqual(5);
             });
 
             it('should produce ~152Hz at maximum rate in fast mode', () => {

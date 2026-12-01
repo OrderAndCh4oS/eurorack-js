@@ -733,19 +733,5 @@ describe('seq', () => {
                 expect(seq.getCurrentStep()).toBe(1);
             });
         });
-
-        describe('direction modes (8 per spec)', () => {
-            it('should have 8 direction modes', () => {
-                // 0: up, 1: down, 2: 2x up, 3: 2x down,
-                // 4: pendulum1, 5: 2x pendulum1, 6: pendulum2, 7: random
-                const seq = createSeq({ bufferSize: 128 });
-
-                // Should accept all 8 modes
-                for (let mode = 0; mode < 8; mode++) {
-                    seq.params.direction = mode;
-                    expect(() => seq.process()).not.toThrow();
-                }
-            });
-        });
     });
 });

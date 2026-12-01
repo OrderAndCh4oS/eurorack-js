@@ -286,26 +286,4 @@ describe('2hp Mix - 4 Channel Mixer', () => {
             expect(mix.leds.level).toBe(0);
         });
     });
-
-    describe('module metadata', () => {
-        it('should have correct module ID', () => {
-            expect(mixModule.id).toBe('mix');
-        });
-
-        it('should have correct HP width', () => {
-            expect(mixModule.hp).toBe(4);
-        });
-
-        it('should have UI definition with 4 inputs', () => {
-            expect(mixModule.ui.inputs.length).toBe(4);
-        });
-
-        it('should have UI definition with 4 knobs', () => {
-            expect(mixModule.ui.knobs.length).toBe(4);
-        });
-
-        it('should have UI definition with 1 output', () => {
-            expect(mixModule.ui.outputs.length).toBe(1);
-        });
-    });
 });

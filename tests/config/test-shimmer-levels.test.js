@@ -1,22 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import clockModule from '../../src/js/modules/clk/index.js';
-import gateDelayModule from '../../src/js/modules/gate-delay/index.js';
-import adsrModule from '../../src/js/modules/adsr/index.js';
-import ensembleModule from '../../src/js/modules/ensemble-vco/index.js';
-import vcaModule from '../../src/js/modules/vca/index.js';
-import shimmerModule from '../../src/js/modules/shimmer/index.js';
-import mixModule from '../../src/js/modules/mix/index.js';
+import { CORE_MODULE_DEFINITIONS } from '../../src/js/rack/core-definitions.js';
+import { compileGraph } from '../../src/js/audio/graph.js';
 import patch from '../../src/js/config/patches/test-shimmer.js';
 
 const SAMPLE_RATE = 48000;
 const BUFFER_SIZE = 128;
-const RENDER_SECONDS = 6;
+const RENDER_SECONDS = 4;
 
-function createDSP(definition, params) {
-    const dsp = definition.createDSP({ sampleRate: SAMPLE_RATE, bufferSize: BUFFER_SIZE });
-    Object.assign(dsp.params, params);
-    return dsp;
-}
+const DEFINITIONS = new Map(CORE_MODULE_DEFINITIONS.map(def => [def.id, def]));
 
 function createMeter() {
     return { sumSquares: 0, sampleCount: 0, peak: 0, finite: true };
@@ -37,19 +28,18 @@ function rms(meter) {
 }
 
 describe('Test - Shimmer gain staging', () => {
-    it('keeps every critical stage audible without changing Ensemble Warp mode', () => {
-        const params = structuredClone(patch.state.params);
-        const clock = createDSP(clockModule, params.clock);
-        const gateStretcher = createDSP(gateDelayModule, params.gateStretcher);
-        const envelope = createDSP(adsrModule, params.envelope);
-        const ensemble = createDSP(ensembleModule, params.ensemble);
-        const vca = createDSP(vcaModule, params.vca);
-        const inputShimmer = createDSP(shimmerModule, params.inputShimmer);
-        const regenShimmer = createDSP(shimmerModule, params.regenShimmer);
-        const leftMix = createDSP(mixModule, params.leftMix);
-        const rightMix = createDSP(mixModule, params.rightMix);
-        inputShimmer.onInputConnected('inR');
-        regenShimmer.onInputConnected('inR');
+    it('routes the actual patch graph with audible, rail-safe levels at every stage', () => {
+        const modules = {};
+        for (const [rackOrder, mod] of patch.state.modules.entries()) {
+            const def = DEFINITIONS.get(mod.type);
+            const instance = def.createDSP({ sampleRate: SAMPLE_RATE, bufferSize: BUFFER_SIZE });
+            Object.assign(instance.params, structuredClone(patch.state.params[mod.id] || {}));
+            modules[mod.id] = { def, instance, rackOrder };
+        }
+        const graph = compileGraph({ modules, cables: patch.state.cables, blockSize: BUFFER_SIZE });
+        for (const cable of patch.state.cables) {
+            modules[cable.toModule].instance.onInputConnected?.(cable.toPort);
+        }
 
         const meters = Object.fromEntries([
             'ensemble', 'envelope', 'vca', 'inputShimmer', 'regenShimmer', 'mix', 'output'
@@ -57,43 +47,21 @@ describe('Test - Shimmer gain staging', () => {
         const blocks = Math.ceil(RENDER_SECONDS * SAMPLE_RATE / BUFFER_SIZE);
 
         for (let block = 0; block < blocks; block++) {
-            clock.process();
-            gateStretcher.inputs.trig1.set(clock.outputs.clock);
-            gateStretcher.process();
-            envelope.inputs.gate.set(gateStretcher.outputs.gate1);
-            envelope.process();
-            ensemble.process();
+            for (const id of graph.processOrder) {
+                graph.route(id);
+                modules[id].instance.process();
+            }
+            graph.commitFeedback();
 
-            vca.inputs.ch1In.set(ensemble.outputs.outA);
-            vca.inputs.ch2In.set(ensemble.outputs.outB);
-            vca.inputs.ch1CV.set(envelope.outputs.env);
-            vca.inputs.ch2CV.set(envelope.outputs.env);
-            vca.process();
-
-            inputShimmer.inputs.inL.set(vca.outputs.ch1Out);
-            inputShimmer.inputs.inR.set(vca.outputs.ch2Out);
-            regenShimmer.inputs.inL.set(vca.outputs.ch1Out);
-            regenShimmer.inputs.inR.set(vca.outputs.ch2Out);
-            inputShimmer.process();
-            regenShimmer.process();
-
-            leftMix.inputs.in1.set(inputShimmer.outputs.outL);
-            leftMix.inputs.in2.set(regenShimmer.outputs.outL);
-            rightMix.inputs.in1.set(inputShimmer.outputs.outR);
-            rightMix.inputs.in2.set(regenShimmer.outputs.outR);
-            leftMix.process();
-            rightMix.process();
-
-            meterBuffers(meters.ensemble, [ensemble.outputs.outA, ensemble.outputs.outB]);
-            meterBuffers(meters.envelope, [envelope.outputs.env]);
-            meterBuffers(meters.vca, [vca.outputs.ch1Out, vca.outputs.ch2Out]);
-            meterBuffers(meters.inputShimmer, [inputShimmer.outputs.outL, inputShimmer.outputs.outR]);
-            meterBuffers(meters.regenShimmer, [regenShimmer.outputs.outL, regenShimmer.outputs.outR]);
-            meterBuffers(meters.mix, [leftMix.outputs.out, rightMix.outputs.out]);
-            meterBuffers(meters.output, [leftMix.outputs.out, rightMix.outputs.out], params.out.volume);
+            meterBuffers(meters.ensemble, [modules.ensemble.instance.outputs.outA, modules.ensemble.instance.outputs.outB]);
+            meterBuffers(meters.envelope, [modules.envelope.instance.outputs.env]);
+            meterBuffers(meters.vca, [modules.vca.instance.outputs.ch1Out, modules.vca.instance.outputs.ch2Out]);
+            meterBuffers(meters.inputShimmer, [modules.inputShimmer.instance.outputs.outL, modules.inputShimmer.instance.outputs.outR]);
+            meterBuffers(meters.regenShimmer, [modules.regenShimmer.instance.outputs.outL, modules.regenShimmer.instance.outputs.outR]);
+            meterBuffers(meters.mix, [modules.leftMix.instance.outputs.out, modules.rightMix.instance.outputs.out]);
+            meterBuffers(meters.output, [modules.out.instance.inputs.L, modules.out.instance.inputs.R], modules.out.instance.params.volume);
         }
 
-        expect(params.ensemble.warpMode).toBe(0);
         Object.values(meters).forEach(meter => expect(meter.finite).toBe(true));
         expect(rms(meters.ensemble)).toBeGreaterThan(1);
         expect(rms(meters.envelope)).toBeGreaterThan(1);

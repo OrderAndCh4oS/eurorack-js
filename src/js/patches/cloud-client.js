@@ -3,7 +3,7 @@ import { beginForegroundLoad } from './load-priority.js';
 
 const ULID_PATTERN = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 let vendor;
-export const loadCloudVendor = () => {
+const loadCloudVendor = () => {
     const url = new URL('../../vendor/cloud.js', import.meta.url).href;
     return (vendor ||= import(/* @vite-ignore */ url));
 };
@@ -45,7 +45,7 @@ export function parsePatchLocation(hash, pathname = '') {
     }
     return params.has('patch') ? { source: 'snapshot' } : null;
 }
-export class CloudError extends Error {
+class CloudError extends Error {
     constructor(message, status, code) { super(message); this.name = 'CloudError'; this.status = status; this.code = code; }
 }
 const READ_TIMEOUT_MS = 15000;

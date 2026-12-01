@@ -111,8 +111,8 @@ describe('Fold Module', () => {
             const lowCrossings = countZeroCrossings(lowFoldOutput);
             const highCrossings = countZeroCrossings(highFoldOutput);
 
-            // Higher fold should have more zero crossings (more harmonics)
-            expect(highCrossings).toBeGreaterThanOrEqual(lowCrossings);
+            // Higher fold should have strictly more zero crossings (more folded harmonics)
+            expect(highCrossings).toBeGreaterThan(lowCrossings);
         });
 
         it('suppresses folded harmonics that would reflect below Nyquist', () => {
@@ -354,41 +354,6 @@ describe('Fold Module', () => {
                 expect(dsp.inputs[port]).toBe(input);
                 expect(input.every(value => value === 0)).toBe(true);
             });
-        });
-    });
-
-    describe('Module Metadata', () => {
-        it('should have correct module id', () => {
-            expect(foldModule.id).toBe('fold');
-        });
-
-        it('should have correct HP width', () => {
-            expect(foldModule.hp).toBe(3);
-        });
-
-        it('should have UI definition', () => {
-            expect(foldModule.ui).toBeDefined();
-            expect(foldModule.ui.knobs).toBeDefined();
-            expect(foldModule.ui.inputs).toBeDefined();
-            expect(foldModule.ui.outputs).toBeDefined();
-        });
-
-        it('should define fold and sym knobs', () => {
-            const knobParams = foldModule.ui.knobs.map(k => k.param);
-            expect(knobParams).toContain('fold');
-            expect(knobParams).toContain('sym');
-        });
-
-        it('should define correct inputs', () => {
-            const inputPorts = foldModule.ui.inputs.map(i => i.port);
-            expect(inputPorts).toContain('audio');
-            expect(inputPorts).toContain('foldCV');
-            expect(inputPorts).toContain('symCV');
-        });
-
-        it('should define correct outputs', () => {
-            const outputPorts = foldModule.ui.outputs.map(o => o.port);
-            expect(outputPorts).toContain('out');
         });
     });
 });

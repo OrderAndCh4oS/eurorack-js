@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -342,5 +342,13 @@ describe('module contracts', () => {
             expect(new Set(inputPorts).size, `${definition.id} has duplicate input ports`).toBe(inputPorts.length);
             expect(new Set(outputPorts).size, `${definition.id} has duplicate output ports`).toBe(outputPorts.length);
         });
+    });
+
+    it('has a focused DSP test suite for every built-in module', () => {
+        const suites = readdirSync(resolve('tests/dsp'));
+        const suiteNames = { out: 'output', quant: 'simple-quantizer' };
+        for (const { id } of MODULE_MANIFEST) {
+            expect(suites).toContain(`${suiteNames[id] || id}.test.js`);
+        }
     });
 });

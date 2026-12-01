@@ -29,7 +29,6 @@ test('browses illustrated test racks and saves an independent local copy', async
     // finishes first. Intrinsic image height must never overflow its fixed frame.
     for (let index = 0; index < 3; index++) await expectPreviewFits(page.locator('.patch-entry').nth(index));
     await expect(page.locator('.patch-entry').first()).toHaveCSS('border-radius', '0px');
-    await page.screenshot({ path: testInfo.outputPath('test-patches.png') });
     expect(await page.evaluate(() => window.eurorackApp.host.audioCtx)).toBeNull();
     await openTestPatch(page, 'Test - Chorus');
     await expect(page).toHaveTitle('Test - Chorus · Eurorack');
@@ -66,9 +65,7 @@ test('fits complete rack previews in a 360px mobile catalogue', async ({ page },
     const library = page.locator('#patchLibrary');
     const sizing = await library.evaluate(node => ({ width: node.clientWidth, contentWidth: node.scrollWidth }));
     expect(sizing.contentWidth).toBe(sizing.width);
-    await page.screenshot({ path: testInfo.outputPath('test-patches-mobile.png') });
     const third = page.locator('.patch-entry').nth(2);
     await third.scrollIntoViewIfNeeded();
     await expectPreviewFits(third);
-    await page.screenshot({ path: testInfo.outputPath('test-patches-mobile-vcf.png') });
 });

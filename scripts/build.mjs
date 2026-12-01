@@ -23,7 +23,6 @@ const assets = await buildRack(root, out, cards);
 const raw = rackEntryHtml(await rackShell(), assets);
 if (instrumentOnly) {
     await writeFile(out + '/index.html', raw);
-    await writeFile(out + '/patches.html', raw);
 } else {
     const generated = root + 'web/.generated';
     await rm(generated, { recursive: true, force: true });
@@ -41,7 +40,7 @@ if (instrumentOnly) {
 await preparePagePreloads(out, assets);
 await build({
     stdin: {
-        contents: "export { createAuthClient } from 'better-auth/client'; export { ulid } from 'ulid'; export { toBlob, toPng } from 'html-to-image';",
+        contents: "export { createAuthClient } from 'better-auth/client'; export { ulid } from 'ulid'; export { toBlob } from 'html-to-image';",
         resolveDir: root,
         sourcefile: 'cloud-vendor.js'
     },

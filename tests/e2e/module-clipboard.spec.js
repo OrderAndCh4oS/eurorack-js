@@ -33,7 +33,6 @@ test('rack shortcut hints use five lines on desktop and wrap within a narrow foo
         width: el.clientWidth, contentWidth: el.scrollWidth
     }));
     expect((await metrics()).lines).toBeCloseTo(5, 1);
-    await page.locator('.rack-bottom-bar').screenshot({ path: testInfo.outputPath('desktop-shortcuts.png') });
     await page.setViewportSize({ width: 780, height: 844 });
     await hints.scrollIntoViewIfNeeded();
     const narrow = await metrics();
@@ -41,7 +40,6 @@ test('rack shortcut hints use five lines on desktop and wrap within a narrow foo
     expect(narrow.contentWidth).toBe(narrow.width);
     const box = await hints.boundingBox();
     expect((await page.locator('.app-footer').boundingBox()).y).toBeGreaterThanOrEqual(box.y + box.height - 1);
-    await page.locator('.rack-bottom-bar').screenshot({ path: testInfo.outputPath('compact-shortcuts.png') });
 });
 
 test('selected panels have a continuous orange ring and their titles identify individual instances', async ({ page }, testInfo) => {
@@ -72,7 +70,7 @@ test('selected panels have a continuous orange ring and their titles identify in
     const module = page.locator('#module-swing-left');
     const accent = await module.evaluate(el => getComputedStyle(el).getPropertyValue('--factory-orange').trim());
     const orange = Buffer.from(accent.slice(1), 'hex');
-    const screenshot = await module.screenshot({ scale: 'css', path: testInfo.outputPath('selected-swing.png') });
+    const screenshot = await module.screenshot({ scale: 'css' });
     const { data, info: { width, height, channels } } = await sharp(screenshot).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     const center = Math.floor(width / 2);
     const middle = Math.floor(height / 2);

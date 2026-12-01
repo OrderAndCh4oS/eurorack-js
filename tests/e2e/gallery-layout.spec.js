@@ -49,9 +49,6 @@ async function checkGeometry(browser, baseURL, width, records, signedIn) {
         const report = test.info().outputPath('layout-' + label + '.json');
         await writeFile(report, JSON.stringify({ before, interactive, decoded }));
         await test.info().attach(label, { contentType: 'application/json', path: report });
-        const screenshot = test.info().outputPath('gallery-' + label + '.png');
-        await page.screenshot({ path: screenshot });
-        await test.info().attach('gallery-' + label, { contentType: 'image/png', path: screenshot });
         const buttons = await card.locator('.patch-entry-actions button:visible').evaluateAll(nodes => nodes.map(button => ({
             top: button.offsetTop, width: button.clientWidth, contentWidth: button.scrollWidth,
             height: button.clientHeight, contentHeight: button.scrollHeight

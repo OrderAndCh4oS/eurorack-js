@@ -12,14 +12,6 @@ export async function openTestPatch(page, name) {
     await page.locator('#rackView').waitFor({ state: 'visible' });
 }
 
-// Musical examples remain regression fixtures, outside the product catalogue.
-export async function openArchivedPatch(page, name) {
-    await page.evaluate(async patchName => {
-        const { ARCHIVED_DEMO_PATCHES } = await import('/js/config/factory-patches.js');
-        await window.eurorackApp.loadPatchState(ARCHIVED_DEMO_PATCHES[patchName].state, { managed: true });
-    }, name);
-}
-
 const state = {
     version: 3, plugins: { core: 1 }, modules: [{ id: 'osc', type: 'vco', row: 1, index: 0 }],
     params: {}, cables: [], midiMappings: {}

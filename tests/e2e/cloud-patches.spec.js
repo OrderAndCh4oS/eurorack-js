@@ -168,7 +168,6 @@ test('two users publish, like, fork, resave and revoke public image access', asy
         await expect(bob.page.getByRole('heading', { name: `${name} fork` })).toBeVisible();
         await expect(bob.page.getByText('Original by Alice', { exact: true })).toBeVisible();
         await expect(bob.page.getByRole('link', { name: 'Share on Bluesky' })).toBeVisible();
-        await bob.page.screenshot({ path: testInfo.outputPath('saved-patch.png') });
 
         await alice.page.locator('[data-patch-view="mine"]').click();
         await entry(alice.page, name).getByRole('button', { name: 'Make private', exact: true }).click();

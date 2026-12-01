@@ -122,7 +122,6 @@ test('opens the illustrated demo from a directly loaded guide', async ({ page },
     await page.goto('/docs/modules/vco');
     await expect(page.locator('.docs-intro')).toContainText('oscillator');
     expect(await page.evaluate(() => Boolean(window.eurorackApp))).toBe(false);
-    await page.screenshot({ path: testInfo.outputPath('oscillator-guide.png') });
     await page.getByRole('link', { name: 'Open in rack' }).click();
     await expect(page).toHaveTitle('Test - VCO Only · Eurorack');
     const demoUrl = page.url();
@@ -196,7 +195,6 @@ test('fits a long panel reference on a phone and switches the demo image with th
     await page.goto('/docs/modules/ensemble-vco');
     const preview = page.locator('.docs-demo img');
     await expect.poll(() => preview.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
-    await page.screenshot({ path: testInfo.outputPath('ensemble-guide-phone.png') });
     const light = await preview.evaluate(img => img.currentSrc);
     await page.locator('[data-theme-mode-toggle]').click();
     await expect.poll(() => preview.evaluate(img => img.currentSrc)).not.toBe(light);

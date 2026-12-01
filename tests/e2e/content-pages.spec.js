@@ -20,7 +20,7 @@ test('reading a guide preloads the same cached instrument that the Rack link ope
 
     for (const path of [
         '/docs', '/introduction', '/privacy-policy', '/terms-of-service', '/email-sign-in.html',
-        '/midi-controller.html', '/midi-drum-controller.html', '/system-architecture.html',
+        '/midi-controller.html', '/midi-drum-controller.html',
         '/patches/01K00000000000000000000000?view=details', '/patches/not-a-patch'
     ]) {
         const html = await (await page.request.get(path)).text();
@@ -34,8 +34,11 @@ test('reading a guide preloads the same cached instrument that the Rack link ope
     expect(await transfers()).toEqual(assets.map(() => [0]));
 });
 
-test('docs and introduction preserve the live rack, code, URLs and history', async ({ page }, testInfo) => {
+test('docs and introduction preserve the live rack, code, URLs and history', async ({ page }) => {
     await page.goto('/');
+    await expect(page).toHaveTitle('Modular Synth Rack · Eurorack');
+    await expect(page.locator('script[src="/_vercel/insights/script.js"]')).toHaveCount(1);
+    await expect.poll(() => page.evaluate(() => typeof window.va)).toBe('function');
     await page.waitForFunction(() => window.eurorackApp?.patchWorkbench);
     const rackMetadata = await pageMetadata(page);
     const socialCards = JSON.parse(await readFile('src/social-cards/manifest.json', 'utf8')).cards;
@@ -50,7 +53,6 @@ test('docs and introduction preserve the live rack, code, URLs and history', asy
     await page.locator('#patch-workbench').getByRole('link', { name: 'Guide', exact: true }).click();
     await expect(page).toHaveURL(/\/docs\/patch-workbench-guide$/);
     await expect(page.locator('#contentView h1')).toHaveText('Patch Workbench Guide');
-    await page.screenshot({ path: testInfo.outputPath('docs-in-app.png') });
     await expect(page.locator('#toolbar')).toBeHidden();
     await expect(page.locator('#patch-workbench')).toBeHidden();
     await page.getByRole('navigation', { name: 'Documentation', exact: true }).getByRole('link', { name: 'WebMCP', exact: true }).click();
@@ -146,7 +148,6 @@ test('mobile pages fit the viewport and expose collapsible documentation navigat
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/docs/webmcp');
     await expect(page.locator('.docs-menu')).not.toHaveAttribute('open');
-    await page.screenshot({ path: testInfo.outputPath('docs-mobile.png'), fullPage: true });
     await page.locator('.docs-menu summary').click();
     await expect(page.getByRole('navigation', { name: 'Documentation', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -154,7 +155,6 @@ test('mobile pages fit the viewport and expose collapsible documentation navigat
     await expect(page.locator('.marketing-rack img')).toBeVisible();
     expect(await page.locator('.marketing-rack img').evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({ path: testInfo.outputPath('introduction-mobile.png'), fullPage: true });
     await page.getByRole('link', { name: 'Read the docs' }).click();
     await expect(page).toHaveURL(/\/docs$/);
 });
@@ -163,11 +163,9 @@ test('desktop pages show the product and readable documentation', async ({ page 
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto('/introduction');
     await expect(page.locator('.marketing-rack img')).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath('introduction-desktop.png'), fullPage: true });
     await page.goto('/docs/patch-workbench-guide');
     await expect(page.locator('.docs-sidebar')).toBeVisible();
     await expect(page.locator('.docs-code').first()).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath('docs-desktop.png') });
 });
 
 test('agent code inspection returns from docs to the rack URL', async ({ page }) => {

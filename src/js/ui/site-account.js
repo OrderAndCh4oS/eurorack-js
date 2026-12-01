@@ -4,7 +4,7 @@ import { chooseSignIn, emailSentNotice } from './sign-in-dialog.js';
 
 // Account controls for static docs and introduction pages. Keep this independent
 // of rack state, audio modules, patch catalogues, and image preview generation.
-export class SiteAccount {
+class SiteAccount {
     constructor({ document: documentRef = globalThis.document, cloud = new CloudClient() } = {}) {
         this.document = documentRef; this.window = documentRef.defaultView; this.cloud = cloud;
         this.config = { enabled: false }; this.user = null;

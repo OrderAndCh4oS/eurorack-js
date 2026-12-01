@@ -18,28 +18,6 @@ describe('SCOPE - Dual Channel Oscilloscope', () => {
         });
     });
 
-    describe('module metadata', () => {
-        it('should have correct id', () => {
-            expect(scopeModule.id).toBe('scope');
-        });
-
-        it('should have correct name', () => {
-            expect(scopeModule.name).toBe('SCOPE');
-        });
-
-        it('should have correct HP width', () => {
-            expect(scopeModule.hp).toBe(16);
-        });
-
-        it('should have utility category', () => {
-            expect(scopeModule.category).toBe('utility');
-        });
-
-        it('should have render function for custom UI', () => {
-            expect(typeof scopeModule.render).toBe('function');
-        });
-    });
-
     describe('initialization', () => {
         it('should create dual display buffers', () => {
             expect(dsp.displayBuffer1).toBeInstanceOf(Float32Array);

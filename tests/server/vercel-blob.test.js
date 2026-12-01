@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulid';
-import { createVercelBlobImageStore } from '../../server/vercel-blob-image-store.js';
-import { readImageConfig } from '../../server/config.js';
-import { LIMITS } from '../../server/validation.js';
+import { createVercelBlobImageStore } from '../../server/storage/vercel-blob-image-store.js';
+import { readImageConfig } from '../../server/runtime/config.js';
+import { LIMITS } from '../../server/services/validation.js';
 
 const token = 'test-token-never-public';
 const key = () => `rack-previews/${ulid()}/full.png`;

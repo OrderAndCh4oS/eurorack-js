@@ -2,11 +2,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulid';
 import sharp from 'sharp';
-import { MemoryStore } from '../../server/memory-store.js';
-import { MemoryImageStore } from '../../server/local-image-store.js';
-import { createPatchService } from '../../server/patch-service.js';
-import { createHandler } from '../../server/handler.js';
-import { patchHtml } from '../../server/html.js';
+import { MemoryStore } from '../../server/storage/memory-store.js';
+import { MemoryImageStore } from '../../server/storage/local-image-store.js';
+import { createPatchService } from '../../server/services/patch-service.js';
+import { createHandler } from '../../server/handlers/dev-handler.js';
+import { patchHtml } from '../../server/rendering/html.js';
 
 const alice = { id: 'profile-alice', name: 'Alice' }, bob = { id: 'profile-bob', name: 'Bob' }, charlie = { id: 'profile-charlie', name: 'Charlie' };
 const state = { version: 3, plugins: { core: 1 }, modules: [], params: {}, cables: [], midiMappings: {} };

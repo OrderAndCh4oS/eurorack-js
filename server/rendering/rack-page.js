@@ -14,8 +14,8 @@ export function introductionImageSource({ variants, darkVariants }) {
 let shell;
 export function rackShell() {
     shell ||= Promise.all([
-        readFile(new URL('../src/index.html', import.meta.url), 'utf8'),
-        readFile(new URL('../src/patch-previews/introduction/manifest.json', import.meta.url), 'utf8')
+        readFile(new URL('../../src/index.html', import.meta.url), 'utf8'),
+        readFile(new URL('../../src/patch-previews/introduction/manifest.json', import.meta.url), 'utf8')
     ]).then(([html, manifest]) => {
         const { attributes } = introductionImageSource(JSON.parse(manifest));
         return html.replace('data-demo-image', attributes);

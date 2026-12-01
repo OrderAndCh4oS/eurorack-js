@@ -1,4 +1,4 @@
-import { assert, hash, id } from './validation.js';
+import { assert, hash, id } from './primitives.js';
 
 const DAY = 86400000;
 const WINDOWS = { all: null, day: DAY, week: 7 * DAY, month: 30 * DAY, year: 365 * DAY };

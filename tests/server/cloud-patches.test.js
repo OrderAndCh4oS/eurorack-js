@@ -2,16 +2,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
 import { ulid, isValid } from 'ulid';
-import { MemoryStore } from '../../server/memory-store.js';
-import { MemoryImageStore } from '../../server/local-image-store.js';
-import { createPatchService } from '../../server/patch-service.js';
-import { createHandler } from '../../server/handler.js';
-import { createMetadataRegistry, hash, validateState, LIMITS } from '../../server/validation.js';
-import { readConfig, readImageConfig } from '../../server/config.js';
-import { patchHtml, patchHead } from '../../server/html.js';
-import { rackShell } from '../../server/rack-page.js';
+import { MemoryStore } from '../../server/storage/memory-store.js';
+import { MemoryImageStore } from '../../server/storage/local-image-store.js';
+import { createPatchService } from '../../server/services/patch-service.js';
+import { createHandler } from '../../server/handlers/dev-handler.js';
+import { createMetadataRegistry, hash, validateState, LIMITS } from '../../server/services/validation.js';
+import { readConfig, readImageConfig } from '../../server/runtime/config.js';
+import { patchHtml, patchHead } from '../../server/rendering/html.js';
+import { rackShell } from '../../server/rendering/rack-page.js';
 import { rackResponse, patchResponse } from '../../web/src/lib/server/patches.js';
-import apiEntry, { forwardedRequest } from '../../api/index.js';
+import { forwardedRequest } from '../../server/middleware/index.js';
+import apiPatches from '../../api/patches/index.js';
 
 const alice = { id: 'auth-alice', name: 'Alice' };
 const bob = { id: 'auth-bob', name: 'Bob' };
@@ -208,7 +209,7 @@ describe('cloud identity, access and revisions', () => {
     });
     it('rejects duplicate, external and traversal rewrite parameters with a bounded JSON response', async () => {
         for (const query of ['__path=/api/me&__path=/api/patches', '__path=https://attacker.example', '__path=/api/../secret', '__path=/api/%255c..%255csecret', '__path=']) {
-            const response = await apiEntry.fetch(new Request(`https://rack.example/api?${query}`));
+            const response = await apiPatches.fetch(new Request(`https://rack.example/api/patches?${query}`));
             expect(response.status).toBe(400); expect((await response.json()).error.code).toBe('invalid_route');
             expect(response.headers.get('cache-control')).toContain('no-store');
         }

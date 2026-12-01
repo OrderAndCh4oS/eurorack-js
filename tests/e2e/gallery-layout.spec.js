@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { ulid } from 'ulid';
-import { serveSite } from '../../server/site-handler.js';
+import { serveSite } from '../../server/rendering/site-handler.js';
 
 const state = { version: 3, plugins: { core: 1 }, modules: [{ id: 'osc', type: 'vco', row: 1, index: 0 }], params: {}, cables: [], midiMappings: {} };
 

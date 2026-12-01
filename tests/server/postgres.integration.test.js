@@ -5,10 +5,10 @@ import { Pool } from 'pg';
 import { ulid } from 'ulid';
 import sharp from 'sharp';
 import { getMigrations } from 'better-auth/db/migration';
-import { authOptions, createAuth } from '../../server/auth.js';
-import { PostgresStore } from '../../server/postgres-store.js';
-import { createPatchService } from '../../server/patch-service.js';
-import { MemoryImageStore } from '../../server/local-image-store.js';
+import { authOptions, createAuth } from '../../server/auth/better-auth.js';
+import { PostgresStore } from '../../server/storage/postgres-store.js';
+import { createPatchService } from '../../server/services/patch-service.js';
+import { MemoryImageStore } from '../../server/storage/local-image-store.js';
 
 const url = process.env.TEST_DATABASE_URL;
 const suite = url ? describe : describe.skip;

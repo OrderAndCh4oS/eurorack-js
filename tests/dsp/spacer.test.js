@@ -5,7 +5,7 @@ import { RackHost } from '../../src/js/app/rack-host.js';
 import { assertModuleParam } from '../../src/js/rack/module-contract.js';
 import { analyseRackConnections } from '../../src/js/rack/diagnostics.js';
 import { compilePatchDescription } from '../../src/js/patch-script/compiler.js';
-import { validateState } from '../../server/validation.js';
+import { validateState } from '../../server/services/validation.js';
 
 beforeAll(() => loadCorePlugin());
 

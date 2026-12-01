@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { prepareDocs, renderRackHome } from './build-docs.mjs';
 import { execFileSync } from 'node:child_process';
-import { rackShell } from '../server/rack-page.js';
+import { rackShell } from '../server/rendering/rack-page.js';
 import { validateAudioAnalysisAssets } from './audio-analysis-assets.mjs';
 import { buildRack, preparePagePreloads, rackEntryHtml } from './build-rack.mjs';
 import { writePlayableCards, writePlayablePages } from './playable-demo-pages.mjs';

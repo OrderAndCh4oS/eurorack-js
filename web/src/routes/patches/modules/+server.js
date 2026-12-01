@@ -2,7 +2,7 @@ import { render } from 'svelte/server';
 import shell from '../../../../.generated/rack-shell.html?raw';
 import demos from '../../../../.generated/demo-catalogue.json';
 import { catalogueHead } from '../../../../../src/js/patches/page-metadata.js';
-import { siteOrigin } from '../../../../../server/sitemaps.js';
+import { siteOrigin } from '../../../../../server/rendering/sitemaps.js';
 import { rackHtml } from '../../../lib/server/patches.js';
 import DemoCatalogue from '../DemoCatalogue.svelte';
 

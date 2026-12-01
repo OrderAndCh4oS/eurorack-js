@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest';
 import { monotonicFactory } from 'ulid';
-import { MemoryStore } from '../../server/memory-store.js';
-import { createPatchService } from '../../server/patch-service.js';
-import { createHandler } from '../../server/handler.js';
+import { MemoryStore } from '../../server/storage/memory-store.js';
+import { createPatchService } from '../../server/services/patch-service.js';
+import { createHandler } from '../../server/handlers/dev-handler.js';
 import { rackResponse, publicRead } from '../../web/src/lib/server/patches.js';
 
 const DAY = 86400000;

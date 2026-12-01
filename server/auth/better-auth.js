@@ -1,6 +1,6 @@
 import { betterAuth } from 'better-auth';
 import { ulid } from 'ulid';
-import { readEmailAuthConfig } from './config.js';
+import { readEmailAuthConfig } from '../runtime/config.js';
 import { neonMagicLink } from './neon-magic-link.js';
 
 export function authOptions(pool, env) {

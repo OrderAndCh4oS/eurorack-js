@@ -1,7 +1,7 @@
 // Database setup is opt-in and runs inside the explicitly named Vercel
 // environment, where sensitive credentials are available without downloading.
 import { rename } from 'node:fs/promises';
-import { readConfig } from '../server/config.js';
+import { readConfig } from '../server/runtime/config.js';
 
 if (process.env.VERCEL_ENV) {
     const { emailAuth, baseUrl } = readConfig();

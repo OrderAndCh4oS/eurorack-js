@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { ulid } from 'ulid';
-import { createImageStore } from '../server/image-store.js';
+import { createImageStore } from '../server/storage/image-storage.js';
 
 if (process.env.VERCEL !== '1' || process.env.VERCEL_ENV !== 'preview') {
     throw new Error('Storage integration check requires a Vercel preview build.');

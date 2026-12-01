@@ -1,4 +1,4 @@
-import { urlSet } from '../../../../server/sitemaps.js';
+import { urlSet } from '../../../../server/rendering/sitemaps.js';
 import { publicRead } from '#lib/server/patches.js';
 
 const MAX_SITEMAP_URLS = 50000;

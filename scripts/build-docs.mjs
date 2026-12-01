@@ -14,7 +14,7 @@ import introductionDemo from '../src/js/config/patches/demo-introduction.js';
 import { PATCH_PREVIEW_RENDERER_VERSION } from '../src/js/patches/patch-preview.js';
 import { getSocialCardSourceFingerprint } from './build-social-cards.mjs';
 import { PUBLIC_CATALOGUE_PAGES } from '../src/js/patches/catalogue-state.js';
-import { introductionImageSource, withRackHead } from '../server/rack-page.js';
+import { introductionImageSource, withRackHead } from '../server/rendering/rack-page.js';
 
 export { DOCS_PAGES } from './docs-manifest.mjs';
 const ORIGIN = 'https://eurorackjs.orderandchaos.xyz';

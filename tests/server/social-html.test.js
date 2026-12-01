@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
-import { patchHtml } from '../../server/html.js';
-import { withRackHead } from '../../server/rack-page.js';
+import { patchHtml } from '../../server/rendering/html.js';
+import { withRackHead } from '../../server/rendering/rack-page.js';
 import { renderRackHome } from '../../scripts/build-docs.mjs';
 import { patchHead } from '../../src/js/patches/page-metadata.js';
 

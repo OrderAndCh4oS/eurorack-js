@@ -479,7 +479,7 @@ export class PatchWorkbench {
 
     stageAgentScript(source) {
         this.drafts.requireEditor();
-        if (this.operationPending) throw draftError('busy', 'A patch operation is still running.');
+        if (this.operationPending || this.drafts.isBusy) throw draftError('busy', 'A patch operation is still running.');
         assertScriptSource(source);
         // A new local script preserves the user's current code and makes agent edits reviewable.
         clearTimeout(this.autosaveTimer);
@@ -495,7 +495,7 @@ export class PatchWorkbench {
     }
 
     async validateDraft(options = {}) {
-        if (this.operationPending) throw draftError('busy', 'A patch operation is still running.');
+        if (this.operationPending || this.drafts.isBusy) throw draftError('busy', 'A patch operation is still running.');
         this.operationPending = true;
         const source = this.editor.value;
         const scriptId = this.scriptSelect.value;
@@ -538,7 +538,7 @@ export class PatchWorkbench {
     }
 
     async applyDraft(draftId, {signal, onUnsavedChanges} = {}) {
-        if (this.operationPending) throw draftError('busy', 'A patch operation is still running.');
+        if (this.operationPending || this.drafts.isBusy) throw draftError('busy', 'A patch operation is still running.');
         this.operationPending = true;
         try {
             const result = await this.drafts.apply(draftId, {signal, onUnsavedChanges, isCurrent: () =>

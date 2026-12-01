@@ -30,6 +30,7 @@ export class AudioWorkletEngine {
         this.node = null;
         this.revision = 0;
         this.activeRevision = 0;
+        this.topologyRequestToken = 0;
         this.preparingTopologies = 0;
         this.paramSerial = 0;
         this.controlBatch = null;
@@ -126,8 +127,9 @@ export class AudioWorkletEngine {
             const pending = this.pendingTopologies.get(message.revision);
             this.pendingTopologies.delete(message.revision);
             clearTimeout(pending?.timer);
-            if (pending && message.revision !== this.activeRevision) {
+            if (Number.isSafeInteger(message.revision) && message.revision > this.activeRevision) {
                 this.activeRevision = message.revision;
+                if (this.revision < this.activeRevision) this.revision = this.activeRevision;
                 this.resetPlaybackHealth();
             }
             pending?.resolve(message.revision);
@@ -138,6 +140,9 @@ export class AudioWorkletEngine {
                 const pending = this.pendingTopologies.get(message.revision);
                 this.pendingTopologies.delete(message.revision);
                 clearTimeout(pending?.timer);
+                if (this.pendingTopologies.size === 0 && message.revision === this.revision) {
+                    this.revision = this.activeRevision;
+                }
                 pending?.reject(error);
             }
             this.onHostError?.(error);
@@ -180,12 +185,17 @@ export class AudioWorkletEngine {
 
     async setPatchState(state, { registry = this.registry, replace = false } = {}) {
         if (!this.node) throw new Error('AudioWorklet engine is not initialized');
+        const requestToken = ++this.topologyRequestToken;
         this.cancelOutputCapture(captureError('rack-changed', 'The rack changed during audio capture.'));
         this.preparingTopologies++;
         try {
             await Promise.all(Object.keys(state.plugins || {}).map(pluginId => this.ensurePluginLoaded(pluginId)));
         } finally {
             this.preparingTopologies--;
+        }
+        if (!this.node) throw captureError('audio-not-running', 'AudioWorklet engine stopped before topology activation');
+        if (requestToken !== this.topologyRequestToken) {
+            throw captureError('rack-changed', 'A newer topology superseded this update');
         }
         const orderByType = type => registry.getModuleOrder(type);
         let rackOrder = 0;
@@ -202,15 +212,26 @@ export class AudioWorkletEngine {
             })),
             cables: state.cables.map(cable => ({ ...cable }))
         };
-        const activation = new Promise((resolve, reject) => {
+        return new Promise((resolve, reject) => {
             const timer = setTimeout(() => {
                 this.pendingTopologies.delete(topology.revision);
+                if (this.pendingTopologies.size === 0 && topology.revision === this.revision) {
+                    this.revision = this.activeRevision;
+                }
                 reject(new Error(`Timed out waiting for AudioWorklet topology revision ${topology.revision}`));
             }, this.requestTimeoutMs);
             this.pendingTopologies.set(topology.revision, { resolve, reject, timer });
+            try {
+                this.node.port.postMessage({ type: 'topology', topology, replace });
+            } catch (error) {
+                clearTimeout(timer);
+                this.pendingTopologies.delete(topology.revision);
+                if (this.pendingTopologies.size === 0 && topology.revision === this.revision) {
+                    this.revision = this.activeRevision;
+                }
+                reject(error);
+            }
         });
-        this.node.port.postMessage({ type: 'topology', topology, replace });
-        return activation;
     }
 
     // Keep MIDI and mapped panel changes in their original order within a gesture tick.
@@ -352,7 +373,13 @@ export class AudioWorkletEngine {
                 reject(new Error(`Timed out waiting for AudioWorklet profiling request ${requestId}`));
             }, this.requestTimeoutMs);
             this.pendingProfilingRequests.set(requestId, { resolve, reject, timer });
-            this.node.port.postMessage({ type: 'profiling-report', requestId });
+            try {
+                this.node.port.postMessage({ type: 'profiling-report', requestId });
+            } catch (error) {
+                clearTimeout(timer);
+                this.pendingProfilingRequests.delete(requestId);
+                reject(error);
+            }
         });
     }
 
@@ -391,12 +418,21 @@ export class AudioWorkletEngine {
 
     stop() {
         this.running = false;
+        this.topologyRequestToken++;
+        this.controlBatch = null;
         this.stopMonitoring();
         this.pendingParamEdits.clear();
         this.rejectPendingRequests(captureError('audio-not-running', 'AudioWorklet engine stopped before request completion'));
-        this.node?.disconnect();
+        const node = this.node;
         this.node = null;
         this.activeRevision = 0;
+        if (node) {
+            try { node.port.postMessage({ type: 'shutdown' }); } catch {}
+            node.port.onmessage = null;
+            node.onprocessorerror = null;
+            try { node.port.close?.(); } catch {}
+            node.disconnect();
+        }
     }
 
     rejectPendingTopologies(error) {

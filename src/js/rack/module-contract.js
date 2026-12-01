@@ -99,10 +99,23 @@ export function getModuleParamPaths(definition) {
     ].map(control => control.param));
 }
 
-function hasOnlyFiniteLeaves(value) {
+function hasOnlyFiniteLeaves(value, depth = 0, seen = null) {
     if (typeof value === 'number') return Number.isFinite(value);
-    if (Array.isArray(value)) return value.every(hasOnlyFiniteLeaves);
-    if (value && typeof value === 'object') return Object.values(value).every(hasOnlyFiniteLeaves);
+    if (!value || typeof value !== 'object') return true;
+    if (depth > 32) return false;
+    const visited = seen || new WeakSet();
+    if (visited.has(value)) return false;
+    visited.add(value);
+    if (Array.isArray(value)) {
+        for (let i = 0; i < value.length; i++) {
+            if (!hasOnlyFiniteLeaves(value[i], depth + 1, visited)) return false;
+        }
+        return true;
+    }
+    const keys = Object.keys(value);
+    for (let i = 0; i < keys.length; i++) {
+        if (!hasOnlyFiniteLeaves(value[keys[i]], depth + 1, visited)) return false;
+    }
     return true;
 }
 

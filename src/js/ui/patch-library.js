@@ -1295,7 +1295,12 @@ export class PatchLibrary {
             }
             if (draftId !== target.id) return false;
         }
-        await this.app.loadPatchState(draft.state, { managed: true });
+        this.replacing = true;
+        try {
+            await this.app.loadPatchState(draft.state, { managed: true });
+        } finally {
+            this.replacing = false;
+        }
         this.setActive(draft.active?.source === 'cloud' ? null : draft.active, draft.baseline);
         // Claim the direct-link GET before displaying the edited rack clears speculative reads.
         const account = this.accountGeneration;

@@ -5,74 +5,103 @@ import { applyControlEdit, assertModuleParam, getModulePort, getModulePorts } fr
 import { getNestedValue, setNestedValue } from '../../utils/nested-access.js';
 import { getWorkletModule, getWorkletPlugin } from './plugin-registry.js';
 
+const EMPTY_EVENTS = Object.freeze([]);
+const MAX_PENDING_MIDI = 1024;
+const MAX_FUTURE_MIDI_SECONDS = 5;
+
+function compareTimedEvents(a, b) {
+    return a.audioTime - b.audioTime || a.arrivalOrder - b.arrivalOrder;
+}
+
+function collectDueEvents(pending, target, blockStart, blockEnd, sampleRate, blockSize) {
+    target.length = 0;
+    if (pending.length === 0) return;
+    let write = 0;
+    for (let index = 0; index < pending.length; index += 1) {
+        const event = pending[index];
+        if (event.audioTime < blockEnd) {
+            event.sampleOffset = Math.max(0, Math.min(
+                blockSize - 1,
+                Math.round((event.audioTime - blockStart) * sampleRate)
+            ));
+            target.push(event);
+        } else {
+            if (write !== index) pending[write] = event;
+            write += 1;
+        }
+    }
+    pending.length = write;
+    if (target.length > 1) target.sort(compareTimedEvents);
+}
+
 function createMidiService() {
     const pendingNotes = [];
     const pendingClocks = [];
-    let blockNotes = [];
-    let blockClocks = [];
+    const blockNotes = [];
+    const blockClocks = [];
+    const channelNotes = [];
     let arrivalOrder = 0;
-    const cc = new Map();
-    const bends = new Map();
-    const modWheel = new Map();
+    const cc = new Uint8Array(16 * 128);
+    const bends = new Int16Array(16);
+    const modWheel = new Uint8Array(16);
     return {
-        push(data, audioTime = 0) {
-            const [status, data1 = 0, data2 = 0] = data;
+        push(data, audioTime = 0, nowTime = 0) {
+            const status = Number.isFinite(data[0]) ? (data[0] & 0xff) : 0;
+            const data1 = Number.isFinite(data[1]) ? (data[1] & 0x7f) : 0;
+            const data2 = Number.isFinite(data[2]) ? (data[2] & 0x7f) : 0;
             const type = status & 0xf0;
             const channel = status & 0x0f;
-            const eventTime = Number.isFinite(audioTime) ? audioTime : 0;
-            const timed = event => ({ ...event, audioTime: eventTime, arrivalOrder: arrivalOrder++ });
+            const baseNow = Number.isFinite(nowTime) ? nowTime : 0;
+            const eventTime = Number.isFinite(audioTime)
+                ? Math.min(audioTime, baseNow + MAX_FUTURE_MIDI_SECONDS)
+                : baseNow;
             if (type === 0x80 || (type === 0x90 && data2 === 0)) {
-                pendingNotes.push(timed({ type: 'noteOff', channel, note: data1, velocity: 0 }));
+                if (pendingNotes.length >= MAX_PENDING_MIDI) pendingNotes.shift();
+                pendingNotes.push({ type: 'noteOff', channel, note: data1, velocity: 0, audioTime: eventTime, arrivalOrder: arrivalOrder++, sampleOffset: 0 });
             } else if (type === 0x90) {
-                pendingNotes.push(timed({ type: 'noteOn', channel, note: data1, velocity: data2 }));
+                if (pendingNotes.length >= MAX_PENDING_MIDI) pendingNotes.shift();
+                pendingNotes.push({ type: 'noteOn', channel, note: data1, velocity: data2, audioTime: eventTime, arrivalOrder: arrivalOrder++, sampleOffset: 0 });
+            } else if (type === 0xb0) {
+                cc[(channel << 7) | data1] = data2;
+                if (data1 === 1) modWheel[channel] = data2;
+            } else if (type === 0xe0) {
+                bends[channel] = ((data2 << 7) | data1) - 8192;
+            } else if (status === 0xf8 || status === 0xfa || status === 0xfb || status === 0xfc) {
+                if (pendingClocks.length >= MAX_PENDING_MIDI) pendingClocks.shift();
+                const clockType = status === 0xf8 ? 'clock' : status === 0xfa ? 'start' : status === 0xfb ? 'continue' : 'stop';
+                pendingClocks.push({ type: clockType, audioTime: eventTime, arrivalOrder: arrivalOrder++, sampleOffset: 0 });
             }
-            else if (type === 0xb0) {
-                cc.set(`${channel}:${data1}`, data2);
-                if (data1 === 1) modWheel.set(channel, data2);
-            } else if (type === 0xe0) bends.set(channel, ((data2 << 7) | data1) - 8192);
-            else if (status === 0xf8) pendingClocks.push(timed({ type: 'clock' }));
-            else if (status === 0xfa) pendingClocks.push(timed({ type: 'start' }));
-            else if (status === 0xfb) pendingClocks.push(timed({ type: 'continue' }));
-            else if (status === 0xfc) pendingClocks.push(timed({ type: 'stop' }));
         },
         beginBlock(blockStart, sampleRate, blockSize) {
             const blockEnd = blockStart + blockSize / sampleRate;
-            const collect = pending => {
-                const due = [];
-                for (let index = pending.length - 1; index >= 0; index -= 1) {
-                    if (pending[index].audioTime < blockEnd) due.push(...pending.splice(index, 1));
-                }
-                return due
-                    .sort((a, b) => a.audioTime - b.audioTime || a.arrivalOrder - b.arrivalOrder)
-                    .map(({ arrivalOrder: _order, ...event }) => ({
-                        ...event,
-                        sampleOffset: Math.max(0, Math.min(
-                            blockSize - 1,
-                            Math.round((event.audioTime - blockStart) * sampleRate)
-                        ))
-                    }));
-            };
-            blockNotes = collect(pendingNotes);
-            blockClocks = collect(pendingClocks);
+            collectDueEvents(pendingNotes, blockNotes, blockStart, blockEnd, sampleRate, blockSize);
+            collectDueEvents(pendingClocks, blockClocks, blockStart, blockEnd, sampleRate, blockSize);
         },
         getNoteEvents(channel = null) {
-            return channel === null ? blockNotes : blockNotes.filter(event => event.channel === channel);
+            if (blockNotes.length === 0) return EMPTY_EVENTS;
+            if (channel === null) return blockNotes;
+            channelNotes.length = 0;
+            for (let i = 0; i < blockNotes.length; i += 1) {
+                if (blockNotes[i].channel === channel) channelNotes.push(blockNotes[i]);
+            }
+            return channelNotes.length ? channelNotes : EMPTY_EVENTS;
         },
         getClockEvents() {
-            return blockClocks;
+            return blockClocks.length ? blockClocks : EMPTY_EVENTS;
         },
         endBlock() {
-            blockNotes = [];
-            blockClocks = [];
+            blockNotes.length = 0;
+            blockClocks.length = 0;
+            channelNotes.length = 0;
         },
         getCCValue(channel, number) {
-            return cc.get(`${channel}:${number}`) || 0;
+            return cc[((channel & 0x0f) << 7) | (number & 0x7f)];
         },
         getPitchBend(channel) {
-            return bends.get(channel) || 0;
+            return bends[channel & 0x0f];
         },
         getModWheel(channel) {
-            return modWheel.get(channel) || 0;
+            return modWheel[channel & 0x0f];
         }
     };
 }
@@ -127,43 +156,82 @@ function changedParams(instance, paths, previous) {
             if (Object.hasOwn(instance.params, key)) consider(key, instance.params[key]);
         }
     } else {
-        for (const path of paths) consider(path, getNestedValue(instance.params, path));
+        for (let i = 0; i < paths.length; i += 1) {
+            const path = paths[i];
+            consider(path, getNestedValue(instance.params, path));
+        }
     }
     return changes;
 }
 
-function collectUiState(instance, definition, previousParams) {
+function collectUiState(module, previousParams) {
+    const { instance, def } = module;
+    const telemetry = def.telemetry;
     const fields = {};
-    const fieldNames = definition.telemetry?.fields || [];
-    fieldNames.forEach(name => {
-        if (instance[name] !== undefined) fields[name] = instance[name];
-    });
+    const fieldNames = telemetry?.fields;
+    if (fieldNames) {
+        for (let i = 0; i < fieldNames.length; i += 1) {
+            const name = fieldNames[i];
+            if (instance[name] !== undefined) fields[name] = instance[name];
+        }
+    }
     const methods = {};
-    const methodNames = definition.telemetry?.methods || [];
-    methodNames.forEach(name => {
-        if (typeof instance[name] === 'function') {
-            try {
-                methods[name] = instance[name]();
-            } catch {
-                // UI telemetry must never interrupt audio processing.
+    const methodNames = telemetry?.methods;
+    if (methodNames) {
+        for (let i = 0; i < methodNames.length; i += 1) {
+            const name = methodNames[i];
+            if (typeof instance[name] === 'function') {
+                try {
+                    methods[name] = instance[name]();
+                } catch {
+                    // UI telemetry must never interrupt audio processing.
+                }
             }
         }
-    });
-    const paths = definition.telemetry?.params;
-    const params = previousParams ? changedParams(instance, paths, previousParams)
-        : paths === undefined ? { ...instance.params }
-        : Object.fromEntries(paths.map(path => [path, getNestedValue(instance.params, path)]));
+    }
+    const paths = telemetry?.params;
+    let params;
+    if (previousParams) {
+        params = changedParams(instance, paths, previousParams);
+    } else if (paths === undefined) {
+        params = { ...instance.params };
+    } else {
+        params = {};
+        for (let i = 0; i < paths.length; i += 1) {
+            const path = paths[i];
+            params[path] = getNestedValue(instance.params, path);
+        }
+    }
     return { params, leds: { ...instance.leds }, fields, methods };
 }
 
-function collectTransferables(value, transferables = new Set()) {
-    if (value instanceof ArrayBuffer) transferables.add(value);
-    else if (ArrayBuffer.isView(value)) transferables.add(value.buffer);
-    else if (Array.isArray(value)) value.forEach(item => collectTransferables(item, transferables));
-    else if (value && typeof value === 'object') {
-        Object.values(value).forEach(item => collectTransferables(item, transferables));
+function gatherTransferables(value, transferables, visited) {
+    if (value instanceof ArrayBuffer) {
+        transferables.add(value);
+        return;
     }
-    return [...transferables];
+    if (ArrayBuffer.isView(value)) {
+        // Only transfer owned, full-buffer ArrayBuffers; never detach shared/Wasm memory or sub-views.
+        if (value.buffer instanceof ArrayBuffer && value.byteOffset === 0 && value.byteLength === value.buffer.byteLength) {
+            transferables.add(value.buffer);
+        }
+        return;
+    }
+    if (!value || typeof value !== 'object') return;
+    if (visited.has(value)) return;
+    visited.add(value);
+    if (Array.isArray(value)) {
+        for (let i = 0; i < value.length; i += 1) gatherTransferables(value[i], transferables, visited);
+        return;
+    }
+    const keys = Object.keys(value);
+    for (let i = 0; i < keys.length; i += 1) gatherTransferables(value[keys[i]], transferables, visited);
+}
+
+function collectTransferables(value) {
+    const transferables = new Set();
+    gatherTransferables(value, transferables, new WeakSet());
+    return transferables.size ? [...transferables] : [];
 }
 
 const MAX_PROFILE_SAMPLES = 4096;
@@ -218,15 +286,33 @@ function setWorkletParam(module, param, value) {
     setNestedValue(params, param, value);
 }
 
+function collectOutputBuffers(definition, instance) {
+    const buffers = [];
+    for (const port of getModulePorts(definition, 'output')) {
+        const buffer = getNestedValue(instance.outputs, port.port);
+        if (buffer && typeof buffer.fill === 'function') buffers.push(buffer);
+    }
+    return buffers;
+}
+
+function zeroModuleOutputs(module) {
+    const buffers = module.outputBuffers;
+    for (let i = 0; i < buffers.length; i += 1) buffers[i].fill(0);
+}
+
 class EurorackProcessor extends AudioWorkletProcessor {
     constructor(options) {
         super();
         this.blockSize = 128;
         this.modules = {};
+        this.moduleEntries = [];
+        this.outputModules = [];
         this.graph = compileGraph({ modules: {}, cables: [], blockSize: this.blockSize });
         this.lastTopology = null;
         this.disabled = new Set();
         this.midi = createMidiService();
+        this.processContext = { time: 0, sampleRate: 0, blockSize: this.blockSize };
+        this.stopped = false;
         this.telemetryFrames = 0;
         this.lastParamSnapshots = new Map();
         this.acknowledgeTelemetry = options?.processorOptions?.acknowledgeTelemetry === true;
@@ -262,15 +348,35 @@ class EurorackProcessor extends AudioWorkletProcessor {
         if (specification.runtimeState && definition.restoreRuntimeState) {
             definition.restoreRuntimeState(instance, specification.runtimeState);
         }
+        const rawVol = instance.params?.volume;
         return {
+            id: specification.id,
             instance,
             actionEdges: new Map(),
+            outputBuffers: collectOutputBuffers(definition, instance),
+            telemetryFields: definition.telemetry?.fields || EMPTY_EVENTS,
+            telemetryMethods: definition.telemetry?.methods || EMPTY_EVENTS,
+            telemetryParams: definition.telemetry?.params,
+            historyField: definition.telemetry?.history?.field || null,
+            historyMaxEntries: definition.telemetry?.history?.maxEntries || 0,
+            lastVolume: Number.isFinite(rawVol) ? Math.max(0, Math.min(1, rawVol)) : 0.8,
             type: specification.type,
             pluginId: specification.pluginId,
             def: definition,
             order: specification.order,
             rackOrder: specification.rackOrder
         };
+    }
+
+    rebuildModuleCaches(modulesMap) {
+        const entries = Object.entries(modulesMap);
+        this.moduleEntries = entries;
+        const outputs = [];
+        for (let i = 0; i < entries.length; i += 1) {
+            const module = entries[i][1];
+            if (module.def.role === 'audio-output') outputs.push(module);
+        }
+        this.outputModules = outputs;
     }
 
     activateTopology(topology, { replace = false } = {}) {
@@ -282,15 +388,17 @@ class EurorackProcessor extends AudioWorkletProcessor {
                 throw new Error(`Worklet plugin "${pluginId}" patch contract is ${plugin.patchVersion}; expected ${patchVersion}`);
             }
         });
+        const previousModules = this.modules;
+        const previousTopology = this.lastTopology;
         const nextModules = {};
         const createdModules = [];
         let nextGraph;
         try {
             topology.modules.forEach(specification => {
                 const existing = !replace &&
-                    this.modules[specification.id]?.type === specification.type &&
-                    this.modules[specification.id]?.pluginId === specification.pluginId
-                    ? this.modules[specification.id]
+                    previousModules[specification.id]?.type === specification.type &&
+                    previousModules[specification.id]?.pluginId === specification.pluginId
+                    ? previousModules[specification.id]
                     : null;
                 const module = existing
                     ? { ...existing, order: specification.order, rackOrder: specification.rackOrder }
@@ -308,45 +416,16 @@ class EurorackProcessor extends AudioWorkletProcessor {
                 previousGraph: replace ? undefined : this.graph
             });
         } catch (error) {
-            createdModules.forEach(module => module.instance.dispose?.());
+            createdModules.forEach(module => {
+                try { module.instance.dispose?.(); } catch {}
+            });
             throw error;
         }
-        topology.modules.forEach(specification => {
-            const module = nextModules[specification.id];
-            const retained = module.instance === this.modules[specification.id]?.instance;
-            Object.entries(specification.params || {}).forEach(([param, value]) => {
-                // These paths can change on the audio thread between telemetry ticks.
-                // Retained instances already received live panel edits via setWorkletParam.
-                if (!retained || !module.def.telemetry?.params?.includes(param)) setNestedValue(module.instance.params, param, value);
-            });
-        });
-        const nextInputs = new Set(topology.cables.map(cable => `${cable.toModule}\u0000${cable.toPort}`));
-        const previousInputs = new Set((this.lastTopology?.cables || [])
-            .map(cable => `${cable.toModule}\u0000${cable.toPort}`));
-        topology.cables.forEach(cable => {
-            const inputKey = `${cable.toModule}\u0000${cable.toPort}`;
-            const previousModule = this.modules[cable.toModule];
-            const nextModule = nextModules[cable.toModule];
-            const retainedInstance = previousModule?.instance === nextModule?.instance;
-            if (!retainedInstance || !previousInputs.has(inputKey)) {
-                nextModule?.instance.onInputConnected?.(cable.toPort);
-            }
-        });
-        (this.lastTopology?.cables || []).forEach(cable => {
-            if (nextInputs.has(`${cable.toModule}\u0000${cable.toPort}`)) return;
-            const module = nextModules[cable.toModule];
-            if (!module || module.instance !== this.modules[cable.toModule].instance) return;
-            const port = getModulePort(module.def, 'input', cable.toPort);
-            const input = getNestedValue(module.instance.inputs, cable.toPort);
-            input.fill(port.voltage.normal);
-            module.instance.onInputDisconnected?.(cable.toPort);
-        });
-        Object.entries(this.modules).forEach(([id, module]) => {
-            if (nextModules[id]?.instance === module.instance) return;
-            module.instance.dispose?.();
-            this.postModuleEvents(id, module);
-        });
+
+        // Commit the compiled graph atomically before running module lifecycle hooks
+        // so a faulty dispose/connect hook can never leave process() running disposed instances.
         this.modules = nextModules;
+        this.rebuildModuleCaches(nextModules);
         this.graph = nextGraph;
         this.lastTopology = topology;
         this.renderBlocks = 0;
@@ -358,12 +437,68 @@ class EurorackProcessor extends AudioWorkletProcessor {
             if (!nextModules[id]) this.lastHistorySnapshots.delete(id);
         }
         for (const id of [...this.disabled]) if (!nextModules[id]) this.disabled.delete(id);
+
+        topology.modules.forEach(specification => {
+            const module = nextModules[specification.id];
+            const retained = module.instance === previousModules[specification.id]?.instance;
+            Object.entries(specification.params || {}).forEach(([param, value]) => {
+                // These paths can change on the audio thread between telemetry ticks.
+                // Retained instances already received live panel edits via setWorkletParam.
+                if (!retained || !module.def.telemetry?.params?.includes(param)) setNestedValue(module.instance.params, param, value);
+            });
+        });
+
+        const nextInputs = new Set(topology.cables.map(cable => `${cable.toModule}\u0000${cable.toPort}`));
+        const previousInputs = new Set((previousTopology?.cables || [])
+            .map(cable => `${cable.toModule}\u0000${cable.toPort}`));
+        topology.cables.forEach(cable => {
+            const inputKey = `${cable.toModule}\u0000${cable.toPort}`;
+            const previousModule = previousModules[cable.toModule];
+            const nextModule = nextModules[cable.toModule];
+            const retainedInstance = previousModule?.instance === nextModule?.instance;
+            if (!retainedInstance || !previousInputs.has(inputKey)) {
+                try { nextModule?.instance.onInputConnected?.(cable.toPort); } catch {}
+            }
+        });
+        (previousTopology?.cables || []).forEach(cable => {
+            if (nextInputs.has(`${cable.toModule}\u0000${cable.toPort}`)) return;
+            const module = nextModules[cable.toModule];
+            if (!module || module.instance !== previousModules[cable.toModule]?.instance) return;
+            const port = getModulePort(module.def, 'input', cable.toPort);
+            const input = getNestedValue(module.instance.inputs, cable.toPort);
+            input.fill(port.voltage.normal);
+            try { module.instance.onInputDisconnected?.(cable.toPort); } catch {}
+        });
+        Object.entries(previousModules).forEach(([id, module]) => {
+            if (nextModules[id]?.instance === module.instance) return;
+            try { module.instance.dispose?.(); } catch {}
+            try { this.postModuleEvents(id, module); } catch {}
+        });
+
         this.port.postMessage({ type: 'topology-active', revision: topology.revision });
     }
 
+    shutdown() {
+        this.stopped = true;
+        this.cancelOutputCapture('audio-not-running', 'Audio stopped.');
+        const currentModules = this.modules;
+        this.modules = {};
+        this.moduleEntries = [];
+        this.outputModules = [];
+        this.lastTopology = null;
+        this.disabled.clear();
+        this.lastParamSnapshots.clear();
+        this.lastHistorySnapshots.clear();
+        Object.entries(currentModules).forEach(([id, module]) => {
+            try { module.instance.dispose?.(); } catch {}
+            try { this.postModuleEvents(id, module); } catch {}
+        });
+    }
+
     validateControl(update) {
+        if (!update || typeof update !== 'object') throw new Error('Unsupported control message');
         if (update.type === 'midi') {
-            if (!Array.isArray(update.data)) throw new Error('Missing MIDI data');
+            if (!Array.isArray(update.data) || update.data.length === 0) throw new Error('Missing MIDI data');
             return;
         }
         if (update.type !== 'param') throw new Error('Unsupported control message');
@@ -373,16 +508,20 @@ class EurorackProcessor extends AudioWorkletProcessor {
     }
 
     applyControl(update) {
-        if (update.type === 'midi') this.midi.push(update.data, update.audioTime);
+        if (update.type === 'midi') this.midi.push(update.data, update.audioTime, currentTime);
         else {
             setWorkletParam(this.modules[update.moduleId], update.param, update.value);
-            if (update.serial !== undefined) this.paramSerial = update.serial;
+            if (Number.isSafeInteger(update.serial) && update.serial >= this.paramSerial) {
+                this.paramSerial = update.serial;
+            }
         }
     }
 
     handleMessage(message) {
+        if (!message || typeof message !== 'object') return;
         try {
-            if (message.type === 'topology') this.activateTopology(message.topology, { replace: message.replace });
+            if (message.type === 'shutdown') this.shutdown();
+            else if (message.type === 'topology') this.activateTopology(message.topology, { replace: message.replace });
             else if (message.type === 'telemetry-ack' && message.token === this.pendingTelemetry && message.token != null) {
                 this.pendingTelemetry = null;
                 if (message.resyncParams) this.lastParamSnapshots.clear();
@@ -401,6 +540,7 @@ class EurorackProcessor extends AudioWorkletProcessor {
                 if (this.outputCapture?.requestId === message.requestId) this.outputCapture = null;
             }
             else if (message.type === 'controls-batch') {
+                if (!Array.isArray(message.updates)) throw new Error('Unsupported control batch');
                 for (const update of message.updates) this.validateControl(update);
                 for (const update of message.updates) this.applyControl(update);
             } else if (message.type === 'param' || message.type === 'midi') {
@@ -432,23 +572,29 @@ class EurorackProcessor extends AudioWorkletProcessor {
             else if (message.type === 'capture-runtime') {
                 const states = {};
                 const updates = {};
-                Object.entries(this.modules).forEach(([id, module]) => {
+                for (let i = 0; i < this.moduleEntries.length; i += 1) {
+                    const [id, module] = this.moduleEntries[i];
                     if (module.def.captureRuntimeState) {
                         states[id] = module.def.captureRuntimeState(module.instance);
                     }
-                    if (module.def.telemetry?.params?.length) {
-                        updates[id] = { params: Object.fromEntries(module.def.telemetry.params.map(path =>
-                            [path, getNestedValue(module.instance.params, path)])) };
+                    const paths = module.def.telemetry?.params;
+                    if (paths?.length) {
+                        const params = {};
+                        for (let j = 0; j < paths.length; j += 1) {
+                            const path = paths[j];
+                            params[path] = getNestedValue(module.instance.params, path);
+                        }
+                        updates[id] = { params };
                     }
-                });
+                }
                 if (Object.keys(updates).length) this.postTelemetry(updates);
                 this.port.postMessage({ type: 'runtime-state', requestId: message.requestId, states });
             }
         } catch (error) {
-            if (message.type === 'module-command') {
+            if (message?.type === 'module-command') {
                 this.port.postMessage({ type: 'module-command-result', requestId: message.requestId, error: error.message });
             } else {
-                this.port.postMessage({ type: 'host-error', message: error.message, revision: message.topology?.revision });
+                this.port.postMessage({ type: 'host-error', message: error.message, revision: message?.topology?.revision });
             }
         }
     }
@@ -499,39 +645,57 @@ class EurorackProcessor extends AudioWorkletProcessor {
     }
 
     postModuleEvents(id, module) {
-        for (const event of module.instance.drainEvents?.() || []) {
+        if (typeof module.instance.drainEvents !== 'function') return;
+        const events = module.instance.drainEvents();
+        if (!events || events.length === 0) return;
+        for (let i = 0; i < events.length; i += 1) {
+            const event = events[i];
             this.port.postMessage({ type: 'module-event', moduleId: id, event }, collectTransferables(event));
         }
     }
 
     process(_inputs, outputs) {
+        if (this.stopped) return false;
         const measureLoad = this.lastTopology !== null && (++this.renderBlocks & 15) === 0;
         const blockStarted = (this.profiling.enabled || measureLoad) ? profileNow() : 0;
         const output = outputs[0];
         const left = output?.[0];
-        const right = output?.[1] || left;
         if (!left) return true;
-        if (left.length !== this.blockSize && this.lastTopology) {
+        const hasRight = Boolean(output?.[1] && output[1] !== left);
+        const right = hasRight ? output[1] : left;
+        if (left.length !== this.blockSize) {
             this.blockSize = left.length;
-            const modules = this.lastTopology.modules.map(spec => {
-                const module = this.modules[spec.id];
-                if (!module.def.applyRuntimeCommand) return spec;
-                return { ...spec, params: module.instance.params, runtimeState: module.def.captureRuntimeState(module.instance) };
-            });
-            this.activateTopology({ ...this.lastTopology, modules }, { replace: true });
+            if (this.lastTopology) {
+                try {
+                    const modules = this.lastTopology.modules.map(spec => {
+                        const module = this.modules[spec.id];
+                        if (!module) return spec;
+                        const nextSpec = { ...spec, params: { ...module.instance.params } };
+                        if (typeof module.def.captureRuntimeState === 'function') {
+                            nextSpec.runtimeState = module.def.captureRuntimeState(module.instance);
+                        }
+                        return nextSpec;
+                    });
+                    this.activateTopology({ ...this.lastTopology, modules }, { replace: true });
+                } catch (error) {
+                    this.port.postMessage({ type: 'host-error', message: error.message, revision: this.lastTopology?.revision });
+                }
+            }
         }
         left.fill(0);
-        right.fill(0);
+        if (hasRight) right.fill(0);
         this.midi.beginBlock(currentTime, sampleRate, this.blockSize);
+        this.processContext.time = currentTime;
+        this.processContext.sampleRate = sampleRate;
+        this.processContext.blockSize = this.blockSize;
 
-        for (const id of this.graph.processOrder) {
+        const order = this.graph.processOrder;
+        for (let i = 0; i < order.length; i += 1) {
+            const id = order[i];
             const module = this.modules[id];
             this.graph.route(id);
             if (module.def.role === 'audio-output') continue;
-            if (this.disabled.has(id)) {
-                getModulePorts(module.def, 'output').forEach(port => getNestedValue(module.instance.outputs, port.port).fill(0));
-                continue;
-            }
+            if (this.disabled.has(id)) continue;
             try {
                 const moduleStarted = this.profiling.enabled ? profileNow() : 0;
                 if (module.actionEdges.size) {
@@ -541,60 +705,93 @@ class EurorackProcessor extends AudioWorkletProcessor {
                         else edge.next = 1 - edge.next;
                     }
                 }
-                module.instance.process({ time: currentTime, sampleRate, blockSize: this.blockSize });
+                module.instance.process(this.processContext);
                 if (this.profiling.enabled) {
-                    if (!this.profiling.modules.has(id)) this.profiling.modules.set(id, createTimings());
-                    recordTiming(this.profiling.modules.get(id), profileNow() - moduleStarted);
+                    let timings = this.profiling.modules.get(id);
+                    if (!timings) {
+                        timings = createTimings();
+                        this.profiling.modules.set(id, timings);
+                    }
+                    recordTiming(timings, profileNow() - moduleStarted);
                 }
                 this.postModuleEvents(id, module);
             } catch (error) {
                 this.disabled.add(id);
-                getModulePorts(module.def, 'output').forEach(port => getNestedValue(module.instance.outputs, port.port).fill(0));
+                zeroModuleOutputs(module);
                 this.port.postMessage({ type: 'module-error', moduleId: id, message: error.message });
             }
         }
         this.graph.commitFeedback();
         this.midi.endBlock();
 
-        Object.values(this.modules).forEach(module => {
-            if (module.def.role !== 'audio-output') return;
-            const rawVolume = module.instance.params.volume;
-            const volume = Number.isFinite(rawVolume)
-                ? Math.max(0, Math.min(1, rawVolume))
-                : 0.8;
-            const sourceLeft = module.instance.inputs.L;
-            const sourceRight = module.instance.inputs.R;
-            let peakLeft = 0;
-            let peakRight = 0;
-            for (let index = 0; index < this.blockSize; index += 1) {
-                const inputLeft = Number.isFinite(sourceLeft[index]) ? sourceLeft[index] : 0;
-                const inputRight = Number.isFinite(sourceRight[index]) ? sourceRight[index] : 0;
-                left[index] += inputLeft * volume / 5;
-                right[index] += inputRight * volume / 5;
-                peakLeft = Math.max(peakLeft, Math.abs(inputLeft));
-                peakRight = Math.max(peakRight, Math.abs(inputRight));
+        const blockSize = this.blockSize;
+        const invBlockSize = blockSize > 0 ? 1 / blockSize : 0;
+        for (let m = 0; m < this.outputModules.length; m += 1) {
+            const module = this.outputModules[m];
+            if (this.disabled.has(module.id)) continue;
+            try {
+                const rawVolume = module.instance.params?.volume;
+                const targetVolume = Number.isFinite(rawVolume)
+                    ? Math.max(0, Math.min(1, rawVolume))
+                    : 0.8;
+                const startVolume = module.lastVolume;
+                const volumeStep = (targetVolume - startVolume) * invBlockSize;
+                const sourceLeft = module.instance.inputs?.L;
+                const sourceRight = module.instance.inputs?.R;
+                if (!sourceLeft || !sourceRight) continue;
+                let peakLeft = 0;
+                let peakRight = 0;
+                let currentVolume = startVolume;
+                for (let index = 0; index < blockSize; index += 1) {
+                    if (volumeStep !== 0) currentVolume = startVolume + volumeStep * (index + 1);
+                    const inputLeft = Number.isFinite(sourceLeft[index]) ? sourceLeft[index] : 0;
+                    const inputRight = Number.isFinite(sourceRight[index]) ? sourceRight[index] : 0;
+                    const scale = currentVolume / 5;
+                    if (hasRight) {
+                        left[index] += inputLeft * scale;
+                        right[index] += inputRight * scale;
+                    } else {
+                        left[index] += 0.5 * (inputLeft + inputRight) * scale;
+                    }
+                    const absL = Math.abs(inputLeft);
+                    const absR = Math.abs(inputRight);
+                    if (absL > peakLeft) peakLeft = absL;
+                    if (absR > peakRight) peakRight = absR;
+                }
+                module.lastVolume = targetVolume;
+                if (module.instance.leds) {
+                    module.instance.leds.L = Math.min(1, peakLeft / 5);
+                    module.instance.leds.R = Math.min(1, peakRight / 5);
+                }
+            } catch (error) {
+                this.disabled.add(module.id);
+                this.port.postMessage({ type: 'module-error', moduleId: module.id, message: error.message });
             }
-            module.instance.leds.L = Math.min(1, peakLeft / 5);
-            module.instance.leds.R = Math.min(1, peakRight / 5);
-        });
-        for (let index = 0; index < this.blockSize; index += 1) {
-            left[index] = Math.max(-1, Math.min(1, left[index]));
-            right[index] = Math.max(-1, Math.min(1, right[index]));
+        }
+        for (let index = 0; index < blockSize; index += 1) {
+            const l = left[index];
+            left[index] = l > 1 ? 1 : (l < -1 ? -1 : l);
+            if (hasRight) {
+                const r = right[index];
+                right[index] = r > 1 ? 1 : (r < -1 ? -1 : r);
+            }
         }
         this.captureOutputBlock(left, right);
 
-        this.telemetryFrames += this.blockSize;
+        this.telemetryFrames += blockSize;
         if (this.telemetryFrames >= sampleRate / 30 && this.pendingTelemetry === null) {
             this.telemetryFrames = 0;
             const modules = {};
-            Object.entries(this.modules).forEach(([id, module]) => {
+            for (let i = 0; i < this.moduleEntries.length; i += 1) {
+                const [id, module] = this.moduleEntries[i];
                 let previous = this.lastParamSnapshots.get(id);
                 if (this.acknowledgeTelemetry && !previous) {
                     previous = new Map();
                     this.lastParamSnapshots.set(id, previous);
                 }
-                const state = collectUiState(module.instance, module.def, previous);
-                const historyField = module.def.telemetry?.history?.field;
+                const state = collectUiState(module, previous);
+                const historySpec = module.def.telemetry?.history;
+                const historyField = historySpec?.field;
                 const history = historyField ? module.instance[historyField] : null;
                 if (Array.isArray(history)) {
                     const latest = history[history.length - 1];
@@ -602,7 +799,7 @@ class EurorackProcessor extends AudioWorkletProcessor {
                         state.history = {
                             field: historyField,
                             append: latest,
-                            limit: Math.min(history.length, module.def.telemetry.history.maxEntries)
+                            limit: Math.min(history.length, historySpec.maxEntries)
                         };
                         this.lastHistorySnapshots.set(id, latest);
                     } else if (history.length === 0 && this.lastHistorySnapshots.has(id)) {
@@ -611,7 +808,7 @@ class EurorackProcessor extends AudioWorkletProcessor {
                     }
                 }
                 modules[id] = state;
-            });
+            }
             // A blocked UI needs the next current snapshot, not a queue of old meter readings.
             this.pendingTelemetry = this.acknowledgeTelemetry ? ++this.telemetryToken : null;
             this.postTelemetry(modules, this.pendingTelemetry);
@@ -621,7 +818,7 @@ class EurorackProcessor extends AudioWorkletProcessor {
             if (this.profiling.enabled) recordTiming(this.profiling.blocks, elapsed);
             if (measureLoad) {
                 this.sampledRenderMs += elapsed;
-                this.sampledFrames += this.blockSize;
+                this.sampledFrames += blockSize;
                 if (this.sampledFrames * 16 >= sampleRate) {
                     const percent = Math.round(this.sampledRenderMs * sampleRate / (10 * this.sampledFrames));
                     this.port.postMessage({ type: 'render-load', revision: this.lastTopology.revision, percent });

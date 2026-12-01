@@ -1,4 +1,4 @@
-import { catalogueUrl, PUBLIC_CATALOGUE_PAGES } from './catalogue-state.js';
+import { catalogueUrl, PUBLIC_CATALOGUE_PAGES } from '../patches/catalogue-state.js';
 import socialCards from '../../social-cards/manifest.json' with { type: 'json' };
 import { staticPageHead } from './static-page-head.js';
 

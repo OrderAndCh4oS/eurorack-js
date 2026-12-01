@@ -1,6 +1,6 @@
 import { RackState } from '../app/rack-state.js';
 import { parsePatchLocation, savedPatchUrl } from '../patches/cloud-client.js';
-import { isIntroductionDemoLocation, testPatchAt } from '../patches/playable-demos.js';
+import { isIntroductionDemoLocation, testPatchAt } from '../site/playable-demos.js';
 import { element, snapshot } from './helpers.js';
 
 export async function confirmReplace(library, { signal, startingNew = false } = {}) {

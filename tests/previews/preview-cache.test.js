@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { createPersistentPreviewCache } from '../../src/js/patches/preview-cache.js';
-import { createPatchPreviewService } from '../../src/js/patches/patch-preview.js';
+import { createPersistentPreviewCache } from '../../src/js/previews/preview-cache.js';
+import { createPatchPreviewService } from '../../src/js/previews/patch-preview.js';
 
 const patch = level => ({ version: 3, plugins: { core: 1 }, modules: [{ id: 'vco1', type: 'vco', row: 1, index: 0 }], params: { vco1: { level } }, cables: [], midiMappings: {} });
 const png = () => new Blob(['png'], { type: 'image/png' });

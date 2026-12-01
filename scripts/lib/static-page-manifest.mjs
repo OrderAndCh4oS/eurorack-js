@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { CATALOGUE_PAGE_SIZE } from '../src/js/patches/catalogue-state.js';
+import { CATALOGUE_PAGE_SIZE } from '../../src/js/patches/catalogue-state.js';
 
 const docsPage = /^\/docs(?:\/(?!index$)[a-z0-9-]+|\/modules\/[a-z0-9-]+)?$/;
 const firstPages = ['/patches/modules', '/docs', '/docs/modules'];

@@ -26,7 +26,7 @@ export class LocalPatchStore {
         Object.defineProperty(patches, name, { value: patch, enumerable: true, writable: true, configurable: true });
         this.write(patches); return { ...patch, key: name, source: 'local', canEdit: true };
     }
-    async saveWithPreviews(input, options, loadPreview = () => import('./patch-preview.js')) {
+    async saveWithPreviews(input, options, loadPreview = () => import('../previews/patch-preview.js')) {
         const patch = this.save(input, options);
         try {
             const preview = await loadPreview();

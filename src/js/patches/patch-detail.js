@@ -112,7 +112,7 @@ function copyDialog(opener = document.activeElement) {
                 if (!copyAttempt || copyAttempt.name !== input.value.trim()) copyAttempt = { name: input.value.trim(), requestId: await newRequestId(), expectedRevision: record.revision };
                 if (config.imagesEnabled && !record.images?.dark && !copyAttempt.previewId) {
                     submit.textContent = 'Creating previews…';
-                    const preview = await import('./patch-preview.js');
+                    const preview = await import('../previews/patch-preview.js');
                     copyAttempt.previewId = (await uploadThemedPreview(cloud, record.state, preview)).id;
                 }
                 saved = await cloud.copy(id, copyAttempt);

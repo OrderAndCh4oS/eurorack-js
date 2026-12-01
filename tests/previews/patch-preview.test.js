@@ -5,7 +5,7 @@ import {
     PATCH_PREVIEW_LIMITS,
     PATCH_PREVIEW_RENDERER_VERSION,
     snapshotPatchPreview
-} from '../../src/js/patches/patch-preview.js';
+} from '../../src/js/previews/patch-preview.js';
 
 function patch(level = 0.5) {
     return {

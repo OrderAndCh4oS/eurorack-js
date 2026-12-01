@@ -1,4 +1,4 @@
-import { patchHead } from '../../src/js/patches/page-metadata.js';
+import { patchHead } from '../../src/js/site/page-metadata.js';
 import { rackModulePreloadTag, rackPageScripts, rackStyleUrls } from './rack-assets.js';
 export { patchHead };
 

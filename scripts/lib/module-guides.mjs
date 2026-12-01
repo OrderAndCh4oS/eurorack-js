@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { MODULE_DEMOS } from '../src/js/config/module-demos.js';
-import { TEST_PATCH_PREVIEWS } from '../src/js/config/test-patch-previews.js';
-import { CATEGORY_LABELS } from '../src/js/rack/module-manifest.js';
-import { CORE_MODULE_DEFINITIONS } from '../src/js/rack/core-definitions.js';
+import { MODULE_DEMOS } from '../../src/js/config/module-demos.js';
+import { TEST_PATCH_PREVIEWS } from '../../src/js/config/test-patch-previews.js';
+import { CATEGORY_LABELS } from '../../src/js/rack/module-manifest.js';
+import { CORE_MODULE_DEFINITIONS } from '../../src/js/rack/core-definitions.js';
 
 const definitions = new Map(CORE_MODULE_DEFINITIONS.map(definition => [definition.id, definition]));
 

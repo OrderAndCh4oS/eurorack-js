@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { catalogueUrl, parseCatalogueLocation, paginateLocalPatches } from '../../../../src/js/patches/catalogue-state.js';
-import { catalogueHead } from '../../../../src/js/patches/page-metadata.js';
+import { catalogueHead } from '../../../../src/js/site/page-metadata.js';
 import { publicRead, rackResponse } from '../../lib/server/patches.js';
 import Catalogue from './Catalogue.svelte';
 import DemoCatalogue from './DemoCatalogue.svelte';

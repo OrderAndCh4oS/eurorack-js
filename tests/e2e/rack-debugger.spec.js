@@ -103,7 +103,7 @@ test('does not add diagnostic markers to saved rack previews', async ({ page }) 
     const frame = await page.locator('#debugger-preview-check').elementHandle().then(handle => handle.contentFrame());
     await frame.waitForFunction(() => window.eurorackPatchPreview);
     const preview = await frame.evaluate(async patch => {
-        const { renderPatchPreview } = await import('/js/patches/patch-preview-frame.js');
+        const { renderPatchPreview } = await import('/js/previews/patch-preview-frame.js');
         const rendered = await renderPatchPreview(patch);
         try {
             return {

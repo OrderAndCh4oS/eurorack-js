@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DOCS_PAGES, prepareGuide, readSocialCards, renderIntroduction, renderMarkdown, renderRackHome, resolveDocumentLink } from '../scripts/build-docs.mjs';
+import { DOCS_PAGES, prepareGuide, readSocialCards, renderIntroduction, renderMarkdown, renderRackHome, resolveDocumentLink } from '../../scripts/lib/build-docs.mjs';
 import sharp from 'sharp';
-import { PUBLIC_CATALOGUE_PAGES } from '../src/js/patches/catalogue-state.js';
+import { PUBLIC_CATALOGUE_PAGES } from '../../src/js/patches/catalogue-state.js';
 
 let socialCards;
 beforeAll(async () => { socialCards = await readSocialCards(process.cwd()); });

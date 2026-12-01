@@ -1,5 +1,5 @@
 import { CABLE_COLORS } from '../config/constants.js';
-import { createCablePath, getJackCenter, indexCableJacks } from '../cables/cable-manager.js';
+import { createCablePath, getJackCenter, indexCableJacks } from '../ui/cable-geometry.js';
 
 export const CABLE_OPACITY_STORAGE_KEY = 'eurorack-cables-full-opacity';
 const DRAG_THRESHOLD_PX = 4;

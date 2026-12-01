@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { getPublicCatalogue } from '../../src/js/patches/public-catalogue.js';
+import { getPublicCatalogue } from '../../src/js/site/public-catalogue.js';
 import { updateNewestPage } from '../../src/js/patches/catalogue-state.js';
 
 const key = 'eurorack-public-catalogue-v1';

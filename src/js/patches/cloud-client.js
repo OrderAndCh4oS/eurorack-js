@@ -1,5 +1,5 @@
 import { anonymousCard, CATALOGUE_PAGE_SIZE } from './catalogue-state.js';
-import { beginForegroundLoad } from './load-priority.js';
+import { beginForegroundLoad } from '../site/load-priority.js';
 
 const ULID_PATTERN = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 let vendor;

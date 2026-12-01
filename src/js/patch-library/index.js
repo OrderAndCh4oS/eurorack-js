@@ -2,7 +2,7 @@ import { CloudClient, newRequestId } from '../patches/cloud-client.js';
 import { setupPatchCardPreload } from '../patches/patch-card-preload.js';
 import { LocalPatchStore } from '../patches/local-patch-store.js';
 import { parseCatalogueLocation, catalogueUrl } from '../patches/catalogue-state.js';
-import { playablePatchAt } from '../patches/playable-demos.js';
+import { playablePatchAt } from '../site/playable-demos.js';
 import { ContentViews } from '../ui/content-views.js';
 import { openProfileDialog } from '../ui/profile-dialog.js';
 import { DRAFT_KEY, element, snapshot, sourceLabel } from './helpers.js';
@@ -71,10 +71,10 @@ import {
 } from './patch-actions.js';
 
 export { DRAFT_KEY };
-export { isIntroductionDemoLocation, testPatchAt } from '../patches/playable-demos.js';
+export { isIntroductionDemoLocation, testPatchAt } from '../site/playable-demos.js';
 
 export class PatchLibrary {
-    constructor({ app, cloud = new CloudClient(), publicCatalogue = null, local = new LocalPatchStore(), createId = newRequestId, previewLoader = () => import('../patches/patch-preview.js') }) {
+    constructor({ app, cloud = new CloudClient(), publicCatalogue = null, local = new LocalPatchStore(), createId = newRequestId, previewLoader = () => import('../previews/patch-preview.js') }) {
         this.app = app;
         this.document = app.document;
         this.window = this.document.defaultView;

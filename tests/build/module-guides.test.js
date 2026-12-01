@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { MODULE_GUIDES, writeModuleSocialCard } from '../scripts/module-guides.mjs';
-import { prepareGuide } from '../scripts/build-docs.mjs';
-import { TEST_PATCHES } from '../src/js/config/test-patches.js';
-import { CORE_MODULE_DEFINITIONS } from '../src/js/rack/core-definitions.js';
-import { testPatchAt } from '../src/js/patch-library/index.js';
+import { MODULE_GUIDES, writeModuleSocialCard } from '../../scripts/lib/module-guides.mjs';
+import { prepareGuide } from '../../scripts/lib/build-docs.mjs';
+import { TEST_PATCHES } from '../../src/js/config/test-patches.js';
+import { CORE_MODULE_DEFINITIONS } from '../../src/js/rack/core-definitions.js';
+import { testPatchAt } from '../../src/js/patch-library/index.js';
 
 const origin = 'https://eurorackjs.orderandchaos.xyz';
 

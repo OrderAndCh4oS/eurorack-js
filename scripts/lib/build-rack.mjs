@@ -3,7 +3,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { rackModulePreloadTag } from '../server/rendering/rack-assets.js';
+import { rackModulePreloadTag } from '../../server/rendering/rack-assets.js';
 import { rewriteStylesheetLinks } from './build-styles.mjs';
 
 async function bundle(root, out, name, entries, options = {}) {
@@ -53,7 +53,7 @@ export async function buildRack(root, out, playableCards) {
     };
     const processor = await bundle(root, out, 'processor', ['audio/worklet/processor'], { plugins: [sharedDefinitions] });
     const startup = await bundle(root, out, 'patch-start',
-        ['app/patch-preload', 'patches/cloud-client', 'patches/patch-card-preload', 'patches/public-catalogue', 'patches/static-pages']);
+        ['app/patch-preload', 'patches/cloud-client', 'patches/patch-card-preload', 'site/public-catalogue', 'site/static-pages']);
     // Both scripts use the same in-memory preloads, including on the first
     // visit when the large instrument is still being transferred.
     const sharedStartup = {

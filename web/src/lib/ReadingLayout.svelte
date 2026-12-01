@@ -4,11 +4,11 @@
 
 <svelte:head>
     <link rel="preload" href="/fonts/space-grotesk-bold-latin.24928473.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
-    <link rel="stylesheet" href="/industrial-theme.css" />
+    <link rel="stylesheet" href="/styles/industrial-theme.css" />
     <script type="module" blocking="render" src="/js/app/theme-mode.js"></script>
-    <link rel="stylesheet" href="/patch-library.css" />
-    <link rel="stylesheet" href="/site.css" />
-    <link rel="stylesheet" href="/docs.css" />
+    <link rel="stylesheet" href="/styles/patch-library.css" />
+    <link rel="stylesheet" href="/styles/site.css" />
+    <link rel="stylesheet" href="/styles/docs.css" />
     <script type="module" src="/js/ui/content-page.js"></script>
 </svelte:head>
 

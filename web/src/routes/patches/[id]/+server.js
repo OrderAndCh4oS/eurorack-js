@@ -9,8 +9,8 @@ export async function GET({ url, params, request, locals }) {
     if (!/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(params.id)) {
         return patchResponse(`<!doctype html><html lang="en"><head><meta charset="utf-8">
             <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-            <title>Patch not found · Eurorack</title>${rackModulePreloadTag(locals.rackAssets)}<link rel="stylesheet" href="/industrial-theme.css">
-            <link rel="stylesheet" href="/patch-library.css"></head><body class="theme-industrial theme-light skin-factory">
+            <title>Patch not found · Eurorack</title>${rackModulePreloadTag(locals.rackAssets)}<link rel="stylesheet" href="/styles/industrial-theme.css">
+            <link rel="stylesheet" href="/styles/patch-library.css"></head><body class="theme-industrial theme-light skin-factory">
             <main class="patch-library"><header class="patch-library-header"><div><h1>Patch not found</h1>
             <p class="patch-library-intro">This link does not identify a saved rack.</p>
             <p><a href="/patches">Browse public patches</a></p></div></header></main></body></html>`, 404, true);

@@ -22,7 +22,7 @@
     "api/patch-previews.js": { "maxDuration": 30 },
     "api/patches/index.js": { "maxDuration": 30 },
     "api/patches/[id]/index.js": { "maxDuration": 30 },
-    "api/patches/[id]/previews.js": { "maxDuration": 120, "includeFiles": "{src/{index.html,patch-preview.html,industrial-theme.css,js/**},node_modules/@sparticuz/chromium/bin/**}" },
+    "api/patches/[id]/previews.js": { "maxDuration": 120, "includeFiles": "{src/{patch-preview.html,styles/{industrial-theme.css,rack.css},js/**},node_modules/@sparticuz/chromium/bin/**}" },
     "api/auth.js": { "maxDuration": 30 },
     "api/internal/cleanup-previews.js": { "maxDuration": 30 },
     "api/images.js": { "maxDuration": 15 },

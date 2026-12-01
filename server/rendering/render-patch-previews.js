@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core';
 
 const origin = 'https://rack-preview.invalid';
 const types = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
-const rendererFiles = new Set(['/patch-preview.html', '/index.html', '/industrial-theme.css']);
+const rendererFiles = new Set(['/patch-preview.html', '/styles/rack.css', '/styles/industrial-theme.css']);
 let executable;
 
 // Serve the shipped renderer in isolation. The browser has no account cookies,

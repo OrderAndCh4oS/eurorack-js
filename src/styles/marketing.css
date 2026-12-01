@@ -92,7 +92,6 @@
 .marketing-page .marketing-status { display: inline-block; margin-left: 8px; padding: 3px 6px; border: 1px solid var(--marketing-ink); font-size: 9px; }
 .marketing-page .marketing-agent .marketing-small { margin-top: 16px; }
 .marketing-page .marketing-final { max-width: 1500px; margin: auto; padding: 60px 0; display: flex; justify-content: space-between; align-items: center; gap: 30px; }
-.marketing-page .marketing-final .marketing-eyebrow { margin-bottom: 14px; }
 .marketing-page .marketing-footer { max-width: 1500px; margin: auto; border-top: 3px solid var(--marketing-ink); padding: 18px 0 24px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 18px; font-size: 10px; text-transform: uppercase; font-weight: 900; }
 .marketing-page .marketing-footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
 @media (max-width: 980px) {

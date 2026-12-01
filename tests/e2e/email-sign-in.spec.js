@@ -19,6 +19,7 @@ test('email sign-in resumes an unsaved rack in the original tab and requires con
     await page.locator('#savePatch').click();
     await page.getByRole('button', { name: 'Sign in to save to your account' }).click();
     const dialog = page.getByRole('dialog', { name: 'Sign in', exact: true });
+    await expect(dialog.getByRole('heading')).toHaveCSS('font-family', /^"Space Grotesk"/);
     await expect(dialog.getByRole('button', { name: 'Continue with Google' })).toBeHidden();
     await dialog.getByLabel('Email address').fill('fixture@example.org');
     await dialog.getByRole('button', { name: 'Email me a sign-in link' }).click();
@@ -45,6 +46,7 @@ test('an email delivery error allows a retry and keeps the current page', async 
     await page.route('**/api/auth/sign-in/magic-link', route => route.fulfill({ status: 503, json: { message: 'Try again later.' } }));
     await page.goto('/introduction');
     await page.locator('#patchAccount').click();
+    await expect(page.getByRole('dialog').getByRole('heading')).toHaveCSS('font-family', /^"Space Grotesk"/);
     await page.getByLabel('Email address').fill('fixture@example.org');
     await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
     await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Try again later');

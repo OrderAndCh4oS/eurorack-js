@@ -1,12 +1,12 @@
 <script>
-    let { data, introduction, children } = $props();
+    let { data, eyebrow, introduction, children } = $props();
     let sections = $derived([...new Set(data.sidebar.map(page => page.group))]);
     let currentPath = $derived(data.module ? '/docs/modules' : data.path);
     let currentState = $derived(data.module ? 'location' : 'page');
 </script>
 
 <svelte:head>
-    {@html data.head}
+    {#if data.head}{@html data.head}{/if}
 </svelte:head>
 
 <main id="main-content" class="docs-page" class:docs-index={data.path === '/docs' || data.path === '/docs/modules'}
@@ -32,7 +32,11 @@
         <article class="docs-article">
             <header class="docs-header">
                 <p class="docs-eyebrow">
-                    {#if data.module}<a href="/docs/modules">Module guides</a>{:else}Documentation{/if} / {data.group}
+                    {#if eyebrow}
+                        {@render eyebrow()}
+                    {:else}
+                        {#if data.module}<a href="/docs/modules">Module guides</a>{:else}Documentation{/if} / {data.group}
+                    {/if}
                 </p>
                 <h1>{data.title}</h1>
                 <div class="docs-intro">

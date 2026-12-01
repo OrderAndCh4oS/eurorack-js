@@ -34,6 +34,10 @@ test('opens saved URLs directly in the rack, including reloads, while keeping de
         await page.getByRole('button', { name: 'Save a copy', exact: true }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toHaveCSS('background-color', 'rgb(23, 24, 19)');
+        await expect(dialog.getByRole('heading')).toHaveCSS('font-family', /^"Space Grotesk"/);
+        await expect.poll(() => page.evaluate(() => [...document.fonts].some(face =>
+            face.family.includes('Space Grotesk') && face.weight === '700' && face.status === 'loaded'
+        ))).toBe(true);
         await dialog.getByRole('button', { name: 'Cancel' }).click();
         const open = page.getByRole('link', { name: 'Open in rack', exact: true });
         await expect(open).toHaveAttribute('href', canonical);

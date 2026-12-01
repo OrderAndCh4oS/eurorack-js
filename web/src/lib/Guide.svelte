@@ -1,20 +1,21 @@
 <script>
-    let { data } = $props();
+    let { data, introduction, children } = $props();
     let sections = $derived([...new Set(data.sidebar.map(page => page.group))]);
+    let directoryCurrent = $derived(data.path === '/docs/modules' ? 'page' : data.module ? 'location' : undefined);
 </script>
 
 <svelte:head>
     {@html data.head}
 </svelte:head>
 
-<main id="main-content" class="docs-page" class:docs-index={data.path === '/docs'}
+<main id="main-content" class="docs-page" class:docs-index={data.path === '/docs' || directoryCurrent === 'page'}
     data-content-page data-page-title={data.title + ' · Eurorack'} tabindex="-1">
     <div class="docs-layout">
         <aside class="docs-sidebar">
             <details class="docs-menu" open>
                 <summary>Contents</summary>
                 <nav aria-label="Documentation">
-                    <a class="docs-directory-link" href="/docs/modules">Module guides</a>
+                    <a class="docs-directory-link" href="/docs/modules" aria-current={directoryCurrent}>Module guides</a>
                     {#each sections as section}
                         <div class="docs-nav-group">
                             <p>{section}</p>
@@ -31,23 +32,29 @@
         <article class="docs-article">
             <header class="docs-header">
                 <p class="docs-eyebrow">
-                    {#if data.module}<a href="/patches/modules">Module demos</a>{:else}Documentation{/if} / {data.group}
+                    {#if data.module}<a href="/docs/modules">Module guides</a>{:else}Documentation{/if} / {data.group}
                 </p>
                 <h1>{data.title}</h1>
-                <div class="docs-intro">{@html data.intro}</div>
+                <div class="docs-intro">
+                    {#if introduction}{@render introduction()}{:else}{@html data.intro}{/if}
+                </div>
             </header>
-            <!-- Both Markdown fragments originate from allowlisted repository
-                 files. Their renderer escapes inline markup and validates URLs. -->
-            <div class="docs-prose">{@html data.html}</div>
-            <nav class="docs-pagination" aria-label="More documentation">
-                {#if data.previous}
-                    <a rel="prev" href={data.previous.path}><span>← Previous</span><strong>{data.previous.title}</strong></a>
-                {:else}<span></span>{/if}
-                {#if data.next}
-                    <a rel="next" href={data.next.path}><span>Next →</span><strong>{data.next.title}</strong></a>
-                {:else}<span></span>{/if}
-            </nav>
-            <p class="docs-source"><a href={data.sourceUrl}>View Markdown on GitHub <span aria-hidden="true">↗</span></a></p>
+            {#if children}
+                {@render children()}
+            {:else}
+                <!-- Markdown comes from allowlisted repository files. Its renderer
+                     escapes inline markup and validates URLs. -->
+                <div class="docs-prose">{@html data.html}</div>
+                <nav class="docs-pagination" aria-label="More documentation">
+                    {#if data.previous}
+                        <a rel="prev" href={data.previous.path}><span>← Previous</span><strong>{data.previous.title}</strong></a>
+                    {:else}<span></span>{/if}
+                    {#if data.next}
+                        <a rel="next" href={data.next.path}><span>Next →</span><strong>{data.next.title}</strong></a>
+                    {:else}<span></span>{/if}
+                </nav>
+                <p class="docs-source"><a href={data.sourceUrl}>View Markdown on GitHub <span aria-hidden="true">↗</span></a></p>
+            {/if}
         </article>
         <aside class="docs-toc">
             <details open>

@@ -3,10 +3,29 @@ import { MODULE_DEMOS } from '../../src/js/config/module-demos.js';
 import { TEST_PATCHES } from '../../src/js/config/test-patches.js';
 import { catalogueUrl } from '../../src/js/patches/catalogue-state.js';
 
+const contentsLabels = nav => nav.locator('p, a').allTextContents();
+
+function searchControlStyles(scope) {
+    return scope.evaluate(root => {
+        const result = {};
+        for (const selector of ['select', 'input[type="search"]', 'button[type="submit"]']) {
+            const style = getComputedStyle(root.querySelector(selector));
+            result[selector] = {
+                typeface: style.fontFamily.split(',')[0], fontSize: style.fontSize,
+                background: style.backgroundColor, color: style.color, border: style.borderTop, padding: style.padding
+            };
+        }
+        return result;
+    });
+}
+
 test('serves the complete module-guide directory and guide text before JavaScript', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
     try {
         const page = await context.newPage();
+        const contents = page.getByRole('navigation', { name: 'Documentation', exact: true });
+        await page.goto('/docs/midi');
+        const docsNav = await contentsLabels(contents);
         await page.goto('/');
         const nav = page.getByRole('navigation', { name: 'Patch views' });
         await expect(nav.getByRole('link', { name: 'Public patches' })).toHaveAttribute('href', '/patches');
@@ -21,8 +40,18 @@ test('serves the complete module-guide directory and guide text before JavaScrip
         await directory.getByRole('button', { name: 'Search' }).click();
         await expect(directory.locator('.patch-entry')).toHaveCount(1);
         await expect(directory.locator('h3 a')).toHaveAttribute('href', '/docs/modules/chorus');
+        await page.mouse.move(0, 0);
+        const catalogueStyles = await searchControlStyles(directory.locator('.patch-library-controls'));
         expect((await page.goto('/docs/modules')).status()).toBe(200);
-        const links = page.locator('main a[href^="/docs/modules/"]');
+        expect(await searchControlStyles(page.getByRole('search', { name: 'Search playable demos' }))).toEqual(catalogueStyles);
+        expect(await contentsLabels(contents)).toEqual(docsNav);
+        await expect(contents.getByRole('link', { name: 'Module guides' })).toHaveAttribute('aria-current', 'page');
+        const toc = page.getByRole('navigation', { name: 'On this page' });
+        const familyLinks = await toc.getByRole('link').evaluateAll(links => links.map(link => link.hash.slice(1)));
+        const families = await page.locator('article h2[id]').evaluateAll(headings => headings.map(heading => heading.id));
+        expect(families.length).toBeGreaterThan(0);
+        expect(familyLinks).toEqual(families);
+        const links = page.locator('article a[href^="/docs/modules/"]');
         const paths = await links.evaluateAll(elements => elements.map(element => element.getAttribute('href')));
         expect(paths.sort()).toEqual(MODULE_DEMOS.map(guide => '/docs/modules/' + guide.id).sort());
         await page.locator('a[href="/docs/modules/granulita"]').click();
@@ -30,7 +59,9 @@ test('serves the complete module-guide directory and guide text before JavaScrip
         await expect(page.locator('h1')).toHaveCount(1);
         await expect(page.locator('h1')).toHaveText(guide.title);
         await expect(page.locator('main[data-content-page]')).toHaveAttribute('data-page-title', guide.title + ' · Eurorack');
-        await expect(page.getByRole('navigation', { name: 'On this page' })).toBeVisible();
+        expect(await contentsLabels(contents)).toEqual(docsNav);
+        await expect(contents.getByRole('link', { name: 'Module guides' })).toHaveAttribute('aria-current', 'location');
+        await expect(toc.getByRole('link', { name: 'Try the patch' })).toHaveAttribute('href', '#try-the-patch');
         await expect(page.locator('.docs-intro')).toHaveText(guide.intro);
         await expect(page.getByRole('link', { name: 'Open in rack' })).toHaveAttribute('href', /\?test=/);
         await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://eurorackjs.orderandchaos.xyz/docs/modules/granulita');
@@ -41,12 +72,30 @@ test('serves the complete module-guide directory and guide text before JavaScrip
 });
 
 test('finds a module by family and name, reads its guide and returns to the filtered directory', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 375, height: 780 });
     await page.goto('/docs/modules');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Module guides');
+    await expect(page.locator('.docs-menu')).not.toHaveAttribute('open');
+    await page.locator('.docs-toc summary').click();
+    await page.getByRole('navigation', { name: 'On this page' }).locator('a[href="#family-effect"]').click();
+    await expect(page).toHaveURL(/#family-effect$/);
+    await expect(page.locator('article #family-effect')).toBeInViewport();
+    await page.locator('[data-theme-mode-toggle]').click();
+    await expect(page.locator('body')).toHaveClass(/theme-dark/);
+    const form = page.getByRole('search', { name: 'Search playable demos' });
+    const ink = await page.locator('article').evaluate(article => getComputedStyle(article).color);
+    for (const role of ['combobox', 'searchbox', 'button']) {
+        const control = form.getByRole(role);
+        await expect(control).toHaveCSS('color', ink);
+        const { x, width } = await control.boundingBox();
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x + width).toBeLessThanOrEqual(375);
+    }
     await page.getByRole('combobox', { name: 'Module family' }).selectOption('effect');
     await page.getByRole('searchbox').fill('shimmer');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     const directory = catalogueUrl({ view: 'tests', category: 'effect', query: 'shimmer' }, baseURL);
+    await expect(page).toHaveURL(directory);
     const card = page.locator('[data-module-guide="shimmer"]');
     await card.getByRole('heading').getByRole('link').click();
     await expect(page).toHaveURL(/\/docs\/modules\/shimmer$/);
@@ -85,9 +134,12 @@ test('submits a module-guide directory search while the current rack plays', asy
     await page.evaluate(() => { window.playingContext = window.eurorackApp.host.audioCtx; });
     await page.getByRole('link', { name: 'Module demos', exact: true }).click();
     await page.locator('[data-module-guide="adsr"] h3 a').click();
-    await page.locator('#contentView .docs-directory-link').click();
-    await expect(page).toHaveURL(/\/docs\/modules$/);
     const content = page.locator('#contentView');
+    const contents = content.getByRole('navigation', { name: 'Documentation', exact: true });
+    await contents.getByRole('link', { name: 'Module guides' }).click();
+    await expect(page).toHaveURL(/\/docs\/modules$/);
+    await expect(contents.getByRole('link', { name: 'Start here' })).toHaveAttribute('href', '/docs');
+    await expect(content.getByRole('navigation', { name: 'On this page' }).locator('a[href="#family-effect"]')).toBeVisible();
     await content.getByRole('combobox', { name: 'Module family' }).selectOption('effect');
     await content.getByRole('searchbox').fill('shimmer');
     await content.getByRole('button', { name: 'Search', exact: true }).click();

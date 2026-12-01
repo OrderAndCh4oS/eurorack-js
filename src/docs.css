@@ -14,7 +14,7 @@
 .docs-sidebar h2, .docs-sidebar h3, .docs-nav-group > p { margin: 22px 0 7px; color: var(--docs-muted); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; font-weight: 700; }
 .docs-sidebar ul, .docs-toc ol { padding: 0; margin: 0; list-style: none; }
 .docs-sidebar a { display: block; padding: 8px 10px; border-left: 3px solid transparent; text-decoration: none; line-height: 1.4; }
-.docs-sidebar a[aria-current="page"] { border-left-color: var(--site-ink); background: var(--site-accent); color: var(--factory-action-ink); font-weight: 900; }
+.docs-sidebar a[aria-current] { border-left-color: var(--site-ink); background: var(--site-accent); color: var(--factory-action-ink); font-weight: 900; }
 .docs-sidebar a:hover { color: var(--site-ink); border-left-color: var(--site-ink); background: var(--factory-inset); }
 .docs-sidebar .docs-directory-link { margin-top: 12px; font-weight: 700; text-decoration: underline; }
 .docs-toc a { display: block; text-decoration: none; padding: 7px 0; line-height: 1.4; }

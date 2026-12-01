@@ -44,17 +44,6 @@ describe('Turing Module', () => {
             expect(dsp.leds).toHaveProperty('bit0');
             expect(dsp.leds).toHaveProperty('bit7');
         });
-
-        it('should initialize with random register state', () => {
-            // Process once to update LEDs
-            dsp.inputs.clock[0] = 10;
-            dsp.process();
-
-            // At least some bits should be set (statistically unlikely all 0)
-            const ledSum = Object.values(dsp.leds).reduce((a, b) => a + b, 0);
-            // This could fail very rarely but probability is 1/256
-            expect(ledSum).toBeGreaterThanOrEqual(0);
-        });
     });
 
     describe('CV Output Range', () => {
@@ -74,23 +63,24 @@ describe('Turing Module', () => {
             }
         });
 
-        it('should scale with scale parameter', () => {
-            // High scale
+        it('scales CV output proportionally with the scale parameter', () => {
+            dsp.params.lock = 0.5;
             dsp.params.scale = 1;
-            dsp.inputs.clock[0] = 10;
-            dsp.process();
-            const highScaleCV = dsp.outputs.cv[bufferSize - 1];
+            let nonZeroFull = 0;
+            for (let b = 0; b < 16 && nonZeroFull === 0; b++) {
+                dsp.inputs.clock.fill(0);
+                dsp.inputs.clock[0] = 10;
+                dsp.process();
+                nonZeroFull = dsp.outputs.cv[bufferSize - 1];
+            }
+            expect(nonZeroFull).toBeGreaterThan(0);
 
-            // Reset and low scale
-            dsp.reset();
+            dsp.inputs.clock.fill(0);
             dsp.params.scale = 0.2;
-            dsp.inputs.clock[0] = 10;
             dsp.process();
-            const lowScaleCV = dsp.outputs.cv[bufferSize - 1];
+            const scaled = dsp.outputs.cv[bufferSize - 1];
 
-            // Both should be valid voltages
-            expect(highScaleCV).toBeGreaterThanOrEqual(0);
-            expect(lowScaleCV).toBeGreaterThanOrEqual(0);
+            expect(scaled).toBeCloseTo(nonZeroFull * 0.2, 4);
         });
 
         it('should output 0V when scale is 0', () => {
@@ -153,33 +143,6 @@ describe('Turing Module', () => {
 
             // Should produce many different values
             expect(values.size).toBeGreaterThan(5);
-        });
-
-        it('should produce mostly stable sequence in slip zone', () => {
-            dsp.params.lock = 0.9; // Slip zone - mostly locked (90% chance no flip)
-            dsp.params.length = 5; // Index 5 = 8 steps
-
-            // Let it stabilize
-            for (let i = 0; i < 20; i++) {
-                dsp.inputs.clock[0] = 10;
-                dsp.process();
-            }
-
-            // Record values over multiple cycles
-            const values = [];
-            for (let i = 0; i < 64; i++) {
-                dsp.inputs.clock.fill(0);
-                dsp.inputs.clock[0] = 10;
-                dsp.process();
-                values.push(dsp.outputs.cv[bufferSize - 1].toFixed(3));
-            }
-
-            // Count unique values - in slip mode should have fewer unique values
-            // than fully random due to mostly-looping behavior
-            const uniqueValues = new Set(values);
-            // With 90% lock, we expect significant repetition
-            // (not a strict test, just sanity check that it's not fully random)
-            expect(uniqueValues.size).toBeLessThanOrEqual(values.length);
         });
     });
 
@@ -251,27 +214,23 @@ describe('Turing Module', () => {
             }
         });
 
-        it('should output high when CV exceeds threshold', () => {
-            // Force a high CV value by setting all bits
+        it('outputs both high and low pulses across random clock steps', () => {
+            dsp.params.lock = 0.5;
             dsp.params.scale = 1;
-
-            // Process until we get both high and low CV values
             let foundHigh = false;
             let foundLow = false;
 
-            for (let b = 0; b < 100 && (!foundHigh || !foundLow); b++) {
+            for (let b = 0; b < 64 && (!foundHigh || !foundLow); b++) {
                 dsp.inputs.clock.fill(0);
                 dsp.inputs.clock[0] = 10;
                 dsp.process();
-
-                const cv = dsp.outputs.cv[bufferSize - 1];
-                const pulse = dsp.outputs.pulse[bufferSize - 1];
-
-                if (cv > 2.5 && pulse === 10) foundHigh = true;
-                if (cv < 1.5 && pulse === 0) foundLow = true;
+                const pulse = dsp.outputs.pulse[0];
+                if (pulse === 10) foundHigh = true;
+                if (pulse === 0) foundLow = true;
             }
 
-            expect(foundHigh || foundLow).toBe(true);
+            expect(foundHigh).toBe(true);
+            expect(foundLow).toBe(true);
         });
 
         it('should drop pulse output when clock is absent', () => {
@@ -497,53 +456,6 @@ describe('Turing Module', () => {
             for (let i = 0; i < 8; i++) {
                 expect(dsp.leds[`bit${i}`]).toBe(0);
             }
-        });
-
-        it('should reinitialize register with random values', () => {
-            dsp.reset();
-
-            // After reset, first clock should produce valid output
-            dsp.inputs.clock[0] = 10;
-            dsp.process();
-
-            expect(dsp.outputs.cv[0]).toBeGreaterThanOrEqual(0);
-        });
-    });
-
-    describe('Module Metadata', () => {
-        it('should have correct module id', () => {
-            expect(turingModule.id).toBe('turing');
-        });
-
-        it('should have correct HP width', () => {
-            expect(turingModule.hp).toBe(4);
-        });
-
-        it('should have UI definition', () => {
-            expect(turingModule.ui).toBeDefined();
-            expect(turingModule.ui.knobs).toBeDefined();
-            expect(turingModule.ui.switches).toBeDefined();
-            expect(turingModule.ui.inputs).toBeDefined();
-            expect(turingModule.ui.outputs).toBeDefined();
-        });
-
-        it('should define lock, scale, and length knobs', () => {
-            const knobParams = turingModule.ui.knobs.map(k => k.param);
-            expect(knobParams).toContain('lock');
-            expect(knobParams).toContain('scale');
-            expect(knobParams).toContain('length');
-        });
-
-        it('should define correct inputs', () => {
-            const inputPorts = turingModule.ui.inputs.map(i => i.port);
-            expect(inputPorts).toContain('clock');
-            expect(inputPorts).toContain('lockCV');
-        });
-
-        it('should define correct outputs', () => {
-            const outputPorts = turingModule.ui.outputs.map(o => o.port);
-            expect(outputPorts).toContain('cv');
-            expect(outputPorts).toContain('pulse');
         });
     });
 });

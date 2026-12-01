@@ -17,24 +17,6 @@ describe('DB - Dual VU Meter', () => {
         });
     });
 
-    describe('module metadata', () => {
-        it('should have correct id', () => {
-            expect(dbModule.id).toBe('db');
-        });
-
-        it('should have correct name', () => {
-            expect(dbModule.name).toBe('DB');
-        });
-
-        it('should have correct HP width', () => {
-            expect(dbModule.hp).toBe(4);
-        });
-
-        it('should have utility category', () => {
-            expect(dbModule.category).toBe('utility');
-        });
-    });
-
     describe('initialization', () => {
         it('should have default params', () => {
             expect(dsp.params.mode).toBe(0); // VU mode

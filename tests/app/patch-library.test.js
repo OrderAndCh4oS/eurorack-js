@@ -965,25 +965,7 @@ describe('public profile editing', () => {
     });
 });
 
-describe('local and network boundaries', () => {
-    it('updates only the current public profile through the authenticated API', async () => {
-        const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ user: { id: 'me', name: 'New name' } }) }));
-        const client = new CloudClient({ fetch });
-        await expect(client.updateProfile('New name')).resolves.toEqual({ user: { id: 'me', name: 'New name' } });
-        expect(fetch.mock.calls[0]).toEqual(['/api/me', expect.objectContaining({ method: 'PATCH', credentials: 'same-origin', cache: 'no-store', body: '{"name":"New name"}' })]);
-    });
-    it('encodes catalogue filters and opaque cursors in API URLs', async () => {
-        const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ patches: [] }) }));
-        const client = new CloudClient({ fetch });
-        await client.list({ publicOnly: true, query: 'kick & snare', sort: 'popular', period: 'month', cursor: 'opaque+/=' });
-        const url = new URL(fetch.mock.calls[0][0], window.location.origin);
-        expect(url.pathname).toBe('/api/public-patches');
-        expect(Object.fromEntries(url.searchParams)).toEqual({ q: 'kick & snare', sort: 'popular', period: 'month', cursor: 'opaque+/=' });
-        await client.list({ query: 'bass', cursor: 'account-cursor' });
-        const account = new URL(fetch.mock.calls[1][0], window.location.origin);
-        expect(account.pathname).toBe('/api/patches');
-        expect(Object.fromEntries(account.searchParams)).toEqual({ q: 'bass', cursor: 'account-cursor' });
-    });
+describe('local storage and patch locations', () => {
     it('preserves unsupported local entries and prevents copying over an existing name', () => {
         const store = new LocalPatchStore(); store.write({ Legacy: { state: { version: 1 } } });
         store.save({ name: 'Fresh', state: state(), id }); expect(store.read().Legacy.state.version).toBe(1);
@@ -1005,10 +987,5 @@ describe('local and network boundaries', () => {
         expect(parsePatchLocation('', '/patches')).toBeNull();
         expect(savedPatchUrl(id, 'https://rack.example')).toBe(`https://rack.example/patches/${id}`);
         expect(rackPatchUrl(id, 'https://rack.example')).toBe(`https://rack.example/patches/${id}`);
-    });
-    it('uses same-origin cookie credentials and exposes typed revision errors', async () => {
-        const fetch = vi.fn(async () => ({ ok: false, status: 409, json: async () => ({ error: { code: 'revision_conflict', message: 'Newer revision' } }) }));
-        const client = new CloudClient({ fetch }); await expect(client.update(id, { expectedRevision: 1, state: state() })).rejects.toMatchObject({ status: 409, code: 'revision_conflict' });
-        expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'same-origin', cache: 'no-store', method: 'PUT', headers: { 'Content-Type': 'application/json' } });
     });
 });

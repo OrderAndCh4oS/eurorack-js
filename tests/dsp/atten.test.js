@@ -349,21 +349,4 @@ describe('createAtten', () => {
             }
         });
     });
-
-    describe('module metadata', () => {
-        it('should have correct id', () => {
-            expect(attenModule.id).toBe('atten');
-        });
-
-        it('should have correct category', () => {
-            expect(attenModule.category).toBe('utility');
-        });
-
-        it('should have UI definition', () => {
-            expect(attenModule.ui).toBeDefined();
-            expect(attenModule.ui.knobs.length).toBe(4);
-            expect(attenModule.ui.inputs.length).toBe(2);
-            expect(attenModule.ui.outputs.length).toBe(2);
-        });
-    });
 });

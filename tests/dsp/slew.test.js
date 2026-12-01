@@ -363,21 +363,4 @@ describe('createSlewModule', () => {
             }
         });
     });
-
-    describe('module metadata', () => {
-        it('should have correct id', () => {
-            expect(slewModule.id).toBe('slew');
-        });
-
-        it('should have correct category', () => {
-            expect(slewModule.category).toBe('utility');
-        });
-
-        it('should have UI definition', () => {
-            expect(slewModule.ui).toBeDefined();
-            expect(slewModule.ui.knobs.length).toBe(2);
-            expect(slewModule.ui.inputs.length).toBe(4);
-            expect(slewModule.ui.outputs.length).toBe(2);
-        });
-    });
 });

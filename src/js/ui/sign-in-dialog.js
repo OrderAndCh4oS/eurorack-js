@@ -1,7 +1,7 @@
 export const emailSentNotice = 'Check your inbox for the sign-in link. After signing in, return to this tab to continue.';
 const returnKey = 'eurorack-email-sign-in-return';
 
-export function rememberEmailReturn(window) {
+function rememberEmailReturn(window) {
     try { window.sessionStorage.setItem(returnKey, window.location.href); } catch { /* Storage is optional for sign-in. */ }
 }
 export function emailReturnUrl(window) {

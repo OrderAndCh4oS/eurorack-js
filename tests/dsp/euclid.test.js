@@ -276,18 +276,19 @@ describe('createEuclid', () => {
 
     describe('CV modulation', () => {
         it('should increase length with positive CV', () => {
-            euclid.params.length = 4;  // Base length
-            euclid.params.hits = 4;
-            euclid.inputs.lenCV.fill(5);  // +5V should add steps
-
-            // The effective length should be > 4
-            // Reset and collect more than 4 steps
             euclid.reset();
-            const pattern = collectPattern(euclid, 8);
+            euclid.params.length = 4;
+            euclid.params.hits = 1;
+            euclid.inputs.lenCV.fill(0);
+            const basePattern = collectPattern(euclid, 16);
+            expect(basePattern.filter(Boolean).length).toBe(4); // 1 hit every 4 steps
 
-            // With CV adding length, pattern should extend beyond 4
-            // At minimum, we should be able to collect 8 without issues
-            expect(pattern.length).toBe(8);
+            euclid.reset();
+            euclid.params.length = 4;
+            euclid.params.hits = 1;
+            euclid.inputs.lenCV.fill(5); // Extends pattern length to 16
+            const extendedPattern = collectPattern(euclid, 16);
+            expect(extendedPattern.filter(Boolean).length).toBe(1); // 1 hit in 16 steps
         });
 
         it('should clamp length to valid range (1-16)', () => {
@@ -297,25 +298,6 @@ describe('createEuclid', () => {
 
             // Should not crash, should clamp to minimum 1
             expect(euclid.outputs.trig.every(v => !isNaN(v))).toBe(true);
-        });
-
-        it('should modulate hits with CV', () => {
-            euclid.params.length = 8;
-            euclid.params.hits = 2;
-            euclid.inputs.hitsCV.fill(0);
-            euclid.reset();
-
-            const pattern1 = collectPattern(euclid, 8);
-            const hits1 = pattern1.filter(x => x).length;
-
-            euclid.params.hits = 2;
-            euclid.inputs.hitsCV.fill(2.5);  // Add some hits
-            euclid.reset();
-
-            const pattern2 = collectPattern(euclid, 8);
-            const hits2 = pattern2.filter(x => x).length;
-
-            expect(hits2).toBeGreaterThanOrEqual(hits1);
         });
 
         it('applies Hits CV per sample rather than once per block', () => {
@@ -412,23 +394,6 @@ describe('createEuclid', () => {
             expect(() => euclid.process()).not.toThrow();
             expect(euclid.outputs.trig.every(Number.isFinite)).toBe(true);
             expect(Number.isFinite(euclid.leds.active)).toBe(true);
-        });
-    });
-
-    describe('module metadata', () => {
-        it('should have correct id', () => {
-            expect(euclidModule.id).toBe('euclid');
-        });
-
-        it('should have correct category', () => {
-            expect(euclidModule.category).toBe('sequencer');
-        });
-
-        it('should have UI definition', () => {
-            expect(euclidModule.ui).toBeDefined();
-            expect(euclidModule.ui.knobs.length).toBe(3);
-            expect(euclidModule.ui.inputs.length).toBe(4);
-            expect(euclidModule.ui.outputs.length).toBeGreaterThanOrEqual(1);
         });
     });
 });

@@ -99,7 +99,7 @@ export function renderMarkdown(markdown, source, { extractHeader = false, demo }
     return { html, headings, title, intro };
 }
 
-export function renderSiteNavigation(path) {
+function renderSiteNavigation(path) {
     const active = path.startsWith('/docs') ? '/docs' : path;
     const patchLinks = [['/', 'Rack'], ['/?new=1', 'New patch'], ['/patches?view=mine', 'My patches'], ['/patches', 'Public patches'], ['/patches/modules', 'Module demos']];
     const siteLinks = [['/introduction', 'Introduction'], ['/docs', 'Docs']];
@@ -116,7 +116,7 @@ export function renderSiteNavigation(path) {
 <div id="patchNotice" class="patch-notice" role="status" aria-live="polite" hidden></div>`;
 }
 
-export function renderSocialImageTags(card) {
+function renderSocialImageTags(card) {
     return socialImageTags(card, ORIGIN);
 }
 

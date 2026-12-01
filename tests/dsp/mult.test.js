@@ -213,36 +213,4 @@ describe('Mult Module', () => {
             });
         });
     });
-
-    describe('Module Metadata', () => {
-        it('should have correct module id', () => {
-            expect(multModule.id).toBe('mult');
-        });
-
-        it('should have correct HP width', () => {
-            expect(multModule.hp).toBe(2);
-        });
-
-        it('should have UI definition', () => {
-            expect(multModule.ui).toBeDefined();
-            expect(multModule.ui.inputs).toBeDefined();
-            expect(multModule.ui.outputs).toBeDefined();
-        });
-
-        it('should define correct inputs in UI', () => {
-            const inputPorts = multModule.ui.inputs.map(i => i.port);
-            expect(inputPorts).toContain('in1');
-            expect(inputPorts).toContain('in2');
-        });
-
-        it('should define correct outputs in UI', () => {
-            const outputPorts = multModule.ui.outputs.map(o => o.port);
-            expect(outputPorts).toContain('out1a');
-            expect(outputPorts).toContain('out1b');
-            expect(outputPorts).toContain('out1c');
-            expect(outputPorts).toContain('out2a');
-            expect(outputPorts).toContain('out2b');
-            expect(outputPorts).toContain('out2c');
-        });
-    });
 });

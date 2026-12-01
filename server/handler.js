@@ -1,5 +1,5 @@
 import { createPatchService } from './patch-service.js';
-import { LIMITS, HttpError, assert, id } from './validation.js';
+import { LIMITS, HttpError, assert } from './validation.js';
 import { patchHtml } from './html.js';
 import { rackPage } from './rack-page.js';
 import { readConfig } from './config.js';

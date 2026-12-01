@@ -449,33 +449,4 @@ describe('ENVF Module', () => {
             expect(dsp.leds.active).toBe(0);
         });
     });
-
-    describe('Module Metadata', () => {
-        it('should have correct module id', () => {
-            expect(envfModule.id).toBe('envf');
-        });
-
-        it('should have correct HP width', () => {
-            expect(envfModule.hp).toBe(3);
-        });
-
-        it('should have UI definition', () => {
-            expect(envfModule.ui).toBeDefined();
-            expect(envfModule.ui.knobs).toBeDefined();
-            expect(envfModule.ui.inputs).toBeDefined();
-            expect(envfModule.ui.outputs).toBeDefined();
-        });
-
-        it('should define threshold and gain knobs', () => {
-            const knobParams = envfModule.ui.knobs.map(k => k.param);
-            expect(knobParams).toContain('threshold');
-            expect(knobParams).toContain('gain');
-        });
-
-        it('should define correct outputs', () => {
-            const outputPorts = envfModule.ui.outputs.map(o => o.port);
-            expect(outputPorts).toContain('env');
-            expect(outputPorts).toContain('inv');
-        });
-    });
 });

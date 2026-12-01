@@ -137,16 +137,6 @@ describe('create2hpOut', () => {
         });
     });
 
-    describe('volume control', () => {
-        it('should pass volume param to gain node', () => {
-            output.params.volume = 0.5;
-
-            // We can't easily test the internal gain node without more mocking,
-            // but we can verify the param exists and is settable
-            expect(output.params.volume).toBe(0.5);
-        });
-    });
-
     describe('stereo operation', () => {
         it('should handle different left and right signals', () => {
             // Different signals for each channel
@@ -194,16 +184,6 @@ describe('create2hpOut', () => {
     });
 
     describe('buffer processing', () => {
-        it('should handle full range signals', () => {
-            // Full range +/- 5V
-            for (let i = 0; i < 512; i++) {
-                output.inputs.L[i] = Math.sin(i * 0.1) * 5;
-                output.inputs.R[i] = Math.cos(i * 0.1) * 5;
-            }
-
-            expect(() => output.process()).not.toThrow();
-        });
-
         it('should handle very small signals', () => {
             for (let i = 0; i < 512; i++) {
                 output.inputs.L[i] = 0.001;

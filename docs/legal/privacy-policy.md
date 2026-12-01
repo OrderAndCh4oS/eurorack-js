@@ -44,9 +44,8 @@ The editor loads Vercel Web Analytics before sign-in to help us understand visit
 - **Neon** verifies email sign-ins and provides the database for accounts, sessions and cloud patches.
 - **Resend** delivers sign-in emails. Read [Resend’s privacy policy](https://resend.com/legal/privacy-policy).
 - **Vercel** hosts the site and API, stores rack images in private Blob storage, and provides analytics and operational logs.
-- The optional system-architecture guide loads its diagram library from **jsDelivr**, which receives a normal web request when you open that guide.
 
-Hosting and authentication providers may process request information such as IP addresses, including outside the UK. Their privacy information is available from [Google](https://policies.google.com/privacy), [Neon/Databricks](https://www.databricks.com/legal/privacynotice), [Vercel](https://vercel.com/legal/privacy-notice) and [jsDelivr](https://www.jsdelivr.com/terms/privacy-policy). Contact us for information about the providers used for this service.
+Hosting and authentication providers may process request information such as IP addresses, including outside the UK. Their privacy information is available from [Google](https://policies.google.com/privacy), [Neon/Databricks](https://www.databricks.com/legal/privacynotice) and [Vercel](https://vercel.com/legal/privacy-notice). Contact us for information about the providers used for this service.
 
 ## Retention and deletion
 

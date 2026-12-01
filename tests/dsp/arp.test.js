@@ -211,17 +211,21 @@ describe('arp', () => {
             });
 
             it('should wrap around at end of sequence', () => {
-                arp.params.chord = 0; // major
+                arp.params.chord = 0; // major triad (3 notes)
                 arp.params.mode = 0;
+                const notes = [];
 
-                // Trigger multiple times
-                for (let i = 0; i < 10; i++) {
-                    arp.inputs.trigger = new Float32Array(128).fill(i % 2 === 0 ? 0 : 5);
+                for (let step = 0; step < 6; step++) {
+                    arp.inputs.trigger.fill(0);
                     arp.process();
+                    arp.inputs.trigger.fill(5);
+                    arp.process();
+                    notes.push(arp.outputs.cv[0]);
                 }
 
-                // Should still output valid note
-                expect(arp.outputs.cv[0]).toBeDefined();
+                expect(notes[3]).toBeCloseTo(notes[0], 5);
+                expect(notes[4]).toBeCloseTo(notes[1], 5);
+                expect(notes[5]).toBeCloseTo(notes[2], 5);
             });
 
             it('should apply root note offset', () => {

@@ -1,4 +1,3 @@
-import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import sharp from 'sharp';
 import { LIMITS, assert, HttpError } from './validation.js';
 import { readImageConfig, readS3ImageConfig } from './config.js';
@@ -34,9 +33,10 @@ export async function rasterVariants(input, mode = 'light') {
         throw new HttpError(400, 'invalid_image', 'The rack image could not be decoded.');
     }
 }
-export function createS3ImageStore(env) {
+async function createS3ImageStore(env) {
     const config = readS3ImageConfig(env);
     assert(config.enabled, 'Private object storage is not configured.', 503, 'images_unavailable');
+    const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } = await import('@aws-sdk/client-s3');
     const client = new S3Client({ endpoint: config.endpoint, region: config.region,
         credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey, ...(config.sessionToken ? { sessionToken: config.sessionToken } : {}) },
         forcePathStyle: config.forcePathStyle });

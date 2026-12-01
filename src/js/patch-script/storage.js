@@ -1,5 +1,5 @@
 export const PATCH_SCRIPT_STORAGE_KEY = 'eurorack-patch-scripts';
-export const PATCH_SCRIPT_STORAGE_VERSION = 1;
+const PATCH_SCRIPT_STORAGE_VERSION = 1;
 
 function createId() {
     return globalThis.crypto?.randomUUID?.() || `script-${Date.now()}-${Math.random().toString(16).slice(2)}`;

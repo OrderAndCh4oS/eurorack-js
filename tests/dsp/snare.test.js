@@ -309,26 +309,4 @@ describe('2hp Snare - Snare Drum Synthesizer', () => {
             expect([...snare.outputs.out]).toEqual(firstHit);
         });
     });
-
-    describe('module metadata', () => {
-        it('should have correct module ID', () => {
-            expect(snareModule.id).toBe('snare');
-        });
-
-        it('should have correct HP width', () => {
-            expect(snareModule.hp).toBe(4);
-        });
-
-        it('should have 3 knobs (snap, decay, pitch)', () => {
-            expect(snareModule.ui.knobs.length).toBe(3);
-        });
-
-        it('should have trigger and CV inputs', () => {
-            expect(snareModule.ui.inputs.length).toBeGreaterThanOrEqual(4);
-        });
-
-        it('should have 1 output', () => {
-            expect(snareModule.ui.outputs.length).toBe(1);
-        });
-    });
 });

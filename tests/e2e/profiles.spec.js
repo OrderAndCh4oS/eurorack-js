@@ -96,7 +96,6 @@ test('a profile rename updates existing patches, fork credits, search and future
         await expect(dialog.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
         await expect(dialog.getByLabel('Public name', { exact: true })).toHaveValue(alice.user.name);
         await dialog.getByLabel('Public name', { exact: true }).fill(maker);
-        await dialog.screenshot({ path: testInfo.outputPath('profile-desktop.png') });
         await dialog.getByRole('button', { name: 'Save profile', exact: true }).click();
         await expect(dialog).toHaveCount(0);
         await expect(alice.page.getByText('Profile updated.', { exact: true })).toBeVisible();
@@ -220,7 +219,6 @@ test('profile errors keep the entered name available for retry on a narrow scree
         expect(width.left).toBeGreaterThanOrEqual(0);
         expect(width.right).toBeLessThanOrEqual(width.screen);
         expect(width.scroll).toBe(width.client);
-        await dialog.screenshot({ path: testInfo.outputPath('profile-mobile.png') });
         await alice.page.unroute('**/api/me', failure);
         await dialog.getByRole('button', { name: 'Save profile', exact: true }).click();
         await expect(dialog).toHaveCount(0);

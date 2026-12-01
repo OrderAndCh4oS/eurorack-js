@@ -175,13 +175,23 @@ describe('simple-quantizer', () => {
                 expect(quantizer.outputs.trigger[64]).toBe(0);
             });
 
-            it('should handle all 16 scales', () => {
-                quantizer.inputs.cv.fill(0.5);
-
-                for (let i = 0; i < 16; i++) {
-                    quantizer.params.scale = i;
-                    expect(() => quantizer.process()).not.toThrow();
+            it('quantizes inputs to distinct pitch-class sets across all 16 scales', () => {
+                const signatures = new Set();
+                for (let scale = 0; scale < 16; scale++) {
+                    quantizer.reset();
+                    quantizer.params.scale = scale;
+                    const notes = new Set();
+                    for (let step = 0; step < 24; step++) {
+                        quantizer.inputs.cv.fill(step / 24);
+                        quantizer.process();
+                        const out = quantizer.outputs.cv[0];
+                        expect(Number.isFinite(out)).toBe(true);
+                        notes.add(Math.round(out * 12));
+                    }
+                    expect(notes.size).toBeGreaterThanOrEqual(2);
+                    signatures.add([...notes].sort((a, b) => a - b).join(','));
                 }
+                expect(signatures.size).toBeGreaterThan(10);
             });
 
             it('emits an 8ms 5V trigger pulse on a note change', () => {

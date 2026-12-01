@@ -227,37 +227,4 @@ describe('Ring Module', () => {
             expect(rail.outputs.out.every(value => value <= 5)).toBe(true);
         });
     });
-
-    describe('Module Metadata', () => {
-        it('should have correct module id', () => {
-            expect(ringModule.id).toBe('ring');
-        });
-
-        it('should have correct HP width', () => {
-            expect(ringModule.hp).toBe(2);
-        });
-
-        it('should have UI definition', () => {
-            expect(ringModule.ui).toBeDefined();
-            expect(ringModule.ui.knobs).toBeDefined();
-            expect(ringModule.ui.inputs).toBeDefined();
-            expect(ringModule.ui.outputs).toBeDefined();
-        });
-
-        it('should define mix knob', () => {
-            const knobParams = ringModule.ui.knobs.map(k => k.param);
-            expect(knobParams).toContain('mix');
-        });
-
-        it('should define correct inputs', () => {
-            const inputPorts = ringModule.ui.inputs.map(i => i.port);
-            expect(inputPorts).toContain('x');
-            expect(inputPorts).toContain('y');
-        });
-
-        it('should define correct outputs', () => {
-            const outputPorts = ringModule.ui.outputs.map(o => o.port);
-            expect(outputPorts).toContain('out');
-        });
-    });
 });

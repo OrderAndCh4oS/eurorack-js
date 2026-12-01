@@ -116,22 +116,28 @@ describe('FLANGER Module', () => {
             expect(totalDiff).toBeGreaterThan(0);
         });
 
-        it('should support negative feedback', () => {
-            dsp.params.mix = 0.5;
-            dsp.params.rate = 0;
-            dsp.params.depth = 0.5;
-            dsp.params.feedback = -0.5;
-
-            for (let b = 0; b < 20; b++) {
-                for (let i = 0; i < bufferSize; i++) {
-                    dsp.inputs.inL[i] = Math.sin(2 * Math.PI * 500 * i / sampleRate) * 2;
-                    dsp.inputs.inR[i] = dsp.inputs.inL[i];
+        it('produces distinct comb response with negative vs positive feedback', () => {
+            const runFeedback = feedback => {
+                dsp.reset();
+                dsp.params.mix = 0.5;
+                dsp.params.rate = 0;
+                dsp.params.depth = 0.5;
+                dsp.params.feedback = feedback;
+                for (let b = 0; b < 20; b++) {
+                    for (let i = 0; i < bufferSize; i++) {
+                        dsp.inputs.inL[i] = Math.sin(2 * Math.PI * 500 * (b * bufferSize + i) / sampleRate) * 2;
+                        dsp.inputs.inR[i] = dsp.inputs.inL[i];
+                    }
+                    dsp.process();
                 }
-                dsp.process();
-            }
+                return [...dsp.outputs.outL];
+            };
 
-            // Should produce output without NaN
-            expect(dsp.outputs.outL.every(v => !isNaN(v))).toBe(true);
+            const pos = runFeedback(0.5);
+            const neg = runFeedback(-0.5);
+            expect(neg.every(Number.isFinite)).toBe(true);
+            const diff = pos.reduce((s, v, i) => s + Math.abs(v - neg[i]), 0) / pos.length;
+            expect(diff).toBeGreaterThan(0.05);
         });
     });
 
@@ -162,7 +168,7 @@ describe('FLANGER Module', () => {
 
             const slowVar = Math.max(...slowLeds) - Math.min(...slowLeds);
             const fastVar = Math.max(...fastLeds) - Math.min(...fastLeds);
-            expect(fastVar).toBeGreaterThanOrEqual(slowVar);
+            expect(fastVar).toBeGreaterThan(slowVar);
         });
     });
 
@@ -255,16 +261,6 @@ describe('FLANGER Module', () => {
             dsp.onInputDisconnected('inR');
             dsp.process();
             expect(dsp.outputs.outR.every(value => value === 2)).toBe(true);
-        });
-    });
-
-    describe('Module Metadata', () => {
-        it('should have correct module id', () => {
-            expect(flangerModule.id).toBe('flanger');
-        });
-
-        it('should have UI definition', () => {
-            expect(flangerModule.ui).toBeDefined();
         });
     });
 });

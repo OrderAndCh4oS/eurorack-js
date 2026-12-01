@@ -36,7 +36,6 @@ test('checks live connections, focuses modules and clears highlights without edi
     expect(await snapshot()).toEqual(before);
     await panel.locator('[data-issue-code="module-unconnected"] button').click();
     await expect(loose).toBeFocused();
-    await page.screenshot({ path: testInfo.outputPath('rack-debugger-desktop.png') });
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     await expect(toggle).toBeFocused();
@@ -79,7 +78,6 @@ test('keeps the compact toolbar and hides connection checks outside the rack', a
     expect(metrics.toolbar.height).toBe(38);
     expect(metrics.panel.width).toBeLessThanOrEqual(metrics.width);
     expect(metrics.panel.left).toBeGreaterThanOrEqual(metrics.rack.right);
-    await page.screenshot({ path: testInfo.outputPath('rack-debugger-compact.png') });
     for (const view of ['tests', 'public', 'mine']) {
         await page.locator(`[data-patch-view="${view}"]`).click();
         await expect(panel).toBeHidden();

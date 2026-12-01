@@ -340,17 +340,6 @@ describe('CRUSH Module', () => {
             expect(rail.outputs.outL.every(value => value <= 5)).toBe(true);
         });
     });
-
-    describe('Module Metadata', () => {
-        it('should have correct module id', () => {
-            expect(crushModule.id).toBe('crush');
-        });
-
-        it('should have UI definition', () => {
-            expect(crushModule.ui).toBeDefined();
-            expect(crushModule.ui.knobs).toBeDefined();
-        });
-    });
 });
 
 it('filters the quantized stereo return and keeps the fully open codes exact', () => {

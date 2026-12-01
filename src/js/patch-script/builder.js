@@ -16,7 +16,7 @@ function assertText(value, label) {
     return value;
 }
 
-export class PatchScriptBuilder {
+class PatchScriptBuilder {
     constructor() {
         this.modules = [];
         this.moduleById = new Map();

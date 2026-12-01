@@ -5,7 +5,7 @@ import { applyControlEdit, assertModuleParam, getModulePort, getModulePorts } fr
 import { getNestedValue, setNestedValue } from '../../utils/nested-access.js';
 import { getWorkletModule, getWorkletPlugin } from './plugin-registry.js';
 
-export function createMidiService() {
+function createMidiService() {
     const pendingNotes = [];
     const pendingClocks = [];
     let blockNotes = [];

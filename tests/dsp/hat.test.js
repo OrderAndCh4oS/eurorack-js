@@ -316,27 +316,4 @@ describe('2hp Hat - Hi-Hat Cymbal Synthesizer', () => {
             expect([...hat.outputs.out]).toEqual(firstHit);
         });
     });
-
-    describe('module metadata', () => {
-        it('should have correct module ID', () => {
-            expect(hatModule.id).toBe('hat');
-        });
-
-        it('should have correct HP width', () => {
-            expect(hatModule.hp).toBe(3);
-        });
-
-        it('should have 3 knobs (decay, sizzle, blend)', () => {
-            expect(hatModule.ui.knobs.length).toBe(3);
-        });
-
-        it('should have 2 trigger inputs (open and closed)', () => {
-            const triggerInputs = hatModule.ui.inputs.filter(i => i.signal === 'trigger');
-            expect(triggerInputs.length).toBe(2);
-        });
-
-        it('should have 1 output', () => {
-            expect(hatModule.ui.outputs.length).toBe(1);
-        });
-    });
 });

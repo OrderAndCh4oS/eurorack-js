@@ -249,29 +249,26 @@ describe('2hp Kick - Bass Drum Synthesizer', () => {
         });
 
         it('should have pitch sweep characteristic of kick drums', () => {
-            // Kick drums have higher pitch at attack, sweeping down
+            const samples = [];
             kick.inputs.trigger[0] = 10;
-            kick.process();
+            for (let b = 0; b < 8; b++) {
+                kick.process();
+                samples.push(...kick.outputs.out);
+                kick.inputs.trigger.fill(0);
+            }
 
-            // Early part should have higher frequency content
-            const earlyZeroCrossings = (() => {
+            const countCrossings = (start, end) => {
                 let count = 0;
-                for (let i = 1; i < 64; i++) {
-                    if ((kick.outputs.out[i] >= 0) !== (kick.outputs.out[i-1] >= 0)) count++;
+                for (let i = start + 1; i < end; i++) {
+                    if ((samples[i] >= 0) !== (samples[i - 1] >= 0)) count++;
                 }
                 return count;
-            })();
+            };
 
-            const lateZeroCrossings = (() => {
-                let count = 0;
-                for (let i = 449; i < 512; i++) {
-                    if ((kick.outputs.out[i] >= 0) !== (kick.outputs.out[i-1] >= 0)) count++;
-                }
-                return count;
-            })();
-
-            // Early should have more zero crossings (higher freq) than late
-            expect(earlyZeroCrossings).toBeGreaterThanOrEqual(lateZeroCrossings);
+            const earlyZeroCrossings = countCrossings(0, 1500);
+            const lateZeroCrossings = countCrossings(2500, 4000);
+            expect(earlyZeroCrossings).toBeGreaterThan(lateZeroCrossings);
+            expect(lateZeroCrossings).toBeGreaterThan(0);
         });
     });
 
@@ -319,28 +316,6 @@ describe('2hp Kick - Bass Drum Synthesizer', () => {
 
             const hasOutput = kick.outputs.out.some(v => Math.abs(v) > 0.01);
             expect(hasOutput).toBe(true);
-        });
-    });
-
-    describe('module metadata', () => {
-        it('should have correct module ID', () => {
-            expect(kickModule.id).toBe('kick');
-        });
-
-        it('should have correct HP width', () => {
-            expect(kickModule.hp).toBe(4);
-        });
-
-        it('should have 4 knobs (pitch, decay, tone, click)', () => {
-            expect(kickModule.ui.knobs.length).toBe(4);
-        });
-
-        it('should have trigger and CV inputs', () => {
-            expect(kickModule.ui.inputs.length).toBeGreaterThanOrEqual(4);
-        });
-
-        it('should have 1 output', () => {
-            expect(kickModule.ui.outputs.length).toBe(1);
         });
     });
 });

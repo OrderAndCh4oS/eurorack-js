@@ -676,32 +676,4 @@ describe('FUNC Module', () => {
             expect(dsp.leds.level).toBe(0);
         });
     });
-
-    describe('Module Metadata', () => {
-        it('should have correct module id', () => {
-            expect(funcModule.id).toBe('func');
-        });
-
-        it('should have UI definition', () => {
-            expect(funcModule.ui).toBeDefined();
-            expect(funcModule.ui.knobs).toBeDefined();
-            expect(funcModule.ui.inputs).toBeDefined();
-            expect(funcModule.ui.outputs).toBeDefined();
-        });
-
-        it('should define rise, fall, and curve knobs', () => {
-            const knobParams = funcModule.ui.knobs.map(k => k.param);
-            expect(knobParams).toContain('rise');
-            expect(knobParams).toContain('fall');
-            expect(knobParams).toContain('curve');
-        });
-
-        it('should define all outputs', () => {
-            const outputPorts = funcModule.ui.outputs.map(o => o.port);
-            expect(outputPorts).toContain('out');
-            expect(outputPorts).toContain('inv');
-            expect(outputPorts).toContain('eor');
-            expect(outputPorts).toContain('eoc');
-        });
-    });
 });

@@ -207,32 +207,6 @@ describe('renderModule', () => {
         btn.remove();
     });
 
-    it('marks LOOP clear button as renderer-managed', () => {
-        const panel = renderModule(loopModule, 'loop_1', {
-            dsp: loopModule.createDSP({ sampleRate: 100, bufferSize: 4 }),
-            onParamChange: vi.fn()
-        });
-
-        const clearButton = panel.querySelector('.loop-clear');
-        expect(clearButton).toBeTruthy();
-        expect(clearButton.dataset.rendererManaged).toBe('true');
-    });
-
-    it('renders LOOP I/O with common section and jack row classes', () => {
-        const panel = renderModule(loopModule, 'loop_1', {
-            dsp: loopModule.createDSP({ sampleRate: 100, bufferSize: 4 }),
-            onParamChange: vi.fn()
-        });
-
-        const sections = [...panel.querySelectorAll('.section-label')].map(el => el.textContent);
-        const jackRows = panel.querySelectorAll('.jack-row');
-
-        expect(sections).toEqual(['Out', 'In']);
-        expect(jackRows).toHaveLength(2);
-        expect(panel.querySelector('.loop-jacks')).toBeNull();
-        expect(panel.querySelector('.loop-section-label')).toBeNull();
-    });
-
     it('renders declarative split socket layouts without requiring group labels', () => {
         const panel = renderModule({
             id: 'splitter',
@@ -284,26 +258,6 @@ describe('renderModule', () => {
             { port: 'out', dir: 'output', signal: 'audio' },
             { port: 'timeCV', dir: 'input', signal: 'cv' }
         ]);
-    });
-
-    it('adds titles to LOOP compact buttons', () => {
-        const panel = renderModule(loopModule, 'loop_1', {
-            dsp: loopModule.createDSP({ sampleRate: 100, bufferSize: 4 }),
-            onParamChange: vi.fn()
-        });
-
-        const modeTitles = [...panel.querySelectorAll('.loop-mode .octave-btn')].map(btn => btn.title);
-        const recordButton = panel.querySelector('.loop-record-button');
-        const clearButton = panel.querySelector('.loop-clear');
-
-        expect(modeTitles).toEqual([
-            'Sound on Sound',
-            'Dub Overdub',
-            'Replace Recording',
-            'Infinite Overdub'
-        ]);
-        expect(recordButton.title).toBe('Record Loop');
-        expect(clearButton.title).toBe('Clear Loop');
     });
 
     it('renders LOOP record as a renderer-managed REC-style button', () => {

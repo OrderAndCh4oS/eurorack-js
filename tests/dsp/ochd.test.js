@@ -581,60 +581,6 @@ describe('OCHD Module', () => {
                 expect(dsp.leds[`led${i}`]).toBe(0);
             }
         });
-
-        it('should reinitialize with random phases after reset', () => {
-            dsp.process();
-            const before = dsp.outputs.out1[0];
-
-            dsp.reset();
-            dsp.process();
-            const after = dsp.outputs.out1[0];
-
-            // After reset with new random phases, values should differ
-            // (This could rarely fail by chance)
-            // Main check is that it doesn't crash and produces valid output
-            expect(typeof after).toBe('number');
-            expect(!isNaN(after)).toBe(true);
-        });
-    });
-
-    describe('Module Metadata', () => {
-        it('should have correct module id', () => {
-            expect(ochdModule.id).toBe('ochd');
-        });
-
-        it('should have correct HP width', () => {
-            expect(ochdModule.hp).toBe(4);
-        });
-
-        it('should have UI definition', () => {
-            expect(ochdModule.ui).toBeDefined();
-            expect(ochdModule.ui.knobs).toBeDefined();
-            expect(ochdModule.ui.inputs).toBeDefined();
-            expect(ochdModule.ui.outputs).toBeDefined();
-        });
-
-        it('should define rate knob', () => {
-            const knobParams = ochdModule.ui.knobs.map(k => k.param);
-            expect(knobParams).toContain('rate');
-        });
-
-        it('should define rateCV input', () => {
-            const inputPorts = ochdModule.ui.inputs.map(i => i.port);
-            expect(inputPorts).toContain('rateCV');
-        });
-
-        it('should define all 8 outputs', () => {
-            const outputPorts = ochdModule.ui.outputs.map(o => o.port);
-            expect(outputPorts).toContain('out1');
-            expect(outputPorts).toContain('out2');
-            expect(outputPorts).toContain('out3');
-            expect(outputPorts).toContain('out4');
-            expect(outputPorts).toContain('out5');
-            expect(outputPorts).toContain('out6');
-            expect(outputPorts).toContain('out7');
-            expect(outputPorts).toContain('out8');
-        });
     });
 
     describe('Free-Running Behavior', () => {

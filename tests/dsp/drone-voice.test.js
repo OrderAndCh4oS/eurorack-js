@@ -102,6 +102,23 @@ describe('stereo drone voice', () => {
         expect(dsp.getVoiceFrequencies()[0]).toBe(pitches[0]);
         expect(dsp.getVoiceFrequencies()[5]).not.toBe(pitches[5]);
     });
+
+    it('shapes timbre with Form, Form CV, and Tone controls', () => {
+        const base = run(create({ mix: 0.7, form: 0, tone: 0.5 }), 40);
+        const formed = run(create({ mix: 0.7, form: 1, tone: 0.5 }), 40);
+        const cvFormed = (() => {
+            const dsp = create({ mix: 0.7, form: 0, tone: 0.5 });
+            dsp.inputs.formCv.fill(5);
+            return run(dsp, 40);
+        })();
+        const bright = run(create({ mix: 0.7, form: 0.5, tone: 1 }), 40);
+        const dark = run(create({ mix: 0.7, form: 0.5, tone: 0 }), 40);
+        const diff = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+
+        expect(diff(base, formed)).toBeGreaterThan(0.05);
+        expect(diff(base, cvFormed)).toBeGreaterThan(0.05);
+        expect(diff(bright, dark)).toBeGreaterThan(0.05);
+    });
 });
 
 it('recovers immediately from non-finite cable samples without poisoning the swarm or delay state', () => {

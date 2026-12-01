@@ -35,7 +35,6 @@ for (const [size, viewport] of Object.entries(viewports)) {
                 else {
                     await page.goto('/?test=Test+-+VCO+Only');
                     await expect(page.locator('#module-vco')).toBeVisible();
-                    await page.screenshot({ path: info.outputPath('before-navigation.png') });
                     const introduction = page.locator('[data-content-view="introduction"]');
                     if (!await introduction.isVisible()) await page.locator('#playerLibrary').click();
                     await introduction.click();
@@ -45,11 +44,9 @@ for (const [size, viewport] of Object.entries(viewports)) {
                 await page.evaluate(() => document.fonts.ready);
                 expect(await image.evaluate(el => el.naturalWidth)).toBe(0);
                 const pending = await geometry(page);
-                await page.screenshot({ path: info.outputPath('before-preview.png') });
                 release.resolve();
                 await image.evaluate(el => el.decode());
                 const ready = await geometry(page);
-                await page.screenshot({ path: info.outputPath('after-preview.png') });
                 await writeFile(info.outputPath('hero-geometry.json'), JSON.stringify({ pending, ready }, null, 2));
                 for (const selector of Object.keys(ready)) {
                     for (const prop of ['x', 'y', 'width', 'height']) {

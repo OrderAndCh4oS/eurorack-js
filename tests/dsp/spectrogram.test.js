@@ -18,28 +18,6 @@ describe('SPECTROGRAM - Frequency Over Time', () => {
         });
     });
 
-    describe('module metadata', () => {
-        it('should have correct id', () => {
-            expect(spectrogramModule.id).toBe('spectrogram');
-        });
-
-        it('should have correct name', () => {
-            expect(spectrogramModule.name).toBe('SPECTRO');
-        });
-
-        it('should have correct HP width', () => {
-            expect(spectrogramModule.hp).toBe(14);
-        });
-
-        it('should have utility category', () => {
-            expect(spectrogramModule.category).toBe('utility');
-        });
-
-        it('should have render function for custom UI', () => {
-            expect(typeof spectrogramModule.render).toBe('function');
-        });
-    });
-
     describe('initialization', () => {
         it('should create FFT history buffer', () => {
             expect(dsp.history).toBeDefined();

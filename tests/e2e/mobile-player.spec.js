@@ -186,7 +186,6 @@ test('phones and tablets fit the whole wired patch and play it read-only', async
     await page.keyboard.press('Control+Backquote');
     await expect(page.locator('#patch-workbench')).toBeHidden();
     expect(await snapshot()).toEqual(original);
-    await page.screenshot({ path: testInfo.outputPath('phone-player.png') });
     for (const viewport of [{ width: 320, height: 640 }, { width: 844, height: 390 }, { width: 1024, height: 768 }]) {
         await page.setViewportSize(viewport);
         await expectWholePatch(page);
@@ -228,9 +227,9 @@ test.describe('desktop editor', () => {
         })));
         expect(error).toBeLessThan(1);
         const sidebar = page.locator('#sidebar');
-        const withCables = await sidebar.screenshot({ path: testInfo.outputPath('sidebar-visible-cables.png') });
+        const withCables = await sidebar.screenshot();
         await page.locator('#cable-svg').evaluate(svg => { svg.style.visibility = 'hidden'; });
-        const withoutCables = await sidebar.screenshot({ path: testInfo.outputPath('sidebar-hidden-cables.png') });
+        const withoutCables = await sidebar.screenshot();
         expect(withoutCables.equals(withCables)).toBe(true);
     });
 

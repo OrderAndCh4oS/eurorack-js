@@ -1,3 +1,4 @@
+.DS_Store
 .idea
 .worktrees/
 node_modules/
@@ -8,6 +9,5 @@ dist/
 .vercel/
 .env*
 !.env.example
-.vercel
 web/.svelte-kit/
 web/.generated/

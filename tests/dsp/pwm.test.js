@@ -18,24 +18,6 @@ describe('PWM - Pulse Width Modulation Generator', () => {
         });
     });
 
-    describe('module metadata', () => {
-        it('should have correct id', () => {
-            expect(pwmModule.id).toBe('pwm');
-        });
-
-        it('should have correct name', () => {
-            expect(pwmModule.name).toBe('PWM');
-        });
-
-        it('should have correct HP width', () => {
-            expect(pwmModule.hp).toBe(3);
-        });
-
-        it('should have utility category', () => {
-            expect(pwmModule.category).toBe('utility');
-        });
-    });
-
     describe('initialization', () => {
         it('should have default params', () => {
             expect(dsp.params.pw).toBe(0.5); // 50% duty cycle

@@ -35,7 +35,7 @@ import {
     normalizePatch,
     parsePatchUrlHash
 } from './patch-format.js';
-import { adjustColor, getModuleColorToken, isHexColor } from '../utils/color.js';
+import { getModuleColorToken } from '../utils/color.js';
 
 export const PATCH_EXPORT_SCHEMA = 'eurorack-js/patch-export';
 export const PATCH_EXPORT_VERSION = 1;
@@ -394,14 +394,6 @@ export class EurorackApp {
                 const colorToken = getModuleColorToken(def.color);
                 item.className = ['sidebar-module', colorToken].filter(Boolean).join(' ');
                 item.dataset.moduleType = def.id;
-                if (!colorToken && isHexColor(def.color)) {
-                    item.style.setProperty('--module-color', def.color);
-                    item.style.setProperty('--module-color-dark', adjustColor(def.color, -30));
-                    item.style.setProperty('--factory-module-bg', def.color);
-                    item.style.setProperty('--factory-module-header', adjustColor(def.color, 18));
-                    item.style.setProperty('--factory-module-dark-bg', adjustColor(def.color, -30));
-                    item.style.setProperty('--factory-module-dark-header', def.color);
-                }
                 item.innerHTML = `
                     <div class="sidebar-module-color"></div>
                     <div class="sidebar-module-name">${def.name}</div>
@@ -720,10 +712,6 @@ export class EurorackApp {
 
     getDSP(moduleId) {
         return this.state.getModule(moduleId)?.instance || null;
-    }
-
-    createDSP(moduleState) {
-        return this.host.createDSP(moduleState);
     }
 
     syncEngineModules() {
@@ -1134,15 +1122,6 @@ export class EurorackApp {
         this.localPatches.write(patches);
     }
 
-    cleanUserPatches() {
-        // Older versions deleted unsupported entries here. Keep them available for export.
-        return this.getUserPatches();
-    }
-
-    getPatchList() {
-        return { ...TEST_PATCHES, ...this.getUserPatches() };
-    }
-
     initPatchBank() {
         if (this.document.getElementById('patchLibrary')) {
             this.patchLibrary = new PatchLibrary({ app: this, local: this.localPatches, cloud: this.cloud,
@@ -1196,15 +1175,6 @@ export class EurorackApp {
         return loaded;
     }
 
-    deletePatch(name) {
-        const patches = this.getUserPatches();
-        if (!Object.hasOwn(patches, name)) return false;
-        if (!confirm(`Delete patch "${name}"?`)) return false;
-        this.localPatches.remove(name);
-        this.updatePatchSelect();
-        return true;
-    }
-
     updatePatchSelect() {
         // Public method retained for JSON import callers; the library owns presentation.
         if (this.patchLibrary?.view !== 'rack') this.patchLibrary?.render();
@@ -1247,11 +1217,6 @@ export class EurorackApp {
         if (input) input.value = patch.name;
         this.patchLibrary?.setActive({ source: 'snapshot', name: patch.name, state: patch.state });
         return loaded;
-    }
-
-    copyPatchToClipboard() {
-        const json = JSON.stringify(this.host.serializePatch(), null, 4);
-        return this.writeClipboardText(json).catch(() => alert('Failed to copy to clipboard'));
     }
 
     async getPatchUrl(patch) {
@@ -1315,15 +1280,6 @@ export class EurorackApp {
         link.click();
         link.remove();
         URL.revokeObjectURL(url);
-    }
-
-    async importPatchFile(file) {
-        try {
-            return await this.importPatchJson(await file.text(), { suggestedName: file.name });
-        } catch (error) {
-            alert(`Failed to import patch JSON: ${error.message}`);
-            return { importedCount: 0, error };
-        }
     }
 
     async importPatchJson(json, { suggestedName = '' } = {}) {
@@ -1483,7 +1439,7 @@ export class EurorackApp {
     }
 }
 
-export async function initApp() {
+async function initApp() {
     const app = new EurorackApp(document, getRackCloud());
     await app.init();
     window.eurorackApp = app;

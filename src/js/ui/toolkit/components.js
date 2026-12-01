@@ -440,12 +440,3 @@ export function getKnobValue(knobEl) {
 export function updateLED(ledEl, value, threshold = 0.1) {
     ledEl.classList.toggle('active', value > threshold);
 }
-
-/**
- * Set switch state programmatically
- * @param {HTMLElement} switchEl - Switch element
- * @param {boolean} isOn - Whether switch should be on
- */
-export function setSwitchState(switchEl, isOn) {
-    switchEl.classList.toggle('on', isOn);
-}

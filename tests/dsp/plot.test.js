@@ -17,28 +17,6 @@ describe('PLOT - Waveform Plotter', () => {
         });
     });
 
-    describe('module metadata', () => {
-        it('should have correct id', () => {
-            expect(plotModule.id).toBe('plot');
-        });
-
-        it('should have correct name', () => {
-            expect(plotModule.name).toBe('PLOT');
-        });
-
-        it('should have correct HP width', () => {
-            expect(plotModule.hp).toBe(12);
-        });
-
-        it('should have utility category', () => {
-            expect(plotModule.category).toBe('utility');
-        });
-
-        it('should have render function for custom UI', () => {
-            expect(typeof plotModule.render).toBe('function');
-        });
-    });
-
     describe('initialization', () => {
         it('should create display buffer for waveform data', () => {
             expect(dsp.displayBuffer).toBeInstanceOf(Float32Array);

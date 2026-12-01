@@ -187,7 +187,6 @@ test('keeps public sorting, time filters and search in shareable paginated URLs'
     await page.setViewportSize({ width: 360, height: 800 });
     const sizing = await page.locator('#patchLibrary').evaluate(node => ({ width: node.clientWidth, contentWidth: node.scrollWidth }));
     expect(sizing.contentWidth).toBe(sizing.width);
-    await page.screenshot({ path: testInfo.outputPath('public-filters-mobile.png') });
 
     await page.getByRole('combobox', { name: 'Sort by', exact: true }).selectOption('newest');
     await expect(page.getByRole('combobox', { name: 'Time period', exact: true })).toBeHidden();

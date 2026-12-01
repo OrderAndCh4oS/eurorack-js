@@ -88,26 +88,3 @@ export function createPanel({
 
     return panel;
 }
-
-/**
- * Group elements into a row
- * @param {HTMLElement[]} elements - Elements to group
- * @param {string} className - Row class name
- * @returns {HTMLElement} Row containing elements
- */
-export function groupInRow(elements, className = 'jack-row') {
-    const row = createRow(className);
-    elements.forEach(el => row.appendChild(el));
-    return row;
-}
-
-/**
- * Append multiple elements to a container
- * @param {HTMLElement} container - Target container
- * @param {HTMLElement[]} elements - Elements to append
- */
-export function appendAll(container, elements) {
-    elements.forEach(el => {
-        if (el) container.appendChild(el);
-    });
-}

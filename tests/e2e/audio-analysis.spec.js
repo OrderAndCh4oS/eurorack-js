@@ -78,7 +78,6 @@ test('shows the exact agent measurement and loads WASM only on demand', async ({
     await expect(panel.getByRole('heading', {name: 'Last measurement'})).toBeVisible();
     await expect(panel.locator('[data-field="measurement"]')).toContainText(`rack revision ${revision}`);
     await expect(panel.getByText('Stereo correlation').locator('..')).toContainText('1.000');
-    await page.screenshot({path: testInfo.outputPath('agent-measurement.png')});
     const raw = panel.locator('details').filter({has: page.getByText('Exact measurement JSON', {exact: true})});
     await raw.locator('summary').click();
     expect(JSON.parse(await raw.locator('pre').innerText())).toEqual(result);
@@ -148,7 +147,6 @@ test('a user can measure silence, cancel and retry when agent registration fails
     await expect(panel.locator('[data-field="measurement"]')).toContainText('You ·');
     expect(wasm.length).toBeGreaterThan(0);
     expect((await panel.boundingBox()).width).toBeLessThanOrEqual(390);
-    await page.screenshot({path: testInfo.outputPath('compact-measurement.png')});
     await panel.getByLabel('Capture length (s)').fill('10');
     await measure.click();
     await page.waitForFunction(() => window.eurorackApp.host.engine.pendingOutputCapture);
@@ -202,7 +200,6 @@ test('presents two playable stages and their live checks while the rack keeps ru
     await expect(page.locator('#agent-caption')).toContainText(caption);
     await expect(page.locator('#module-motion')).toHaveClass(/agent-step-target/);
     await expect(page.getByRole('list', {name: 'Recent activity'}).getByRole('listitem').first()).toContainText('Showing caption');
-    await page.screenshot({path: testInfo.outputPath('agent-walkthrough.png')});
     await page.evaluate(() => window.stepAbort.abort());
     expect(await page.evaluate(() => window.stepResult)).toMatchObject({ok: false, error: {code: 'cancelled'}});
     await expect(page.locator('#module-motion')).not.toHaveClass(/agent-step-target/);

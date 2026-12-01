@@ -22,6 +22,3 @@ export const CABLE_COLORS = [
 
 /** localStorage key for patch storage */
 export const PATCH_STORAGE_KEY = 'eurorack-patches';
-
-/** Buffer duration in seconds */
-export const BUFFER_DURATION = BUFFER / SAMPLE_RATE;

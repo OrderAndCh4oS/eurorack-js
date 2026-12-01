@@ -24,15 +24,14 @@ import {
     createSpacer,
     createContent,
     createModuleLabel,
-    createPanel,
-    groupInRow
+    createPanel
 } from './toolkit/layout.js';
 
 const injectedModuleCSS = new Set();
 const CLEANUPS_KEY = '__eurorackCleanups';
 const PARAM_CONTROLS_KEY = '__eurorackParamControls';
 
-export function injectModuleCSS(moduleType, css) {
+function injectModuleCSS(moduleType, css) {
     if (!css || injectedModuleCSS.has(moduleType)) return;
     const style = document.createElement('style');
     style.id = `module-css-${moduleType}`;
@@ -554,30 +553,5 @@ export function updateModuleLEDs(moduleId, leds, thresholds = {}) {
             const threshold = thresholds[ledId] || 0.1;
             updateLED(ledEl, value, threshold);
         }
-    });
-}
-
-/**
- * Apply parameter values to module UI (e.g., when loading a patch)
- * @param {string} moduleId - Module ID
- * @param {Object} params - Parameter values to apply
- */
-export function applyParamsToUI(moduleId, params) {
-    const panel = document.getElementById(`module-${moduleId}`);
-    Object.entries(params).forEach(([param, value]) => {
-        if (panel) {
-            syncParamToModuleUI(panel, moduleId, param, value);
-            return;
-        }
-
-        // Older standalone controls may have only an element ID.
-        const knob = document.getElementById(`knob-${moduleId}-${param}`);
-        if (knob) {
-            knob.dataset.value = value;
-            updateKnobRotation(knob);
-        }
-        const sw = document.getElementById(`switch-${moduleId}-${param}`);
-        if (sw) setSwitchValue(sw, value);
-        syncParamToModuleUI(document, moduleId, param, value);
     });
 }

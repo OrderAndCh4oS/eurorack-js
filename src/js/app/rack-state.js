@@ -2,8 +2,6 @@ import { getNestedValue, setNestedValue } from '../utils/nested-access.js';
 import { assertModuleParam, assertOctoConnection, getPanelHP, MAX_HP_PER_ROW, validateCablePorts } from '../rack/module-contract.js';
 import { switchValues } from '../rack/control-domain.js';
 
-export { MAX_HP_PER_ROW };
-
 export function createDefaultParams(definition) {
     const params = {};
     const ui = definition.ui || {};
@@ -67,10 +65,6 @@ export class RackState {
 
     getModule(id) {
         return this.modules.get(id) || null;
-    }
-
-    getModules() {
-        return [...this.modules.values()].map(mod => ({ ...mod, params: clone(mod.params) }));
     }
 
     getRow(row) {

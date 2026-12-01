@@ -1031,6 +1031,39 @@ describe('public profile editing', () => {
         });
         expect(cloud.copy).toHaveBeenCalledWith(id, expect.objectContaining({ expectedRevision: 3, visibility: 'private', copy: true }));
     });
+
+    it('lets the user start and stop audio inside the agent save modal and cleans up host listeners on close', async () => {
+        const { app, library } = setup();
+        library.config.enabled = true;
+        library.user = { id: 'me', name: 'Alice' };
+        const listeners = new Set();
+        app.host.engine = null;
+        app.host.subscribe = listener => { listeners.add(listener); return () => listeners.delete(listener); };
+        app.toggleAudio = vi.fn(async () => {
+            app.host.engine = app.host.engine ? null : { running: true };
+            for (const listener of listeners) listener({ type: app.host.engine ? 'audio-started' : 'audio-stopped' });
+        });
+
+        const pending = library.requestAccountSave({ initialFields: { name: 'Audition me' } });
+        await vi.waitFor(() => expect(document.querySelector('dialog[data-agent-save-dialog]')).not.toBeNull());
+        const dialog = document.querySelector('dialog[data-agent-save-dialog]');
+        const audition = dialog.querySelector('[data-agent-audition]');
+        expect(audition.textContent).toBe('▶ Start audio');
+        expect(audition.getAttribute('aria-pressed')).toBe('false');
+        expect(listeners.size).toBe(1);
+
+        audition.click();
+        await vi.waitFor(() => expect(audition.textContent).toBe('Stop audio'));
+        expect(audition.getAttribute('aria-pressed')).toBe('true');
+
+        audition.click();
+        await vi.waitFor(() => expect(audition.textContent).toBe('▶ Start audio'));
+        expect(app.toggleAudio).toHaveBeenCalledTimes(2);
+
+        [...dialog.querySelectorAll('button')].find(b => b.textContent === 'Cancel').click();
+        expect(await pending).toEqual({ saved: false, reason: 'cancelled' });
+        expect(listeners.size).toBe(0);
+    });
 });
 
 describe('local storage and patch locations', () => {

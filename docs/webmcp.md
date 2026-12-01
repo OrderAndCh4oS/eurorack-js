@@ -98,7 +98,7 @@ When you are signed in to your Eurorack account in the desktop rack, an agent ca
 }
 ```
 
-Calling `save_patch` always opens an **Allow agent to save…** confirmation dialog in the browser (using Chrome's `requestUserInteraction` when provided by the client). Nothing is uploaded until you review the details and click the confirmation button. You can edit the patch name, description and visibility in that dialog, or select **Cancel** to decline without saving (`permission-denied`).
+Calling `save_patch` always opens an **Allow agent to save…** confirmation dialog in the browser (using Chrome's `requestUserInteraction` when provided by the client). Nothing is uploaded until you review the details and click the confirmation button. You can start or stop audio from the dialog to verify the patch by ear, edit the patch name, description and visibility, or select **Cancel** to decline without saving (`permission-denied`).
 
 - **Built-in modules only.** Patches using browser-local or plugin modules are rejected (`non-core-modules`) before prompting.
 - **Updating vs copying.** When one of your own saved cloud patches is open, `copy: false` (the default) proposes updating it and `copy: true` proposes saving a new copy. Demo, test, and other users' patches always save as a private copy first (`copy-starts-private` if `visibility: "public"` is requested on the first save).

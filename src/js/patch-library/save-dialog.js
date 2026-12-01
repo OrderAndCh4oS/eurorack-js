@@ -188,10 +188,13 @@ async function runSaveDialog(library, {
         const onAbort = () => {
             if (!saving) finish({ saved: false, reason: 'aborted' });
         };
+        let unsubscribeHost = null;
         const finish = (outcome, { force = false } = {}) => {
             if (settled || (saving && !force)) return;
             settled = true;
             signal?.removeEventListener('abort', onAbort);
+            unsubscribeHost?.();
+            unsubscribeHost = null;
             if (agentRequest && library.closeAgentSave === closeForAgent) library.closeAgentSave = null;
             dialog.close?.();
             dialog.remove();
@@ -203,6 +206,28 @@ async function runSaveDialog(library, {
         };
         if (agentRequest) library.closeAgentSave = closeForAgent;
         signal?.addEventListener('abort', onAbort, { once: true });
+        let audioButton = null;
+        const syncAudioButton = () => {
+            if (!audioButton) return;
+            const playing = Boolean(library.app?.host?.engine);
+            audioButton.textContent = playing ? 'Stop audio' : '▶ Start audio';
+            audioButton.setAttribute('aria-pressed', String(playing));
+            audioButton.disabled = saving || Boolean(library.app?.audioTransitionPending);
+        };
+        if (agentRequest && typeof library.app?.toggleAudio === 'function') {
+            audioButton = library.button('', async () => {
+                if (saving || settled) return;
+                audioButton.disabled = true;
+                try { await library.app.toggleAudio(); }
+                finally { if (!settled) syncAudioButton(); }
+            }, 'patch-dialog-audition');
+            audioButton.dataset.agentAudition = '';
+            unsubscribeHost = library.app.host?.subscribe?.(event => {
+                if (event.type === 'audio-started' || event.type === 'audio-stopped') syncAudioButton();
+            }) || null;
+            syncAudioButton();
+            actions.append(audioButton);
+        }
         const cancel = library.button('Cancel', () => finish({ saved: false, reason: 'cancelled' }));
         actions.append(cancel, submit);
         form.append(actions);
@@ -217,6 +242,7 @@ async function runSaveDialog(library, {
             saving = true;
             submit.disabled = true;
             cancel.disabled = true;
+            if (audioButton) audioButton.disabled = true;
             error.hidden = true;
             clearRecoveryActions();
             const fields = { name: name.value.trim(), description: description.value.trim(), visibility: saveAsCopy ? 'private' : visibility.value };
@@ -381,6 +407,7 @@ async function runSaveDialog(library, {
                 }
                 submit.disabled = false;
                 cancel.disabled = false;
+                syncAudioButton();
                 submit.textContent = submitText();
                 if (dialog.isConnected && !error.hidden) name.focus();
             }

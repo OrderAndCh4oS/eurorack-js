@@ -275,7 +275,8 @@ Modules marked `role: 'audio-output'` are worklet sinks. The processor routes th
 |---|---|
 | `src/js/app/app.js` | Rack bootstrap, audio start/stop UI, and coordination across `rack-dom.js`, `cable-controller.js`, `module-drag-controller.js`, `patch-io.js`, and `midi-controller.js` |
 | `src/js/patch-library/` | Patch gallery views, previews, viewer list caching, save/choice dialogs, account session, and pre-auth draft recovery |
-| `src/styles/` | Industrial palette, rack core stylesheet (inlined into `index.html` at build time), and feature/page stylesheets |
+| `src/styles/` | Industrial palette, rack core stylesheet (minified and inlined into `index.html` at build time), and feature/page stylesheets bundled into content-hashed immutable CSS assets by `scripts/build-styles.mjs` |
+| `scripts/build-rack.mjs` | Builds content-hashed immutable JS chunks (`rack`, `modules`, `sampler-kits`, `demo-patches`, `processor`, `patch-start`, and standalone page scripts) and wires page preloads |
 | `src/midi-*.html`, `src/styles/midi-tools.css` | Standalone MIDI performance tools sharing the app's Industrial light/dark preference |
 | `src/js/app/rack-host.js` | Authoritative module, parameter, cable, patch, runtime-state, and audio lifecycle API |
 | `src/js/app/rack-state.js` | Serializable modules, rows, params, cables, and MIDI mappings |

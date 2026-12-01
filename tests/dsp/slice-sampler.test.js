@@ -1,8 +1,8 @@
 import { runInNewContext } from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import sampler from '../../src/js/modules/slice-sampler/index.js';
 import { readTransposedKit } from '../../src/js/modules/slice-sampler/reconstruction.js';
-import { factoryMedia, decodeWav, readWavFile, MAX_FRAMES, MAX_FILE_BYTES } from '../../src/js/modules/slice-sampler/media.js';
+import { factoryMedia, decodeWav, readWavFile, prepareFactoryKits, MAX_FRAMES, MAX_FILE_BYTES } from '../../src/js/modules/slice-sampler/media.js';
 
 const make = (bufferSize = 8, sampleRate = 8000) => sampler.createDSP({ bufferSize, sampleRate });
 const level = sample => sample * 5 / 32768;
@@ -399,4 +399,30 @@ it('reconstructs a bright kit cut at +4 octaves through the normal playback path
     }
     expect(unfilteredError).toBeGreaterThan(0.01);
     expect(filteredError).toBeLessThan(unfilteredError * 0.02);
+});
+
+it('defers factory kit decoding until prepared or requested and warms all kits on createDSP', async () => {
+    vi.resetModules();
+    const freshMedia = await import('../../src/js/modules/slice-sampler/media.js');
+    expect(freshMedia.preparedKitCount()).toBe(0);
+    const first = freshMedia.factoryMedia('A', 1);
+    expect(freshMedia.preparedKitCount()).toBe(1);
+    expect(freshMedia.factoryMedia('B', 1)).toBe(first);
+    expect(freshMedia.prepareFactoryKits()).toBe(4);
+    expect(freshMedia.preparedKitCount()).toBe(4);
+
+    vi.resetModules();
+    const freshSampler = (await import('../../src/js/modules/slice-sampler/index.js')).default;
+    const afterImport = await import('../../src/js/modules/slice-sampler/media.js');
+    expect(afterImport.preparedKitCount()).toBe(0);
+    const dsp = freshSampler.createDSP({ bufferSize: 8, sampleRate: 8000 });
+    expect(afterImport.preparedKitCount()).toBe(4);
+    for (let kit = 1; kit <= 4; kit++) {
+        const media = afterImport.factoryMedia('A', kit);
+        expect(media.pcm.length).toBe(media.frames);
+        expect(media.overview.length).toBeGreaterThan(0);
+        dsp.params.kit = kit;
+        dsp.process();
+    }
+    expect(prepareFactoryKits()).toBe(4);
 });

@@ -1,27 +1,27 @@
 <script>
     let { data, introduction, children } = $props();
     let sections = $derived([...new Set(data.sidebar.map(page => page.group))]);
-    let directoryCurrent = $derived(data.path === '/docs/modules' ? 'page' : data.module ? 'location' : undefined);
+    let currentPath = $derived(data.module ? '/docs/modules' : data.path);
+    let currentState = $derived(data.module ? 'location' : 'page');
 </script>
 
 <svelte:head>
     {@html data.head}
 </svelte:head>
 
-<main id="main-content" class="docs-page" class:docs-index={data.path === '/docs' || directoryCurrent === 'page'}
+<main id="main-content" class="docs-page" class:docs-index={data.path === '/docs' || data.path === '/docs/modules'}
     data-content-page data-page-title={data.title + ' · Eurorack'} tabindex="-1">
     <div class="docs-layout">
         <aside class="docs-sidebar">
             <details class="docs-menu" open>
                 <summary>Contents</summary>
                 <nav aria-label="Documentation">
-                    <a class="docs-directory-link" href="/docs/modules" aria-current={directoryCurrent}>Module guides</a>
                     {#each sections as section}
                         <div class="docs-nav-group">
                             <p>{section}</p>
                             <ul>
                                 {#each data.sidebar.filter(page => page.group === section) as page}
-                                    <li><a href={page.path} aria-current={page.path === data.path ? 'page' : undefined}>{page.navTitle}</a></li>
+                                    <li><a href={page.path} aria-current={page.path === currentPath ? currentState : undefined}>{page.navTitle}</a></li>
                                 {/each}
                             </ul>
                         </div>

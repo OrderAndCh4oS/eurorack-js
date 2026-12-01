@@ -12,6 +12,8 @@ const files = import.meta.glob('../../../.generated/docs/**/*.json', { import: '
 
 export { manifest };
 
+export const moduleDirectory = { path: '/docs/modules', navTitle: 'Module guides', group: 'Using Eurorack' };
+
 export async function loadDocument(path) {
     const filename = documents.get(path);
     if (!filename) error(404, 'Documentation page not found');

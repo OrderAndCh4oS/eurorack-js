@@ -26,6 +26,16 @@ test('serves the complete module-guide directory and guide text before JavaScrip
         const contents = page.getByRole('navigation', { name: 'Documentation', exact: true });
         await page.goto('/docs/midi');
         const docsNav = await contentsLabels(contents);
+        const moduleGuides = contents.getByRole('link', { name: 'Module guides', exact: true });
+        await expect(moduleGuides).toHaveCount(1);
+        const usingEurorack = contents.locator('.docs-nav-group').filter({ has: page.getByText('Using Eurorack', { exact: true }) });
+        const topics = await usingEurorack.getByRole('listitem').allTextContents();
+        expect(topics.slice(0, 3)).toEqual(['Start here', 'Module guides', 'MIDI input and output']);
+        const startHere = usingEurorack.getByRole('link', { name: 'Start here', exact: true });
+        for (const property of ['text-decoration-line', 'font-weight', 'margin-top', 'padding']) {
+            const regular = await startHere.evaluate((link, property) => getComputedStyle(link).getPropertyValue(property), property);
+            await expect(moduleGuides).toHaveCSS(property, regular);
+        }
         await page.goto('/');
         const nav = page.getByRole('navigation', { name: 'Patch views' });
         await expect(nav.getByRole('link', { name: 'Public patches' })).toHaveAttribute('href', '/patches');

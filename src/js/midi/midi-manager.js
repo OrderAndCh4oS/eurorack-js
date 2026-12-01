@@ -13,9 +13,13 @@ export function mappedControlValue({ min, max }, ccValue) {
     return ccValue === 127 ? max : min + (ccValue / 127) * (max - min);
 }
 
+const MAX_BUFFERED_MIDI_EVENTS = 1024;
+const MAX_ACTIVE_NOTE_COUNT = 16;
+
 export function createMidiManager({ bufferEvents = true } = {}) {
     // State
     let midiAccess = null;
+    let initPromise = null;
     let accessState = 'idle';
     let isConnected = false;
     let inputId = '';
@@ -35,35 +39,46 @@ export function createMidiManager({ bufferEvents = true } = {}) {
     const pitchBend = {};       // { channel: value -8192 to 8191 }
     const modWheel = {};        // { channel: value 0-127 }
     const clockEvents = [];     // { type: 'clock'|'start'|'stop'|'continue' }
+    const pushBounded = (queue, item) => {
+        if (queue.length >= MAX_BUFFERED_MIDI_EVENTS) queue.shift();
+        queue.push(item);
+    };
 
     /**
      * Initialize MIDI access
      * @returns {Promise<boolean>} Success status
      */
     async function init() {
+        if (accessState === 'ready') return true;
+        if (initPromise) return initPromise;
         if (!navigator.requestMIDIAccess) {
             console.warn('Web MIDI API not supported in this browser');
             accessState = 'unsupported';
             return false;
         }
 
-        try {
-            accessState = 'requesting';
-            midiAccess = await navigator.requestMIDIAccess();
-            accessState = 'ready';
+        initPromise = (async () => {
+            try {
+                accessState = 'requesting';
+                midiAccess = await navigator.requestMIDIAccess();
+                accessState = 'ready';
 
-            // Set up device listeners
-            midiAccess.onstatechange = connectToDevices;
+                // Set up device listeners
+                midiAccess.onstatechange = connectToDevices;
 
-            // Connect to existing devices
-            connectToDevices();
+                // Connect to existing devices
+                connectToDevices();
 
-            return true;
-        } catch (err) {
-            console.error('MIDI access denied:', err);
-            accessState = 'unavailable';
-            return false;
-        }
+                return true;
+            } catch (err) {
+                console.error('MIDI initialization failed', { name: err?.name || 'Error' });
+                accessState = 'unavailable';
+                return false;
+            } finally {
+                initPromise = null;
+            }
+        })();
+        return initPromise;
     }
 
     /**
@@ -135,7 +150,7 @@ export function createMidiManager({ bufferEvents = true } = {}) {
                 if (count > 1) inputState.notes.set(key, count - 1);
                 else inputState.notes.delete(key);
             }
-            if (bufferEvents) noteEvents.push({
+            if (bufferEvents) pushBounded(noteEvents, {
                 type: 'noteOff',
                 channel,
                 note: data1,
@@ -146,9 +161,9 @@ export function createMidiManager({ bufferEvents = true } = {}) {
         else if (messageType === 0x90) {
             if (inputState) {
                 const key = channel * 128 + data1;
-                inputState.notes.set(key, (inputState.notes.get(key) || 0) + 1);
+                inputState.notes.set(key, Math.min(MAX_ACTIVE_NOTE_COUNT, (inputState.notes.get(key) || 0) + 1));
             }
-            if (bufferEvents) noteEvents.push({
+            if (bufferEvents) pushBounded(noteEvents, {
                 type: 'noteOn',
                 channel,
                 note: data1,
@@ -181,22 +196,22 @@ export function createMidiManager({ bufferEvents = true } = {}) {
         // System Real-Time messages (no channel)
         else if (status === 0xF8) {
             // MIDI Clock tick (24 per quarter note)
-            if (bufferEvents) clockEvents.push({ type: 'clock' });
+            if (bufferEvents) pushBounded(clockEvents, { type: 'clock' });
         }
         else if (status === 0xFA) {
             // Start
             if (inputState) inputState.running = true;
-            if (bufferEvents) clockEvents.push({ type: 'start' });
+            if (bufferEvents) pushBounded(clockEvents, { type: 'start' });
         }
         else if (status === 0xFB) {
             // Continue
             if (inputState) inputState.running = true;
-            if (bufferEvents) clockEvents.push({ type: 'continue' });
+            if (bufferEvents) pushBounded(clockEvents, { type: 'continue' });
         }
         else if (status === 0xFC) {
             // Stop
             if (inputState) inputState.running = false;
-            if (bufferEvents) clockEvents.push({ type: 'stop' });
+            if (bufferEvents) pushBounded(clockEvents, { type: 'stop' });
         }
     }
 
@@ -255,6 +270,7 @@ export function createMidiManager({ bufferEvents = true } = {}) {
 
         startLearning(knobInfo) {
             // knobInfo: { element, moduleId, paramId, min, max }
+            if (!learnMode) return;
             learningKnob = knobInfo;
         },
 
@@ -365,6 +381,18 @@ export function createMidiManager({ bufferEvents = true } = {}) {
          */
         peekNoteEvents() {
             return [...noteEvents];
+        },
+
+        dispose() {
+            if (midiAccess) midiAccess.onstatechange = null;
+            for (const input of listeners.keys()) input.onmidimessage = null;
+            listeners.clear();
+            noteOutput.setPort(null);
+            isConnected = false;
+            learnMode = false;
+            learningKnob = null;
+            noteEvents.length = 0;
+            clockEvents.length = 0;
         }
     };
 }

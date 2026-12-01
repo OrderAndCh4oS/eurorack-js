@@ -162,7 +162,10 @@ export class LocalModuleRuntime {
             return result;
         } catch (error) {
             if (manifest && this.registry.getPlugin(type)?.manifest === manifest) {
-                try { this.registry.unregisterPlugin(type); } catch { /* Preserve an already-used registration. */ }
+                try { this.registry.unregisterPlugin(type); }
+                catch (rollbackError) {
+                    console.warn('Could not unregister local module after failed load', { type, name: rollbackError?.name || 'Error' });
+                }
             }
             // If a registry listener put the definition into use, its worklet
             // still needs these URLs. Keep them until application disposal.

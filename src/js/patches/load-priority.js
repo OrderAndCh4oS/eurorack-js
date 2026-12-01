@@ -7,7 +7,12 @@ export function beginForegroundLoad(doc) {
     if (!state) { state = { count: 0 }; activity.set(doc, state); }
     if (state.count === 0) state.done = new Promise(resolve => { state.resolve = resolve; });
     state.count++;
-    return () => { if (--state.count === 0) state.resolve(); };
+    let released = false;
+    return () => {
+        if (released) return;
+        released = true;
+        if (state.count > 0 && --state.count === 0) state.resolve();
+    };
 }
 
 export async function waitForSpareCapacity(doc) {

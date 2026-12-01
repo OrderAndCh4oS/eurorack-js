@@ -15,10 +15,22 @@ export async function GET({ url, params, request, locals }) {
             <p class="patch-library-intro">This link does not identify a saved rack.</p>
             <p><a href="/patches">Browse public patches</a></p></div></header></main></body></html>`, 404, true);
     }
-    const response = await publicRead(locals, '/api/patches/' + params.id + '?view=summary', request.signal);
-    const record = response.ok ? await response.json() : null;
+    let record = null;
+    let status = 503;
+    try {
+        const response = await publicRead(locals, '/api/patches/' + params.id + '?view=summary', request.signal);
+        if (response.ok) {
+            record = await response.json();
+            status = record?.visibility === 'public' ? 200 : 404;
+        } else {
+            status = response.status === 404 ? 404 : 503;
+            if (status >= 500) console.error('Patch SSR upstream failed', { status: response.status });
+        }
+    } catch (error) {
+        console.error('Patch SSR read failed', { name: error?.name || 'Error' });
+        status = 503;
+    }
     const patch = record?.visibility === 'public' ? record : null;
-    const status = patch ? 200 : response.ok || response.status === 404 ? 404 : 503;
     if (url.searchParams.get('view') === 'details') {
         return patchResponse(patchHtml(patch, locals.siteOrigin, params.id, status, locals.rackAssets), status, true);
     }

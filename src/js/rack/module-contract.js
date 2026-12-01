@@ -245,37 +245,39 @@ export function validateModuleDefinition(definition, {
     if (!instantiate) return definition;
 
     const dsp = definition.createDSP({ sampleRate, bufferSize: blockSize, blockSize, audioCtx: null });
-    assert(dsp && typeof dsp === 'object', `Module "${moduleId}" createDSP must return an object`);
-    assert(dsp.params && typeof dsp.params === 'object', `Module "${moduleId}" DSP is missing params`);
-    assert(dsp.inputs && typeof dsp.inputs === 'object', `Module "${moduleId}" DSP is missing inputs`);
-    assert(dsp.outputs && typeof dsp.outputs === 'object', `Module "${moduleId}" DSP is missing outputs`);
-    assert(typeof dsp.process === 'function', `Module "${moduleId}" DSP is missing process()`);
+    try {
+        assert(dsp && typeof dsp === 'object', `Module "${moduleId}" createDSP must return an object`);
+        assert(dsp.params && typeof dsp.params === 'object', `Module "${moduleId}" DSP is missing params`);
+        assert(dsp.inputs && typeof dsp.inputs === 'object', `Module "${moduleId}" DSP is missing inputs`);
+        assert(dsp.outputs && typeof dsp.outputs === 'object', `Module "${moduleId}" DSP is missing outputs`);
+        assert(typeof dsp.process === 'function', `Module "${moduleId}" DSP is missing process()`);
 
-    (definition.telemetry?.fields || []).forEach(field => {
-        assert(dsp[field] !== undefined, `Module "${moduleId}" telemetry field "${field}" is missing from its DSP`);
-    });
-    (definition.telemetry?.methods || []).forEach(method => {
-        assert(typeof dsp[method] === 'function', `Module "${moduleId}" telemetry method "${method}" is missing from its DSP`);
-    });
-    if (definition.telemetry?.history) {
-        const history = dsp[definition.telemetry.history.field];
-        assert(Array.isArray(history), `Module "${moduleId}" telemetry history must be an array`);
+        (definition.telemetry?.fields || []).forEach(field => {
+            assert(dsp[field] !== undefined, `Module "${moduleId}" telemetry field "${field}" is missing from its DSP`);
+        });
+        (definition.telemetry?.methods || []).forEach(method => {
+            assert(typeof dsp[method] === 'function', `Module "${moduleId}" telemetry method "${method}" is missing from its DSP`);
+        });
+        if (definition.telemetry?.history) {
+            const history = dsp[definition.telemetry.history.field];
+            assert(Array.isArray(history), `Module "${moduleId}" telemetry history must be an array`);
+        }
+
+        parameters.forEach(control => {
+            assert(getNestedValue(dsp.params, control.param) !== undefined, `Module "${moduleId}" is missing params.${control.param}`);
+        });
+        inputs.forEach(port => {
+            const value = getNestedValue(dsp.inputs, port.port);
+            assert(value instanceof Float32Array, `Module "${moduleId}" input "${port.port}" must be a Float32Array`);
+            assert(value.length === blockSize, `Module "${moduleId}" input "${port.port}" has length ${value.length}; expected ${blockSize}`);
+        });
+        outputs.forEach(port => {
+            const value = getNestedValue(dsp.outputs, port.port);
+            assert(value instanceof Float32Array, `Module "${moduleId}" output "${port.port}" must be a Float32Array`);
+            assert(value.length === blockSize, `Module "${moduleId}" output "${port.port}" has length ${value.length}; expected ${blockSize}`);
+        });
+    } finally {
+        dsp?.dispose?.();
     }
-
-    parameters.forEach(control => {
-        assert(getNestedValue(dsp.params, control.param) !== undefined, `Module "${moduleId}" is missing params.${control.param}`);
-    });
-    inputs.forEach(port => {
-        const value = getNestedValue(dsp.inputs, port.port);
-        assert(value instanceof Float32Array, `Module "${moduleId}" input "${port.port}" must be a Float32Array`);
-        assert(value.length === blockSize, `Module "${moduleId}" input "${port.port}" has length ${value.length}; expected ${blockSize}`);
-    });
-    outputs.forEach(port => {
-        const value = getNestedValue(dsp.outputs, port.port);
-        assert(value instanceof Float32Array, `Module "${moduleId}" output "${port.port}" must be a Float32Array`);
-        assert(value.length === blockSize, `Module "${moduleId}" output "${port.port}" has length ${value.length}; expected ${blockSize}`);
-    });
-
-    dsp.dispose?.();
     return definition;
 }

@@ -35,7 +35,7 @@ export function updateNewestPage(page, id, record = null) {
     const rows = page?.patches || [];
     const patches = rows.filter(row => row.id !== id);
     if (record) patches.push(record);
-    patches.sort((a, b) => b.id.localeCompare(a.id));
+    patches.sort((a, b) => compareKeys(b.id, a.id));
     patches.length = Math.min(patches.length, CATALOGUE_PAGE_SIZE);
     return { patches, previousCursor: null,
         nextCursor: patches.at(-1)?.id === rows.at(-1)?.id ? page?.nextCursor ?? null : null };
@@ -93,16 +93,18 @@ function encodeCursor(value) {
     return CURSOR_PREFIX + btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function decodeCursor(cursor, kind, query) {
+function decodeCursor(cursor, kind, query, category = '') {
     try {
         if (!boundedCursor(cursor) || !cursor.startsWith(CURSOR_PREFIX)) throw invalidCursor();
         const encoded = cursor.slice(CURSOR_PREFIX.length);
         if (!/^[A-Za-z0-9_-]+$/.test(encoded)) throw invalidCursor();
         const binary = atob(encoded.replace(/-/g, '+').replace(/_/g, '/'));
         const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(binary, char => char.charCodeAt(0))));
+        const expectedKeys = kind === 'local' ? 5 : (category ? 5 : 4);
         if (!value || Array.isArray(value) || value.kind !== kind || value.query !== query ||
+            (value.category || '') !== category ||
             !['after', 'before'].includes(value.direction) || typeof value.key !== 'string' || !value.key || value.key.length > 512 ||
-            Object.keys(value).length !== (kind === 'local' ? 5 : 4) ||
+            Object.keys(value).length !== expectedKeys ||
             (kind === 'local' && (!Number.isSafeInteger(value.created) || Math.abs(value.created) > 8640000000000000)) ||
             encodeCursor(value) !== cursor) throw invalidCursor();
         return value;
@@ -111,11 +113,12 @@ function decodeCursor(cursor, kind, query) {
 
 const compareKeys = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 
-export function paginateLocalPatches(records, { query = '', cursor = null, kind, limit = CATALOGUE_PAGE_SIZE } = {}) {
+export function paginateLocalPatches(records, { query = '', category = '', cursor = null, kind, limit = CATALOGUE_PAGE_SIZE } = {}) {
     if (!['tests', 'local'].includes(kind)) throw new Error('Unknown patch catalogue.');
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error('Page size must be between 1 and 50.');
     const normalizedQuery = searchText(query).toLowerCase();
-    const boundary = cursor === null || cursor === undefined ? null : decodeCursor(cursor, kind, normalizedQuery);
+    const normalizedCategory = kind === 'tests' && CATEGORY_ORDER.includes(category) ? category : '';
+    const boundary = cursor === null || cursor === undefined ? null : decodeCursor(cursor, kind, normalizedQuery, normalizedCategory);
     const order = new Map();
     const rows = records.map((record, index) => {
         const key = String((kind === 'tests' && record.catalogueKey) || (record.key ?? record.id ?? record.name));
@@ -136,7 +139,11 @@ export function paginateLocalPatches(records, { query = '', cursor = null, kind,
     if (kind === 'local') rows.sort(compare);
     const candidates = boundary ? rows.filter(row => boundary.direction === 'after' ? compare(row, boundary) > 0 : compare(row, boundary) < 0) : rows;
     const page = boundary?.direction === 'before' ? candidates.slice(-limit) : candidates.slice(0, limit);
-    const makeCursor = (row, direction) => encodeCursor({ kind, query: normalizedQuery, direction, key: row.key, ...(kind === 'local' ? { created: row.created } : {}) });
+    const makeCursor = (row, direction) => encodeCursor({
+        kind, query: normalizedQuery, direction, key: row.key,
+        ...(kind === 'local' ? { created: row.created } : {}),
+        ...(normalizedCategory ? { category: normalizedCategory } : {})
+    });
     const first = page[0], last = page.at(-1);
     if (!first) return {
         patches: [],

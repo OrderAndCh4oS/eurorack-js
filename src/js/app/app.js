@@ -42,6 +42,17 @@ export const CABLE_OPACITY_STORAGE_KEY = 'eurorack-cables-full-opacity';
 const DRAG_THRESHOLD_PX = 4;
 const PANEL_CONTROLS = '.jack, .knob, [data-param], button, input, select, textarea, a, canvas, [contenteditable], [role="slider"], [role="button"]:not(.module-label)';
 
+// Browser storage may throw SecurityError or QuotaExceededError in private or restricted contexts.
+function readBrowserPreference(key, fallback = null) {
+    try { return localStorage.getItem(key); }
+    catch { return fallback; }
+}
+
+function writeBrowserPreference(key, value) {
+    try { localStorage.setItem(key, value); }
+    catch { /* Preference still applies for the current session. */ }
+}
+
 function stripJsonExtension(filename) {
     return (filename || '').replace(/\.json$/i, '');
 }
@@ -191,6 +202,12 @@ export class EurorackApp {
             if (event.persisted) return;
             this.audioAnalysis.dispose();
             panel?.dispose();
+            this.midiManager?.dispose();
+            this.midiSetup?.dispose?.();
+            this.localModuleRuntime.dispose();
+            void this.host.destroy().catch(error => {
+                console.warn('Rack host teardown failed on pagehide', { name: error?.name || 'Error' });
+            });
         });
         void registerRackTools({document: this.document, workbench: this.patchWorkbench, registry: pluginRegistry, analysis: this.audioAnalysis, activity})
             .then(adapter => { this.webmcp = adapter; });
@@ -290,15 +307,21 @@ export class EurorackApp {
             sidebar.appendChild(heading);
 
             defs.forEach(def => {
-                const item = this.document.createElement('div');
+                const item = this.document.createElement('button');
+                item.type = 'button';
                 const colorToken = getModuleColorToken(def.color);
                 item.className = ['sidebar-module', colorToken].filter(Boolean).join(' ');
                 item.dataset.moduleType = def.id;
-                item.innerHTML = `
-                    <div class="sidebar-module-color"></div>
-                    <div class="sidebar-module-name">${def.name}</div>
-                    <div class="sidebar-module-hp">${def.role === 'spacer' ? '1–' + this.state.maxHPPerRow : def.hp}hp</div>
-                `;
+                const swatch = this.document.createElement('span');
+                swatch.className = 'sidebar-module-color';
+                swatch.setAttribute('aria-hidden', 'true');
+                const name = this.document.createElement('span');
+                name.className = 'sidebar-module-name';
+                name.textContent = def.name;
+                const hp = this.document.createElement('span');
+                hp.className = 'sidebar-module-hp';
+                hp.textContent = `${def.role === 'spacer' ? '1–' + this.state.maxHPPerRow : def.hp}hp`;
+                item.append(swatch, name, hp);
                 item.addEventListener('click', () => def.role === 'spacer' ? openSpacerPicker(this) : this.addModule(def.id));
                 sidebar.appendChild(item);
             });
@@ -396,12 +419,7 @@ export class EurorackApp {
     }
 
     applySavedCableOpacity() {
-        let fullOpacity = true;
-        try {
-            fullOpacity = localStorage.getItem(CABLE_OPACITY_STORAGE_KEY) !== 'false';
-        } catch {
-            fullOpacity = true;
-        }
+        const fullOpacity = readBrowserPreference(CABLE_OPACITY_STORAGE_KEY, 'true') !== 'false';
         this.setCableOpacity(fullOpacity, { persist: false });
     }
 
@@ -413,13 +431,7 @@ export class EurorackApp {
             this.cableOpacityToggle.textContent = this.cablesFullOpacity ? 'Cables: Full' : 'Cables: Dim';
             this.cableOpacityToggle.setAttribute('aria-pressed', this.cablesFullOpacity ? 'true' : 'false');
         }
-        if (persist) {
-            try {
-                localStorage.setItem(CABLE_OPACITY_STORAGE_KEY, String(this.cablesFullOpacity));
-            } catch {
-                // Ignore storage failures; opacity still applies for this session.
-            }
-        }
+        if (persist) writeBrowserPreference(CABLE_OPACITY_STORAGE_KEY, String(this.cablesFullOpacity));
     }
 
     toggleCableOpacity() {
@@ -457,13 +469,15 @@ export class EurorackApp {
         }
 
         try {
-            this.state.removeRow(targetRow);
+            this.host.removeRow(targetRow);
         } catch (error) {
-            console.warn(error.message);
+            console.warn('Could not remove rack row', { targetRow, name: error?.name || 'Error', message: error?.message });
             return false;
         }
 
+        this.engine = this.host.engine;
         this.rerenderRack();
+        this.patchLibrary?.updateActiveLabel();
         return true;
     }
 
@@ -472,14 +486,15 @@ export class EurorackApp {
         try {
             moduleState = this.host.addModule(type, options);
         } catch (error) {
-            console.warn(error.message);
+            console.warn('Could not add module', { type, name: error?.name || 'Error', message: error?.message });
+            this.patchLibrary?.notice?.(error.message || 'Could not add this module to the rack.');
             return null;
         }
 
         this.renderModule(moduleState.id);
         this.markEmptyRows();
+        this.engine = this.host.engine;
         if (type === 'spacer') this.renderAllCables();
-        else this.syncEngineModules();
         return moduleState.id;
     }
 
@@ -542,8 +557,10 @@ export class EurorackApp {
         }
 
         const removeBtn = this.document.createElement('button');
+        removeBtn.type = 'button';
         removeBtn.className = 'remove-btn';
         removeBtn.textContent = 'x';
+        removeBtn.setAttribute('aria-label', `Remove ${definition.name}`);
         removeBtn.addEventListener('click', event => {
             event.stopPropagation();
             this.removeModule(id);
@@ -583,7 +600,7 @@ export class EurorackApp {
         this.markEmptyRows();
         this.renderStateCables();
         this.updateMidiMappedIndicators();
-        this.syncEngineModules();
+        this.engine = this.host.engine;
         this.rackDebugger?.scheduleRefresh();
     }
 
@@ -602,7 +619,7 @@ export class EurorackApp {
         this.visualCables = this.visualCables.filter(cable => cable.fromModule !== id && cable.toModule !== id);
         this.markConnectedJacks();
         this.markEmptyRows();
-        if (mod.type !== 'spacer') this.syncEngineModules();
+        this.engine = this.host.engine;
         this.renderAllCables();
     }
 
@@ -643,8 +660,15 @@ export class EurorackApp {
                 await this.host.startAudio(startingContext);
             }
         } catch (error) {
-            if (startingContext && startingContext.state !== 'closed') await startingContext.close();
-            alert(error.message);
+            console.error('Audio transport transition failed', { name: error?.name || 'Error', message: error?.message });
+            if (startingContext && startingContext.state !== 'closed') {
+                await startingContext.close().catch(closeError => {
+                    console.warn('Could not close failed AudioContext', { name: closeError?.name || 'Error' });
+                });
+            }
+            const message = error?.message || 'Could not start or stop audio. Try again.';
+            if (this.patchLibrary?.notice) this.patchLibrary.notice(message);
+            else alert(message);
         } finally {
             this.audioCtx = this.host.audioCtx;
             this.engine = this.host.engine;
@@ -766,8 +790,10 @@ export class EurorackApp {
                 this.state.moveModule(this.draggedModule, pluginRegistry, { row, index });
                 this.dropIndicator.parentNode.insertBefore(this.draggedModuleEl, this.dropIndicator);
                 this.draggedModuleEl.dataset.row = row;
+                this.syncEngineModules();
+                this.patchLibrary?.updateActiveLabel();
             } catch (error) {
-                console.warn(error.message);
+                console.warn('Could not move module', { moduleId: this.draggedModule, name: error?.name || 'Error', message: error?.message });
             }
         }
 
@@ -934,6 +960,10 @@ export class EurorackApp {
     }
 
     async confirmClearAllCables() {
+        if (!this.patchLibrary) {
+            this.clearAllCables();
+            return;
+        }
         const answer = await this.patchLibrary.choose('Clear all cables?',
             'This will remove all cables from the rack. Are you sure?',
             [['cancel', 'Cancel'], ['clear', 'Clear cables']]);
@@ -1044,11 +1074,11 @@ export class EurorackApp {
         }
     }
 
-    async updatePatchUrl(patch) {
+    async updatePatchUrl(patch, preparedUrl = null) {
         const win = this.document.defaultView || (typeof window !== 'undefined' ? window : null);
-        if (!win?.location) return;
+        if (!win?.location) return '';
 
-        const url = await this.getPatchUrl(patch);
+        const url = preparedUrl || await this.getPatchUrl(patch);
         if (this.patchLibrary) {
             this.patchLibrary.setRackLocation(url);
         } else if (win.history?.replaceState) {
@@ -1056,6 +1086,7 @@ export class EurorackApp {
         } else {
             win.location.hash = await createPatchUrlHash(patch, this.getPatchUrlOptions());
         }
+        return url;
     }
 
     async loadPatchFromUrlHash() {
@@ -1069,18 +1100,20 @@ export class EurorackApp {
                 ...this.getPatchUrlOptions(),
                 deferPluginValidation: true
             });
+            if (!patch) return false;
+            const loaded = await this.loadPatchState(patch.state);
+            const input = this.document.getElementById('patchName');
+            if (!loaded) return false;
+            if (input) input.value = patch.name;
+            this.patchLibrary?.setActive({ source: 'snapshot', name: patch.name, state: this.host.serializePatch() });
+            return loaded;
         } catch (error) {
-            alert(`Could not open this patch: ${error.message}`);
+            console.error('Could not open patch from URL hash', { name: error?.name || 'Error' });
+            const message = `Could not open this patch: ${error?.message || 'The link may be damaged.'}`;
+            if (this.patchLibrary?.notice) this.patchLibrary.notice(message);
+            else alert(message);
             return false;
         }
-
-        if (!patch) return false;
-        const loaded = await this.loadPatchState(patch.state);
-        const input = this.document.getElementById('patchName');
-        if (!loaded) return false;
-        if (input) input.value = patch.name;
-        this.patchLibrary?.setActive({ source: 'snapshot', name: patch.name, state: patch.state });
-        return loaded;
     }
 
     async getPatchUrl(patch) {
@@ -1106,22 +1139,29 @@ export class EurorackApp {
 
         let url;
         try {
-            await this.updatePatchUrl(patch);
             url = await this.getPatchUrl(patch);
+            await this.updatePatchUrl(patch, url);
         } catch (error) {
-            alert(`Could not create a link: ${error.message}`);
+            console.error('Could not create shared patch link', { name: error?.name || 'Error' });
+            const message = `Could not create a link: ${error?.message || 'Try exporting the rack instead.'}`;
+            if (this.patchLibrary?.notice) this.patchLibrary.notice(message);
+            else alert(message);
             return false;
         }
 
         return this.writeClipboardText(url).then(() => {
             const btn = this.document.getElementById('sharePatch');
             if (!btn) return true;
-            const oldText = btn.textContent;
+            if (!btn.dataset.defaultLabel) btn.dataset.defaultLabel = btn.textContent;
+            clearTimeout(this.shareFeedbackTimer);
             btn.textContent = 'Link copied.';
-            setTimeout(() => { btn.textContent = oldText; }, 1500);
+            this.shareFeedbackTimer = setTimeout(() => { btn.textContent = btn.dataset.defaultLabel; }, 1500);
             return true;
-        }).catch(() => {
-            alert('Could not copy the link. Try again.');
+        }).catch(error => {
+            console.warn('Could not copy shared patch link to clipboard', { name: error?.name || 'Error' });
+            const message = 'The link is in your address bar, but copying it failed. Copy it from the address bar instead.';
+            if (this.patchLibrary?.notice) this.patchLibrary.notice(message);
+            else alert(message);
             return false;
         });
     }
@@ -1158,15 +1198,22 @@ export class EurorackApp {
         const releaseOnSuspend = event => {
             if (event.target === this.host.audioCtx && event.target.state !== 'running') this.midiManager.releaseNotes();
         };
-        this.host.subscribe(({ type, moduleId, diagnostic }) => {
+        this.host.subscribe(({ type, moduleId, diagnostic, error }) => {
             if (type === 'audio-started') this.host.audioCtx.addEventListener?.('statechange', releaseOnSuspend);
+            if (type === 'audio-error') {
+                console.error('Audio engine error', { name: error?.name || 'Error', message: error?.message });
+                this.patchLibrary?.notice?.('Audio sync failed. Stop and start audio again if the sound is out of date.');
+            }
             if (type === 'audio-stopped' || type === 'patch-loaded' || (type === 'audio-error' && !this.host.engine?.running)) {
                 this.midiManager.releaseNotes();
             }
             if (type === 'module-removed') this.midiManager.releaseNotes(moduleId);
             if (type === 'module-error') this.midiManager.releaseNotes(diagnostic.moduleId);
         });
-        this.document.defaultView.addEventListener('pagehide', () => this.midiManager.setOutput(''));
+        this.document.defaultView.addEventListener('pagehide', event => {
+            if (event.persisted) return;
+            this.midiManager.setOutput('');
+        });
         const btn = this.document.getElementById('midiLearnBtn');
         this.midiManager.setOnMidiLearnComplete((_key, knobInfo) => {
             knobInfo.element.classList.remove('midi-learning');
@@ -1283,5 +1330,7 @@ async function initApp() {
 // The async entry follows the rack markup, so unrelated deferred scripts
 // (including analytics) need not finish before the instrument can open.
 if (typeof document !== 'undefined' && document.getElementById('rackBootstrap')?.src === import.meta.url) {
-    void initApp();
+    void initApp().catch(error => {
+        console.error('Rack initialization failed', { name: error?.name || 'Error', message: error?.message });
+    });
 }

@@ -2,11 +2,16 @@ import { createDefaultParams } from './rack-state.js';
 import { assertModuleParam, assertOctoConnection, validateCablePorts } from '../rack/module-contract.js';
 import { controlRange, getControlDomain, inRange, legalControlValue, snapControlValue } from '../rack/control-domain.js';
 import { PATCH_URL_V2_CORE_TOKENS } from './patch-url-tokens.js';
+import { PATCH_LIMITS } from '../patches/limits.js';
 
 export const PATCH_VERSION = 3;
 export const COMPACT_PATCH_URL_VERSION = 2;
 export const PATCH_URL_FORMAT = 'gz1';
 const PATCH_COMPRESSION_FORMAT = 'gzip';
+const MAX_DECOMPRESSED_PATCH_BYTES = 1024 * 1024;
+const MAX_COMPACT_LOCAL_TOKENS = 65536;
+const MAX_COMPACT_VALUE_DEPTH = 24;
+const MAX_MIDI_MAPPINGS = 2048;
 const URL_NUMBER_DECIMALS = 3;
 const PATCH_STATE_FIELDS = new Set(['version', 'plugins', 'modules', 'params', 'cables', 'midiMappings']);
 const LOCAL_REVISION_PLUGIN_ID = /^local-[0-7][0-9a-hjkmnp-tv-z]{25}$/;
@@ -75,6 +80,9 @@ function base64ToBytes(base64) {
 }
 
 function decodeBytesBase64Url(value) {
+    if (typeof value !== 'string' || !value || !/^[A-Za-z0-9_-]+$/.test(value)) {
+        throw new Error('Invalid base64url payload');
+    }
     const base64 = value
         .replaceAll('-', '+')
         .replaceAll('_', '/')
@@ -88,8 +96,39 @@ function assertCompressionStreams() {
     }
 }
 
-async function streamToArrayBuffer(stream) {
-    return new Response(stream).arrayBuffer();
+async function streamToArrayBuffer(stream, maxBytes = MAX_DECOMPRESSED_PATCH_BYTES) {
+    if (!stream || typeof stream.getReader !== 'function') {
+        const buffer = await new Response(stream).arrayBuffer();
+        if (buffer.byteLength > maxBytes) throw new Error('Shared patch link payload is too large.');
+        return buffer;
+    }
+    const reader = stream.getReader();
+    const chunks = [];
+    let total = 0;
+    try {
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            total += value.byteLength;
+            if (total > maxBytes) {
+                await reader.cancel().catch(() => {});
+                throw new Error('Shared patch link payload is too large.');
+            }
+            chunks.push(value);
+        }
+    } catch (error) {
+        await reader.cancel().catch(() => {});
+        throw error;
+    } finally {
+        reader.releaseLock();
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+    }
+    return merged.buffer;
 }
 
 async function compressPatchPayloadToBase64Url(value) {
@@ -98,20 +137,26 @@ async function compressPatchPayloadToBase64Url(value) {
     try {
         stream = new Response(encodeUtf8(value)).body.pipeThrough(new CompressionStream(PATCH_COMPRESSION_FORMAT));
     } catch (error) {
-        throw new Error(`gzip compression is not supported: ${error.message}`);
+        throw new Error(`gzip compression is not supported: ${error.message}`, { cause: error });
     }
-    return encodeBytesBase64Url(new Uint8Array(await streamToArrayBuffer(stream)));
+    return encodeBytesBase64Url(new Uint8Array(await streamToArrayBuffer(stream, MAX_DECOMPRESSED_PATCH_BYTES)));
 }
 
 async function decompressPatchPayloadFromBase64Url(value) {
     assertCompressionStreams();
+    let bytes;
+    try {
+        bytes = decodeBytesBase64Url(value);
+    } catch (error) {
+        throw new Error('This patch link is damaged or incomplete.', { cause: error });
+    }
     let stream;
     try {
-        stream = new Response(decodeBytesBase64Url(value)).body.pipeThrough(new DecompressionStream(PATCH_COMPRESSION_FORMAT));
+        stream = new Response(bytes).body.pipeThrough(new DecompressionStream(PATCH_COMPRESSION_FORMAT));
     } catch (error) {
-        throw new Error(`gzip decompression is not supported: ${error.message}`);
+        throw new Error(`gzip decompression is not supported: ${error.message}`, { cause: error });
     }
-    return decodeUtf8(new Uint8Array(await streamToArrayBuffer(stream)));
+    return decodeUtf8(new Uint8Array(await streamToArrayBuffer(stream, MAX_DECOMPRESSED_PATCH_BYTES)));
 }
 
 function roundUrlNumber(value) {
@@ -193,8 +238,14 @@ function createReferenceTables(options = {}) {
             return -(localTable.ref(text) + 1);
         },
         resolve(ref) {
-            if (ref >= 0) return staticTable.tokens[ref] ?? '';
-            return localTable.strings[-ref - 1] ?? '';
+            if (!Number.isInteger(ref)) throw new Error('Shared patch link has an invalid token reference');
+            if (ref >= 0) {
+                if (ref >= staticTable.tokens.length) throw new Error('Shared patch link references an unknown token');
+                return staticTable.tokens[ref];
+            }
+            const localIndex = -ref - 1;
+            if (localIndex >= localTable.strings.length) throw new Error('Shared patch link references an unknown local token');
+            return localTable.strings[localIndex];
         }
     };
 }
@@ -235,20 +286,25 @@ function encodeCompactValue(value, ref) {
     return value;
 }
 
-function decodeCompactValue(value, resolve) {
+function decodeCompactValue(value, resolve, depth = 0) {
+    if (depth > MAX_COMPACT_VALUE_DEPTH) throw new Error('Shared patch link nesting is too deep');
     if (!Array.isArray(value)) return value;
 
     const [type, payload] = value;
     if (type === 0) return resolve(payload);
-    if (type === 1) return (payload || []).map(item => decodeCompactValue(item, resolve));
+    if (type === 1) {
+        if (!Array.isArray(payload)) throw new Error('Shared patch link array payload is invalid');
+        return payload.map(item => decodeCompactValue(item, resolve, depth + 1));
+    }
     if (type === 2) {
-        return Object.fromEntries((payload || []).map(([key, item]) => [
-            resolve(key),
-            decodeCompactValue(item, resolve)
-        ]));
+        if (!Array.isArray(payload)) throw new Error('Shared patch link object payload is invalid');
+        return Object.fromEntries(payload.map(entry => {
+            if (!Array.isArray(entry) || entry.length < 2) throw new Error('Shared patch link object entry is invalid');
+            return [resolve(entry[0]), decodeCompactValue(entry[1], resolve, depth + 1)];
+        }));
     }
 
-    return value.map(item => decodeCompactValue(item, resolve));
+    return value.map(item => decodeCompactValue(item, resolve, depth + 1));
 }
 
 function isPlainObject(value) {
@@ -285,7 +341,7 @@ function normalizeCables(cables, modules, registry) {
     const modulesById = new Map(modules.map(module => [module.id, module]));
     const destinations = new Set();
     return cables.map((cable, index) => {
-        if (!cable.fromModule || !cable.fromPort || !cable.toModule || !cable.toPort) {
+        if (!isPlainObject(cable) || !cable.fromModule || !cable.fromPort || !cable.toModule || !cable.toPort) {
             throw new Error(`Patch cable at index ${index} must include fromModule/fromPort/toModule/toPort`);
         }
         const source = modulesById.get(cable.fromModule);
@@ -328,11 +384,17 @@ export function normalizePatch(rawPatchOrState, options = {}) {
     if (!Array.isArray(state.modules)) {
         throw new Error('Patch state modules must be an array');
     }
+    if (state.modules.length > PATCH_LIMITS.modules) {
+        throw new Error(`Patch exceeds maximum of ${PATCH_LIMITS.modules} modules`);
+    }
     if (!isPlainObject(state.params)) {
         throw new Error('Patch state params must be an object');
     }
     if (!Array.isArray(state.cables)) {
         throw new Error('Patch state cables must be an array');
+    }
+    if (state.cables.length > PATCH_LIMITS.cables) {
+        throw new Error(`Patch exceeds maximum of ${PATCH_LIMITS.cables} cables`);
     }
     if (!isPlainObject(state.midiMappings)) {
         throw new Error('Patch state midiMappings must be an object');
@@ -340,12 +402,23 @@ export function normalizePatch(rawPatchOrState, options = {}) {
     if (!isPlainObject(state.plugins)) {
         throw new Error('Patch state plugins must be an object');
     }
+    Object.entries(state.plugins).forEach(([pluginId, patchVersion]) => {
+        if (!Number.isInteger(patchVersion) || patchVersion < 1) {
+            throw new Error(`Patch plugin "${pluginId}" has an invalid contract version`);
+        }
+    });
     validatePluginDependencies(state.plugins, state.modules, options.registry);
 
     const seenModuleIds = new Set();
     const modules = state.modules.map((mod, index) => {
-        if (!mod.id || !mod.type || mod.instanceId !== undefined) {
+        if (!isPlainObject(mod) || typeof mod.id !== 'string' || !mod.id || typeof mod.type !== 'string' || !mod.type || mod.instanceId !== undefined) {
             throw new Error(`Patch module at index ${index} must use v3 id/type fields`);
+        }
+        if (mod.row !== undefined && (!Number.isInteger(mod.row) || mod.row < 1 || mod.row > PATCH_LIMITS.rows)) {
+            throw new Error(`Patch module "${mod.id}" has an invalid rack row`);
+        }
+        if (mod.index !== undefined && (!Number.isInteger(mod.index) || mod.index < 0 || mod.index >= PATCH_LIMITS.modules)) {
+            throw new Error(`Patch module "${mod.id}" has an invalid rack position`);
         }
         if (seenModuleIds.has(mod.id)) throw new Error(`Patch has duplicate module id "${mod.id}"`);
         seenModuleIds.add(mod.id);
@@ -361,14 +434,28 @@ export function normalizePatch(rawPatchOrState, options = {}) {
     });
 
     const modulesById = new Map(modules.map(module => [module.id, module]));
-    const midiMappings = clone(state.midiMappings);
-    for (const mapping of Object.values(midiMappings)) {
+    const mappingEntries = Object.entries(state.midiMappings);
+    if (mappingEntries.length > MAX_MIDI_MAPPINGS) {
+        throw new Error(`Patch exceeds maximum of ${MAX_MIDI_MAPPINGS} MIDI mappings`);
+    }
+    const midiMappings = {};
+    for (const [key, rawMapping] of mappingEntries) {
+        if (!isPlainObject(rawMapping) ||
+            (rawMapping.moduleId !== undefined && typeof rawMapping.moduleId !== 'string') ||
+            (rawMapping.paramId !== undefined && typeof rawMapping.paramId !== 'string')) {
+            throw new Error(`Patch MIDI mapping "${key}" is invalid`);
+        }
+        if (!hasOnlyFiniteNumbers(rawMapping)) {
+            throw new Error(`Patch MIDI mapping "${key}" has a non-finite range`);
+        }
+        const mapping = clone(rawMapping);
         // The old binary switch advertised 0..1 when learning an ARP Oct CC.
-        if (modulesById.get(mapping?.moduleId)?.type === 'arp' && mapping.paramId === 'octaves' &&
+        if (modulesById.get(mapping.moduleId)?.type === 'arp' && mapping.paramId === 'octaves' &&
             mapping.min === 0 && mapping.max === 1) {
             mapping.min = 1;
             mapping.max = 2;
         }
+        midiMappings[key] = mapping;
     }
     const params = Object.fromEntries(Object.entries(state.params).map(([moduleId, moduleParams]) => {
         const module = modulesById.get(moduleId);
@@ -508,11 +595,23 @@ function parseCompactPatchUrlPayload(payload, options = {}) {
     }
 
     const [, localTokens = [], body = []] = payload;
+    if (!Array.isArray(localTokens) || localTokens.length > MAX_COMPACT_LOCAL_TOKENS || !Array.isArray(body)) {
+        throw new Error('Unsupported compact patch URL payload');
+    }
     const references = createReferenceTables(options);
-    references.localTokens.splice(0, references.localTokens.length, ...localTokens);
+    references.localTokens.length = 0;
+    for (const token of localTokens) {
+        if (typeof token !== 'string') throw new Error('Shared patch link token table is invalid');
+        references.localTokens.push(token);
+    }
     const [nameRef, modules = [], params = [], cables = [], midiMappings = [], pluginDependencies = []] = body;
+    if (!Array.isArray(modules) || !Array.isArray(params) || !Array.isArray(cables) ||
+        !Array.isArray(midiMappings) || !Array.isArray(pluginDependencies)) {
+        throw new Error('Unsupported compact patch URL payload');
+    }
     const typeCounts = {};
     const reconstructedModules = modules.map((mod, position) => {
+        if (!Array.isArray(mod) || mod.length < 1) throw new Error('Shared patch link has an invalid module entry');
         const type = references.resolve(mod[0]);
         typeCounts[type] = (typeCounts[type] || 0) + 1;
         const hasLayout = mod.length >= 3;
@@ -525,34 +624,47 @@ function parseCompactPatchUrlPayload(payload, options = {}) {
         };
     });
 
+    const resolveModuleId = (moduleRef, kind) => {
+        const mod = Number.isInteger(moduleRef) ? reconstructedModules[moduleRef] : null;
+        if (!mod) throw new Error(`Shared patch link ${kind} references an unknown module`);
+        return mod.id;
+    };
+
     return {
         name: (references.resolve(nameRef) || 'Shared Patch').trim() || 'Shared Patch',
         factory: false,
         state: normalizePatch({
             version: PATCH_VERSION,
-            plugins: Object.fromEntries(pluginDependencies.map(([pluginRef, version]) => [
-                references.resolve(pluginRef),
-                version
-            ])),
+            plugins: Object.fromEntries(pluginDependencies.map(dep => {
+                if (!Array.isArray(dep) || dep.length < 2) throw new Error('Shared patch link has an invalid plugin entry');
+                return [references.resolve(dep[0]), dep[1]];
+            })),
             modules: reconstructedModules,
-            params: Object.fromEntries((params || []).map(([moduleRef, entries]) => [
-                reconstructedModules[moduleRef]?.id,
-                Object.fromEntries((entries || []).map(([paramRef, value]) => [
-                    references.resolve(paramRef),
-                    decodeCompactValue(value, references.resolve)
-                ]))
-            ]).filter(([moduleId]) => moduleId)),
-            cables: (cables || []).map(cable => ({
-                fromModule: reconstructedModules[cable[0]]?.id,
-                fromPort: references.resolve(cable[1]),
-                toModule: reconstructedModules[cable[2]]?.id,
-                toPort: references.resolve(cable[3])
-            })).filter(cable => cable.fromModule && cable.toModule),
-            midiMappings: Object.fromEntries((midiMappings || []).map(mapping => {
+            params: Object.fromEntries(params.map(entry => {
+                if (!Array.isArray(entry) || !Array.isArray(entry[1])) throw new Error('Shared patch link has an invalid parameter entry');
+                return [
+                    resolveModuleId(entry[0], 'parameter'),
+                    Object.fromEntries(entry[1].map(pair => {
+                        if (!Array.isArray(pair) || pair.length < 2) throw new Error('Shared patch link has an invalid parameter pair');
+                        return [references.resolve(pair[0]), decodeCompactValue(pair[1], references.resolve)];
+                    }))
+                ];
+            })),
+            cables: cables.map(cable => {
+                if (!Array.isArray(cable) || cable.length < 4) throw new Error('Shared patch link has an invalid cable entry');
+                return {
+                    fromModule: resolveModuleId(cable[0], 'cable source'),
+                    fromPort: references.resolve(cable[1]),
+                    toModule: resolveModuleId(cable[2], 'cable destination'),
+                    toPort: references.resolve(cable[3])
+                };
+            }),
+            midiMappings: Object.fromEntries(midiMappings.map(mapping => {
+                if (!Array.isArray(mapping) || mapping.length < 2) throw new Error('Shared patch link has an invalid MIDI mapping');
                 const key = references.resolve(mapping[0]);
                 if (mapping.length === 3) {
                     return [key, {
-                        moduleId: reconstructedModules[mapping[1]]?.id,
+                        moduleId: resolveModuleId(mapping[1], 'MIDI mapping'),
                         paramId: references.resolve(mapping[2])
                     }];
                 }

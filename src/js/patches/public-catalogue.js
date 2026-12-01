@@ -22,7 +22,9 @@ function publicPage(value) {
 function pageFromHtml(html) {
     const start = html.indexOf(dataTag);
     if (start < 0) throw new Error('Public catalogue data is unavailable.');
-    return JSON.parse(html.slice(start + dataTag.length, html.indexOf('</script>', start)));
+    const end = html.indexOf('</script>', start + dataTag.length);
+    if (end < 0) throw new Error('Public catalogue data is unavailable.');
+    return JSON.parse(html.slice(start + dataTag.length, end));
 }
 
 function createCatalogue(doc) {
@@ -48,14 +50,22 @@ function createCatalogue(doc) {
             const image = new win.Image();
             const finished = beginForegroundLoad(doc);
             active.add(url);
-            image.fetchPriority = 'low';
-            image.decoding = 'async';
-            image.onload = image.onerror = event => {
+            let settled = false;
+            const complete = loadedOk => {
+                if (settled) return;
+                settled = true;
+                win.clearTimeout(timeout);
+                image.onload = image.onerror = null;
                 active.delete(url);
-                if (event.type === 'load' && imageUrls.has(url)) loaded.add(url);
+                if (loadedOk && imageUrls.has(url)) loaded.add(url);
                 loadImages();
                 finished();
             };
+            const timeout = win.setTimeout(() => complete(false), 15000);
+            image.fetchPriority = 'low';
+            image.decoding = 'async';
+            image.onload = () => complete(true);
+            image.onerror = () => complete(false);
             image.src = url;
         }
     }

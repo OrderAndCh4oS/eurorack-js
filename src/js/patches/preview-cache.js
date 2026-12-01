@@ -17,7 +17,11 @@ export function createPersistentPreviewCache({ storage = globalThis.caches, orig
                 if (!response || response.headers.get('Content-Type') !== 'image/png') return null;
                 const blob = await response.blob();
                 return blob.size > 0 && blob.size <= maxBytes ? blob : null;
-            } catch { unavailable = true; return null; }
+            } catch (error) {
+                console.warn('Local preview cache read failed', { name: error?.name || 'Error' });
+                if (error?.name === 'SecurityError') unavailable = true;
+                return null;
+            }
         },
         async put(key, blob) {
             if (unavailable || !blob?.size || blob.size > maxBytes || blob.type !== 'image/png') return;
@@ -37,7 +41,10 @@ export function createPersistentPreviewCache({ storage = globalThis.caches, orig
                     for (let index = 0; index < keys.length && (keys.length - index > maxEntries || bytes > maxBytes); index++) {
                         await cache.delete(keys[index]); bytes -= sizes[index];
                     }
-                } catch { unavailable = true; }
+                } catch (error) {
+                    console.warn('Local preview cache write failed', { name: error?.name || 'Error' });
+                    if (error?.name === 'SecurityError') unavailable = true;
+                }
             });
             writes = write.catch(() => {});
             await write;

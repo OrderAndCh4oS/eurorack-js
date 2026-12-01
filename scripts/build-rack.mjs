@@ -4,11 +4,20 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { rackModulePreloadTag } from '../server/rendering/rack-assets.js';
+import { rewriteStylesheetLinks } from './build-styles.mjs';
 
 async function bundle(root, out, name, entries, options = {}) {
+    const input = entries.length === 1
+        ? { entryPoints: [join(root, 'src/js', entries[0] + '.js')] }
+        : {
+            stdin: {
+                contents: entries.map(entry => `export * from './${entry}.js';`).join('\n'),
+                resolveDir: join(root, 'src/js'),
+                sourcefile: name + '.js'
+            }
+        };
     const result = await build({
-        stdin: { contents: entries.map(entry => `export * from './${entry}.js';`).join('\n'),
-            resolveDir: join(root, 'src/js'), sourcefile: name + '.js' },
+        ...input,
         bundle: true, format: 'esm', platform: 'browser', target: 'es2022',
         minify: true, write: false, ...options
     });
@@ -20,9 +29,21 @@ async function bundle(root, out, name, entries, options = {}) {
 }
 
 export async function buildRack(root, out, playableCards) {
+    // Keep the ~493 KB offline PCM kit payload in its own immutable chunk so
+    // editing other DSP modules never busts its cache and HTTP/2 streams both in parallel.
+    const samplerKits = await bundle(root, out, 'sampler-kits', ['modules/slice-sampler/factory-kits']);
+    const sharedSamplerKits = {
+        name: 'shared-sampler-kits',
+        setup(builder) {
+            builder.onResolve({ filter: /\/factory-kits\.js$/ },
+                () => ({ path: samplerKits, external: true }));
+        }
+    };
     // The UI needs the async manifest while the audio thread needs the static
     // list. Both views use exactly the same definitions, bytes and cache key.
-    const modules = await bundle(root, out, 'modules', ['rack/module-manifest', 'rack/core-definitions']);
+    const modules = await bundle(root, out, 'modules', ['rack/module-manifest', 'rack/core-definitions'], {
+        plugins: [sharedSamplerKits]
+    });
     const sharedDefinitions = {
         name: 'shared-built-in-modules',
         setup(builder) {
@@ -42,11 +63,31 @@ export async function buildRack(root, out, playableCards) {
                 () => ({ path: startup, external: true }));
         }
     };
+    // Split the built-in demo catalogue and preview manifest (~171 KB pure data)
+    // out of rack-*.js for parallel preload and independent cache lifetime.
+    const demoPatches = await bundle(root, out, 'demo-patches',
+        ['config/test-patches', 'config/test-patch-previews', 'config/module-demos']);
+    const sharedDemoPatches = {
+        name: 'shared-demo-patches',
+        setup(builder) {
+            builder.onResolve({ filter: /\/(?:test-patches|test-patch-previews|module-demos)\.js$/ },
+                () => ({ path: demoPatches, external: true }));
+        }
+    };
     const api = ['index', 'rack/registry', 'patch-script/evaluator'];
     const rack = await bundle(root, out, 'rack', ['app/app', ...api], {
-        plugins: [sharedStartup, sharedDefinitions],
+        plugins: [sharedStartup, sharedDefinitions, sharedDemoPatches],
         define: { __EURORACK_PROCESSOR_URL__: JSON.stringify(processor), __EURORACK_DEMO_CARDS__: JSON.stringify(playableCards) }
     });
+    // Minify and content-hash standalone page entry scripts so render-blocking
+    // theme setup and reading pages avoid multi-hop unminified waterfalls.
+    const themeMode = await bundle(root, out, 'theme-mode', ['app/theme-mode']);
+    const tooltip = await bundle(root, out, 'tooltip', ['ui/control-value-tooltip']);
+    const contentPage = await bundle(root, out, 'content-page', ['ui/content-page'], { plugins: [sharedStartup] });
+    const patchDetail = await bundle(root, out, 'patch-detail', ['patches/patch-detail'], { plugins: [sharedStartup, sharedDemoPatches] });
+    const emailSignIn = await bundle(root, out, 'email-sign-in', ['patches/email-sign-in'], { plugins: [sharedStartup] });
+    const midiKnobs = await bundle(root, out, 'midi-knobs', ['midi/midi-tool-knobs']);
+
     // Native imports by embedders, plugins and the editor share the same
     // registry, evaluator iframe and public API objects as the running rack.
     for (const entry of api) {
@@ -54,13 +95,34 @@ export async function buildRack(root, out, playableCards) {
         const names = Object.keys(await import(pathToFileURL(join(root, 'src', path))));
         await writeFile(join(out, path), `export { ${names.join(', ')} } from '${rack}';\n`);
     }
-    return { rack, startup, modules, processor };
+    return {
+        rack, startup, modules, samplerKits, demoPatches, processor,
+        themeMode, tooltip, contentPage, patchDetail, emailSignIn, midiKnobs
+    };
+}
+
+export function rewriteScriptReferences(html, assets) {
+    let output = html;
+    if (assets.themeMode) output = output.replaceAll('src="/js/app/theme-mode.js"', `src="${assets.themeMode}"`);
+    if (assets.tooltip) {
+        output = output.replaceAll('src="/js/ui/control-value-tooltip.js"', `src="${assets.tooltip}"`)
+            .replaceAll('src="js/ui/control-value-tooltip.js"', `src="${assets.tooltip}"`);
+    }
+    if (assets.contentPage) output = output.replaceAll('src="/js/ui/content-page.js"', `src="${assets.contentPage}"`);
+    if (assets.emailSignIn) output = output.replaceAll('src="/js/patches/email-sign-in.js"', `src="${assets.emailSignIn}"`);
+    if (assets.patchDetail) output = output.replaceAll('src="/js/patches/patch-detail.js"', `src="${assets.patchDetail}"`);
+    if (assets.midiKnobs) output = output.replaceAll("'./js/midi/midi-tool-knobs.js'", `'${assets.midiKnobs}'`);
+    return output;
 }
 
 export function rackEntryHtml(html, assets) {
-    return html.replace('<!-- rack-modulepreload -->', rackModulePreloadTag(assets, 'auto'))
-        .replace('src="/js/app/app.js"', `src="${assets.rack}"`)
-        .replace('src="/js/app/patch-preload.js"', `src="${assets.startup}"`);
+    const withScripts = rewriteScriptReferences(
+        html.replace('<!-- rack-modulepreload -->', rackModulePreloadTag(assets, 'auto'))
+            .replace('src="/js/app/app.js"', `src="${assets.rack}"`)
+            .replace('src="/js/app/patch-preload.js"', `src="${assets.startup}"`),
+        assets
+    );
+    return rewriteStylesheetLinks(withScripts, assets.styles);
 }
 
 export async function preparePagePreloads(out, assets) {
@@ -69,7 +131,14 @@ export async function preparePagePreloads(out, assets) {
         const path = join(out, file);
         const html = await readFile(path, 'utf8');
         if (html.includes('<!-- rack-modulepreload -->')) {
-            await writeFile(path, html.replace('<!-- rack-modulepreload -->', rackModulePreloadTag(assets)));
+            const rewritten = rewriteStylesheetLinks(
+                rewriteScriptReferences(
+                    html.replace('<!-- rack-modulepreload -->', rackModulePreloadTag(assets)),
+                    assets
+                ),
+                assets.styles
+            );
+            await writeFile(path, rewritten);
         }
     }
 }

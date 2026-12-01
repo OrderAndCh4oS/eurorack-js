@@ -1,5 +1,5 @@
 import { channels, ui } from './schema.js';
-import { fromPcm, validateSlot } from './media.js';
+import { fromPcm, prepareFactoryKits, validateSlot } from './media.js';
 import { createVoice } from './voice.js';
 import { render, css } from './panel.js';
 
@@ -14,6 +14,9 @@ export default {
     ui, render, css,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
+        // Warm all factory kits once on instantiation so live kit switching in
+        // process() stays constant-time and allocation-free on the audio thread.
+        prepareFactoryKits();
         const buffers = ports => Object.fromEntries(ports.map(({port}) => [port,new Float32Array(bufferSize)]));
         const controls = [...ui.knobs, ...ui.buttons, ...ui.actions, ...ui.state];
         let remoteInfo;

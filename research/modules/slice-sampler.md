@@ -129,3 +129,16 @@ Two simultaneous Foundry loops, one forward and one reverse at +4 octaves, ran f
 Give both player knob rows extra clearance below their playback menus. Compare Industrial light and dark against release `1b3c5e7` at native size.
 
 At 16 HP the gap between the Tune knob and Playback menu increased from 2 to 8 CSS pixels. [Rack comparison](../topics/panel-layout-audit.md#industrial-knob-spacing)
+
+## Implementation Plan for 2026-12-01
+
+**Deferred factory-kit decode and separate immutable kit chunk.** Currently `src/js/modules/slice-sampler/media.js` decodes all four embedded base64 PCM kits (~493 KB raw in `factory-kits.js`) eagerly at module-import time, so every load of `modules-*.js` on both the main thread and inside the AudioWorklet pays the decode and overview cost even when the active rack contains no Slice Sampler. In addition, bundling `factory-kits.js` inside `modules-*.js` doubles the module bundle size (~1,039 KB raw) and invalidates the cached kit bytes whenever any unrelated module changes.
+
+- **Design:** Keep `factory-kits.js` as a static ES import in `media.js`, but replace eager top-level `recordings.map(...)` with lazy per-kit decoding (`decodeKit(index)`) and an explicit `prepareFactoryKits()` helper called during `slice-sampler`'s `createDSP()` before any audio quantum runs. Split `modules/slice-sampler/factory-kits.js` into its own content-hashed immutable bundle (`/js/app/sampler-kits-<hash>.js`) preloaded alongside `modules-*.js`.
+- **Alternative compared:** Decoding each kit on first selection inside `refresh()` during `process()` avoids decoding unused kits when a Slice Sampler is instantiated, but introduces a one-time decode and Int16Array allocation on the audio thread when switching kits live. Pre-warming all four kits once in `createDSP()` preserves zero-allocation, constant-time kit switching inside `process()` while eliminating startup CPU and RAM work for all racks without a Slice Sampler.
+- **Public-patch and real-time contract:** Decoded PCM samples, slice start tables, overview buffers, saved `kit` selectors, and AudioWorklet synchronous availability remain bit-for-bit identical; no sound, voltage range, or timing behavior changes.
+- **Verification:** Confirm fresh module import performs no upfront kit decode, `createDSP()` prepares all kits before `process()`, kit samples/overviews match exactly, `npm run audit:dsp -- --module slice-sampler --matrix --strict-voltage` passes, and real Chromium AudioWorklet playback of `Test - Slice Sampler` works with the split `sampler-kits-*.js` chunk.
+
+### Result (2026-12-01)
+
+`src/js/modules/slice-sampler/media.js` now defers base64 PCM decoding and overview generation until requested or warmed by `prepareFactoryKits()` inside `createDSP()`. `scripts/build-rack.mjs` emits `factory-kits.js` as its own immutable preloaded chunk (`/js/app/sampler-kits-<hash>.js`, 493 KB raw / 320 KB brotli), reducing `modules-*.js` from 1,039 KB to 546 KB raw. All 28 tests in `tests/dsp/slice-sampler.test.js` pass, including fresh-import lazy-decode and `createDSP()` pre-warm checks. The strict matrix DSP audit (`npm run audit:dsp -- --module slice-sampler --matrix --strict-voltage`) passed all six rate/block configurations (86 scenarios each, 0 errors, 0 voltage flags, peak 3.858–3.949 V, max 46.3–317.6 µs/block).

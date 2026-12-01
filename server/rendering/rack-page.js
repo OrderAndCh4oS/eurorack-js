@@ -18,7 +18,16 @@ export function inlineRackStyles(html, rackCss) {
 }
 
 let shell;
-export function rackShell() {
+export function rackShell(options) {
+    if (options?.rackCss !== undefined) {
+        return Promise.all([
+            readFile(new URL('../../src/index.html', import.meta.url), 'utf8'),
+            readFile(new URL('../../src/patch-previews/introduction/manifest.json', import.meta.url), 'utf8')
+        ]).then(([html, manifest]) => {
+            const { attributes } = introductionImageSource(JSON.parse(manifest));
+            return inlineRackStyles(html, options.rackCss).replace('data-demo-image', attributes);
+        });
+    }
     shell ||= Promise.all([
         readFile(new URL('../../src/index.html', import.meta.url), 'utf8'),
         readFile(new URL('../../src/styles/rack.css', import.meta.url), 'utf8'),

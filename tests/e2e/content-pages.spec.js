@@ -7,10 +7,19 @@ const pageMetadata = page => page.locator('head').evaluate(head => [...head.quer
 test('reading a guide preloads the same cached instrument that the Rack link opens', async ({ page }) => {
     await page.goto('/docs/modules/vco');
     const assets = [];
-    for (const entry of ['rack', 'modules', 'processor']) {
+    for (const entry of ['rack', 'modules', 'sampler-kits', 'demo-patches', 'processor']) {
         const preload = page.locator(`head link[rel="modulepreload"][href^="/js/app/${entry}-"]`);
         await expect(preload).toHaveCount(1);
         assets.push(await preload.evaluate(link => link.href));
+    }
+    const stylesheets = [];
+    for (const entry of ['theme', 'app']) {
+        const sheet = page.locator(`head link[rel="stylesheet"][href^="/styles/${entry}-"]`);
+        await expect(sheet).toHaveCount(1);
+        const href = await sheet.evaluate(link => link.href);
+        stylesheets.push(href);
+        const response = await page.request.get(href);
+        expect(response.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
     }
     const transfers = () => page.evaluate(urls => urls.map(url =>
         performance.getEntriesByName(url).map(entry => entry.transferSize)), assets);
@@ -32,6 +41,9 @@ test('reading a guide preloads the same cached instrument that the Rack link ope
     await page.waitForFunction(() => Boolean(window.eurorackApp?.host));
     expect(await page.locator('script#rackBootstrap').evaluate(script => script.src)).toBe(assets[0]);
     expect(await transfers()).toEqual(assets.map(() => [0]));
+    const cssTransfers = await page.evaluate(urls => urls.map(url =>
+        performance.getEntriesByName(url).map(entry => entry.transferSize)), stylesheets);
+    expect(cssTransfers).toEqual(stylesheets.map(() => [0]));
 });
 
 test('docs and introduction preserve the live rack, code, URLs and history', async ({ page }) => {

@@ -143,7 +143,15 @@ export function snapshot(media) {
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const symbols = new Uint8Array(128);
 for (let i = 0; i < alphabet.length; i++) symbols[alphabet.charCodeAt(i)] = i;
-const prepared = recordings.map(({ name, sampleRate, starts, pcm }) => {
+
+// Decode each embedded factory kit once on demand (or when a Slice Sampler is
+// constructed) so racks without a sampler pay no startup decode or memory cost.
+const prepared = new Array(recordings.length);
+let decodedKits = 0;
+
+function decodeKit(index) {
+    if (prepared[index]) return prepared[index];
+    const { name, sampleRate, starts, pcm } = recordings[index];
     const end = pcm.indexOf('=');
     const length = end < 0 ? pcm.length : end;
     const frames = Math.floor(length * 6 / 16);
@@ -162,12 +170,23 @@ const prepared = recordings.map(({ name, sampleRate, starts, pcm }) => {
     }
     const media = { name, sampleRate, frames, pcm: samples, starts };
     media.overview = makeOverview(media);
+    prepared[index] = media;
+    decodedKits++;
     return media;
-});
+}
+
+export function prepareFactoryKits() {
+    for (let i = 0; i < recordings.length; i++) decodeKit(i);
+    return decodedKits;
+}
+
+export function preparedKitCount() {
+    return decodedKits;
+}
 
 const factory = {};
 export function factoryMedia(channel, kit = 0) {
-    if (Number.isInteger(kit) && kit >= 1 && kit <= prepared.length) return prepared[kit - 1];
+    if (Number.isInteger(kit) && kit >= 1 && kit <= recordings.length) return decodeKit(kit - 1);
     if (factory[channel]) return factory[channel];
     const sampleRate = 24000;
     const slot = sampleRate / 5;

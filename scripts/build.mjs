@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { rackShell } from '../server/rendering/rack-page.js';
 import { validateAudioAnalysisAssets } from './audio-analysis-assets.mjs';
 import { buildRack, preparePagePreloads, rackEntryHtml } from './build-rack.mjs';
+import { buildStyles } from './build-styles.mjs';
 import { writePlayableCards, writePlayablePages } from './playable-demo-pages.mjs';
 import { writeStaticPageManifest } from './static-page-manifest.mjs';
 
@@ -19,8 +20,9 @@ await cp(new URL('../src/', import.meta.url), out, { recursive: true });
 // committed image manifest is stale. Normal builds keep that validation strict.
 const instrumentOnly = process.argv.includes('--instrument-only');
 const cards = instrumentOnly ? {} : await writePlayableCards(root, out);
-const assets = await buildRack(root, out, cards);
-const raw = rackEntryHtml(await rackShell(), assets);
+const { rackInline, ...styles } = await buildStyles(root, out);
+const assets = { ...(await buildRack(root, out, cards)), styles };
+const raw = rackEntryHtml(await rackShell({ rackCss: rackInline }), assets);
 if (instrumentOnly) {
     await writeFile(out + '/index.html', raw);
 } else {

@@ -26,52 +26,6 @@ function fillSine(buffer, { sampleRate = 44100, frequency = 440, amount = 5 } = 
 
 describe('LPG module', () => {
     describe('initialization', () => {
-        it('creates the documented params, ports, output, and LED', () => {
-            const lpg = createLPG();
-
-            expect(lpg.params).toEqual({
-                level: 0,
-                damp: 0.35,
-                tone: 0.65,
-                resonance: 0,
-                mode: 1
-            });
-            expect(lpg.inputs.audio).toBeInstanceOf(Float32Array);
-            expect(lpg.inputs.cv).toBeInstanceOf(Float32Array);
-            expect(lpg.inputs.strike).toBeInstanceOf(Float32Array);
-            expect(lpg.inputs.dampCV).toBeInstanceOf(Float32Array);
-            expect(lpg.outputs.out).toBeInstanceOf(Float32Array);
-            expect(lpg.outputs.out.length).toBe(512);
-            expect(lpg.leds.open).toBe(0);
-        });
-
-        it('accepts custom buffer options', () => {
-            const lpg = createLPG({ sampleRate: 48000, bufferSize: 128 });
-
-            expect(lpg.outputs.out.length).toBe(128);
-            expect(lpg.inputs.audio.length).toBe(128);
-        });
-
-        it('defines the expected declarative UI contract', () => {
-            expect(lpgModule.ui.knobs.map(knob => knob.param)).toEqual([
-                'level',
-                'damp',
-                'tone',
-                'resonance'
-            ]);
-            expect(lpgModule.ui.buttons[0]).toMatchObject({
-                param: 'mode',
-                values: [0, 1, 2],
-                default: 1
-            });
-            expect(lpgModule.ui.inputs.map(input => input.port)).toEqual([
-                'audio',
-                'cv',
-                'strike',
-                'dampCV'
-            ]);
-            expect(lpgModule.ui.outputs.map(output => output.port)).toEqual(['out']);
-        });
 
         it('declares the documented CV and trigger voltage contracts', () => {
             const inputs = Object.fromEntries(

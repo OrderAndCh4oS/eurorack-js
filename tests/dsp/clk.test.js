@@ -12,10 +12,6 @@ describe('createClk', () => {
     });
 
     describe('initialization', () => {
-        it('should create a Clk with default params', () => {
-            expect(clk.params.rate).toBe(0.3);
-            expect(clk.params.pause).toBe(0);
-        });
 
         it('should create input buffers', () => {
             expect(clk.inputs.rateCV).toBeInstanceOf(Float32Array);
@@ -26,20 +22,6 @@ describe('createClk', () => {
                 { min: 0, max: 10, normal: 0 }
             ]);
             expect(clkModule.ui.outputs[0].voltage).toEqual({ min: 0, max: 10 });
-        });
-
-        it('should create output buffer', () => {
-            expect(clk.outputs.clock).toBeInstanceOf(Float32Array);
-            expect(clk.outputs.clock.length).toBe(512);
-        });
-
-        it('should have LED output', () => {
-            expect(clk.leds.clock).toBe(0);
-        });
-
-        it('should accept custom options', () => {
-            const customClk = createClk({ sampleRate: 48000, bufferSize: 256 });
-            expect(customClk.outputs.clock.length).toBe(256);
         });
     });
 

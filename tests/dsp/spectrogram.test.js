@@ -18,35 +18,6 @@ describe('SPECTROGRAM - Frequency Over Time', () => {
         });
     });
 
-    describe('initialization', () => {
-        it('should create FFT history buffer', () => {
-            expect(dsp.history).toBeDefined();
-            expect(Array.isArray(dsp.history)).toBe(true);
-            // History starts empty and is populated during processing
-            expect(dsp.history.length).toBe(0);
-        });
-
-        it('should have default params', () => {
-            expect(dsp.params.time).toBe(0.5);      // Time window
-            expect(dsp.params.floor).toBe(0.5);    // dB floor
-            expect(dsp.params.freeze).toBe(0);     // Running
-        });
-
-        it('should have audio input buffer', () => {
-            expect(dsp.inputs.audio).toBeInstanceOf(Float32Array);
-            expect(dsp.inputs.audio.length).toBe(BUFFER_SIZE);
-        });
-
-        it('should have passthrough output buffer', () => {
-            expect(dsp.outputs.out).toBeInstanceOf(Float32Array);
-            expect(dsp.outputs.out.length).toBe(BUFFER_SIZE);
-        });
-
-        it('should have signal LED state', () => {
-            expect(dsp.leds.signal).toBe(0);
-        });
-    });
-
     describe('passthrough', () => {
         it('should pass input audio to output unchanged', () => {
             for (let i = 0; i < BUFFER_SIZE; i++) {

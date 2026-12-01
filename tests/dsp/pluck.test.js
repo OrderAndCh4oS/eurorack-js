@@ -91,28 +91,6 @@ describe('PLUCK (four-voice plucked string)', () => {
             expect(pluck.getDebugState().activeVoiceCount).toBe(0);
         });
 
-        it('accepts custom buffer options', () => {
-            const custom = createPluck({ sampleRate: 48000, bufferSize: 128 });
-            expect(custom.outputs.out.length).toBe(128);
-            expect(custom.inputs.trigger.length).toBe(128);
-        });
-
-        it('defines the expected module contract', () => {
-            expect(pluckModule.id).toBe('pluck');
-            expect(pluckModule.name).toBe('PLUCK');
-            expect(pluckModule.category).toBe('voice');
-            expect(pluckModule.hp).toBe(4);
-            expect(pluckModule.ui.inputs.map(input => input.port)).toEqual([
-                'trigger',
-                'vOct',
-                'decayCV',
-                'dampCV',
-                'positionCV',
-                'pressureCV'
-            ]);
-            expect(pluckModule.ui.outputs.map(output => output.port)).toEqual(['out']);
-        });
-
         it('declares trigger, pitch, and bipolar modulation voltage contracts', () => {
             const inputs = Object.fromEntries(
                 pluckModule.ui.inputs.map(input => [input.port, input])

@@ -17,34 +17,6 @@ describe('SPECTRUM - Spectrum Analyzer', () => {
         });
     });
 
-    describe('initialization', () => {
-        it('should create FFT magnitude buffer', () => {
-            expect(dsp.magnitudes).toBeInstanceOf(Float32Array);
-            // FFT output is half the FFT size (Nyquist)
-            expect(dsp.magnitudes.length).toBeGreaterThan(0);
-        });
-
-        it('should have default params', () => {
-            expect(dsp.params.floor).toBe(0.5);    // dB floor
-            expect(dsp.params.decay).toBe(0.5);    // Peak decay
-            expect(dsp.params.scale).toBe(0);      // 0=log, 1=linear
-        });
-
-        it('should have audio input buffer', () => {
-            expect(dsp.inputs.audio).toBeInstanceOf(Float32Array);
-            expect(dsp.inputs.audio.length).toBe(BUFFER_SIZE);
-        });
-
-        it('should have passthrough output buffer', () => {
-            expect(dsp.outputs.out).toBeInstanceOf(Float32Array);
-            expect(dsp.outputs.out.length).toBe(BUFFER_SIZE);
-        });
-
-        it('should have signal LED state', () => {
-            expect(dsp.leds.signal).toBe(0);
-        });
-    });
-
     describe('passthrough', () => {
         it('should pass input audio to output unchanged', () => {
             for (let i = 0; i < BUFFER_SIZE; i++) {

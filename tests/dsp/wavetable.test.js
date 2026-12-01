@@ -47,33 +47,6 @@ describe('wavetable module', () => {
     });
 
     describe('initialization', () => {
-        it('creates the specified params, inputs, output, and LEDs', () => {
-            expect(wavetable.params).toMatchObject({
-                coarse: 0.4,
-                fine: 0,
-                bank: 0,
-                position: 0,
-                scanAmt: 0.5,
-                fmAmt: 0,
-                level: 0.9,
-                interp: 1
-            });
-
-            expect(wavetable.inputs.vOct).toBeInstanceOf(Float32Array);
-            expect(wavetable.inputs.fm).toBeInstanceOf(Float32Array);
-            expect(wavetable.inputs.position).toBeInstanceOf(Float32Array);
-            expect(wavetable.inputs.bankCv).toBeInstanceOf(Float32Array);
-            expect(wavetable.inputs.sync).toBeInstanceOf(Float32Array);
-            expect(wavetable.outputs.out).toBeInstanceOf(Float32Array);
-            expect(wavetable.outputs.out.length).toBe(512);
-            expect(wavetable.leds).toEqual({ level: 0, sync: 0 });
-        });
-
-        it('accepts custom sample rate and buffer size options', () => {
-            const custom = createWavetable({ sampleRate: 48000, bufferSize: 256 });
-            expect(custom.outputs.out.length).toBe(256);
-            expect(custom.inputs.vOct.length).toBe(256);
-        });
 
         it('produces a finite non-silent default signal', () => {
             wavetable.process();

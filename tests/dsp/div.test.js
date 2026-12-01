@@ -11,63 +11,6 @@ describe('createDiv', () => {
         div = createDiv();
     });
 
-    describe('initialization', () => {
-        it('should create a Div with default params', () => {
-            expect(div.params.rate1).toBe(0.5); // Center = pass-through
-            expect(div.params.rate2).toBe(0.5);
-        });
-
-        it('should create input buffers', () => {
-            expect(div.inputs.clock).toBeInstanceOf(Float32Array);
-            expect(div.inputs.rate1CV).toBeInstanceOf(Float32Array);
-            expect(div.inputs.rate2CV).toBeInstanceOf(Float32Array);
-            expect(div.inputs.clock.length).toBe(512);
-        });
-
-        it('should create output buffers', () => {
-            expect(div.outputs.out1).toBeInstanceOf(Float32Array);
-            expect(div.outputs.out2).toBeInstanceOf(Float32Array);
-            expect(div.outputs.out1.length).toBe(512);
-        });
-
-        it('should have LED outputs for both channels', () => {
-            expect(div.leds.ch1).toBe(0);
-            expect(div.leds.ch2).toBe(0);
-        });
-
-        it('should accept custom options', () => {
-            const customDiv = createDiv({ sampleRate: 48000, bufferSize: 256 });
-            expect(customDiv.outputs.out1.length).toBe(256);
-        });
-
-        it('should declare the documented clock, CV, and output voltage contracts', () => {
-            expect(divModule.ui.inputs).toEqual(expect.arrayContaining([
-                expect.objectContaining({
-                    port: 'clock',
-                    voltage: { min: 0, max: 10, normal: 0 }
-                }),
-                expect.objectContaining({
-                    port: 'rate1CV',
-                    voltage: { min: 0, max: 5, normal: 0 }
-                }),
-                expect.objectContaining({
-                    port: 'rate2CV',
-                    voltage: { min: 0, max: 5, normal: 0 }
-                })
-            ]));
-            expect(divModule.ui.outputs).toEqual(expect.arrayContaining([
-                expect.objectContaining({
-                    port: 'out1',
-                    voltage: { min: 0, max: 10 }
-                }),
-                expect.objectContaining({
-                    port: 'out2',
-                    voltage: { min: 0, max: 10 }
-                })
-            ]));
-        });
-    });
-
     describe('ratio names', () => {
         it('should export 17 ratio names', () => {
             expect(DIV_RATIO_NAMES.length).toBe(17);

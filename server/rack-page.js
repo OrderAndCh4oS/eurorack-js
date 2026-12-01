@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises';
-import { patchHead } from './html.js';
 
 export function introductionImageSource({ variants, darkVariants }) {
     const path = variant => `/patch-previews/introduction/${variant.file}`;
@@ -31,10 +30,4 @@ export function withRackHead(html, head) {
     const slot = /<!-- rack-page-metadata -->[\s\S]*?<!-- \/rack-page-metadata -->/;
     if (!slot.test(html)) throw new Error('Rack shell is missing its page metadata slot.');
     return html.replace(slot, () => `<!-- rack-page-metadata -->\n${head}\n<!-- /rack-page-metadata -->`);
-}
-
-export async function rackPage(patch, baseUrl, patchId) {
-    // Only anonymous public metadata reaches HTML; the editor loads the saved
-    // state separately through the authenticated API, including for owners.
-    return withRackHead(await rackShell(), patchHead(patch, baseUrl, patchId));
 }

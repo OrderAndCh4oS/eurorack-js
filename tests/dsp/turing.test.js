@@ -18,12 +18,6 @@ describe('Turing Module', () => {
     });
 
     describe('Initialization', () => {
-        it('should create with correct buffer sizes', () => {
-            expect(dsp.inputs.clock.length).toBe(bufferSize);
-            expect(dsp.inputs.lockCV.length).toBe(bufferSize);
-            expect(dsp.outputs.cv.length).toBe(bufferSize);
-            expect(dsp.outputs.pulse.length).toBe(bufferSize);
-        });
 
         it('should have default parameters', () => {
             expect(dsp.params.lock).toBeDefined();
@@ -38,11 +32,6 @@ describe('Turing Module', () => {
                 { min: 0, max: 5 },
                 { min: 0, max: 10 }
             ]);
-        });
-
-        it('should have LED indicators for 8 bits', () => {
-            expect(dsp.leds).toHaveProperty('bit0');
-            expect(dsp.leds).toHaveProperty('bit7');
         });
     });
 

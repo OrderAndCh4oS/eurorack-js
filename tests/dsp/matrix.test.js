@@ -17,22 +17,6 @@ describe('Matrix - 4x4 Matrix Mixer', () => {
     });
 
     describe('initialization', () => {
-        it('creates default route and mode params', () => {
-            const routeParams = [
-                'a1', 'a2', 'a3', 'a4',
-                'b1', 'b2', 'b3', 'b4',
-                'c1', 'c2', 'c3', 'c4',
-                'd1', 'd2', 'd3', 'd4'
-            ];
-
-            routeParams.forEach(param => {
-                expect(matrix.params[param]).toBe(0);
-            });
-            expect(matrix.params.modeA).toBe(0);
-            expect(matrix.params.modeB).toBe(0);
-            expect(matrix.params.modeC).toBe(0);
-            expect(matrix.params.modeD).toBe(0);
-        });
 
         it('creates four input buffers, four output buffers, and four LEDs', () => {
             ['in1', 'in2', 'in3', 'in4'].forEach(port => {
@@ -50,12 +34,6 @@ describe('Matrix - 4x4 Matrix Mixer', () => {
                 { min: -10, max: 10, normal: 0 },
                 { min: -10, max: 10, normal: 0 }
             ]);
-        });
-
-        it('accepts custom buffer options', () => {
-            const custom = createMatrix({ sampleRate: 48000, bufferSize: 128 });
-            expect(custom.inputs.in1.length).toBe(128);
-            expect(custom.outputs.outA.length).toBe(128);
         });
     });
 

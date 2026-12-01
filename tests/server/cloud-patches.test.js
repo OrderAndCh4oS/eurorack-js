@@ -8,6 +8,9 @@ import { createPatchService } from '../../server/patch-service.js';
 import { createHandler } from '../../server/handler.js';
 import { createMetadataRegistry, hash, validateState, LIMITS } from '../../server/validation.js';
 import { readConfig, readImageConfig } from '../../server/config.js';
+import { patchHtml, patchHead } from '../../server/html.js';
+import { rackShell } from '../../server/rack-page.js';
+import { rackResponse, patchResponse } from '../../web/src/lib/server/patches.js';
 import apiEntry, { forwardedRequest } from '../../api/index.js';
 
 const alice = { id: 'auth-alice', name: 'Alice' };
@@ -378,6 +381,17 @@ describe('publication, previews and social pages', () => {
         expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin');
         expect(response.headers.has('access-control-allow-origin')).toBe(false);
     });
+    async function renderSavedRoute(patchId, { details = false } = {}) {
+        // Mirror SvelteKit's /patches/[id]/+server.js: anonymous summary read feeds initial HTML.
+        const summary = await request(`/api/patches/${patchId}?view=summary`);
+        const record = summary.ok ? await summary.json() : null;
+        const patch = record?.visibility === 'public' ? record : null;
+        const status = patch ? 200 : summary.ok || summary.status === 404 ? 404 : 503;
+        if (details) return patchResponse(patchHtml(patch, 'https://rack.example', patchId, status), status, true);
+        return rackResponse(await rackShell(), {
+            head: patchHead(patch, 'https://rack.example', patchId), body: '', origin: 'https://rack.example', patchId, status
+        });
+    }
     it('serves the saved rack editor at its canonical path without exposing private metadata', async () => {
         const patch = await published();
         const path = `/patches/${patch.id}`;
@@ -385,7 +399,7 @@ describe('publication, previews and social pages', () => {
         expect(summary).toMatchObject({ id: patch.id, visibility: 'public', name: patch.name, images: patch.images });
         expect(summary).not.toHaveProperty('state');
         expect(summary).not.toHaveProperty('stateHash');
-        const response = await request(path);
+        const response = await renderSavedRoute(patch.id);
         expect(response.status).toBe(200);
         const html = await response.text();
         expect(html).toContain('id="rackView"');
@@ -395,12 +409,12 @@ describe('publication, previews and social pages', () => {
         expect(html).toContain(`property="og:url" content="https://rack.example/patches/${patch.id}"`);
         expect(html).not.toContain('#saved=');
         expect(html.match(/<title>/g)).toHaveLength(1);
-        const details = await (await request(`${path}?view=details`)).text();
+        const details = await (await renderSavedRoute(patch.id, { details: true })).text();
         expect(details).toContain('id="patch-detail"');
         expect(details).toContain(`href="${path}">Open in rack`);
         await service.setVisibility(alice, patch.id, { expectedRevision: 1, visibility: 'private' });
         expect((await request('/api' + path + '?view=summary')).status).toBe(404);
-        const privateHtml = await (await request(path, { user: 'alice' })).text();
+        const privateHtml = await (await renderSavedRoute(patch.id)).text();
         expect(privateHtml).toContain('id="rackView"');
         expect(privateHtml).toContain('name="robots" content="noindex,nofollow"');
         expect(privateHtml).not.toContain('og:title');
@@ -422,7 +436,7 @@ describe('publication, previews and social pages', () => {
     });
     it('revokes catalogue, raw JSON, image, copy and social metadata on privatization', async () => {
         const patch = await published();
-        const htmlBefore = await (await request(`/patches/${patch.id}`)).text();
+        const htmlBefore = await (await renderSavedRoute(patch.id)).text();
         expect(htmlBefore).toContain('name="twitter:card" content="summary_large_image"');
         expect(htmlBefore).toContain('property="og:image"'); expect(htmlBefore).toContain('A patch');
         await service.setVisibility(alice, patch.id, { expectedRevision: 1, visibility: 'private' });
@@ -431,14 +445,14 @@ describe('publication, previews and social pages', () => {
         expect((await request(patch.images.full)).status).toBe(404);
         expect((await request(patch.images.full, { user: 'alice' })).status).toBe(200);
         await expect(service.copy(bob, patch.id, { requestId: ulid(), expectedRevision: 2 })).rejects.toMatchObject({ status: 404 });
-        const hidden = await request(`/patches/${patch.id}`, { user: 'alice' }); expect(hidden.status).toBe(404);
+        const hidden = await renderSavedRoute(patch.id); expect(hidden.status).toBe(404);
         const htmlAfter = await hidden.text(); expect(htmlAfter).not.toContain('A patch'); expect(htmlAfter).not.toContain('og:image');
         expect(hidden.headers.get('cache-control')).toContain('no-store');
     });
     it('escapes public text in initial metadata and uses only canonical saved URLs', async () => {
         const image = await preview();
         const patch = await service.create(alice, draft({ name: '<script>alert(1)</script>', visibility: 'public', previewId: image.id }));
-        const html = await (await request(`/patches/${patch.id}`)).text();
+        const html = await (await renderSavedRoute(patch.id)).text();
         expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;'); expect(html).not.toContain('<script>alert');
         expect(html).toContain(`property="og:url" content="https://rack.example/patches/${patch.id}"`); expect(html).not.toContain('#patch=');
     });

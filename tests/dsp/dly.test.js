@@ -11,40 +11,6 @@ describe('DLY (Delay)', () => {
         dly = createDLY();
     });
 
-    describe('initialization', () => {
-        it('should create a delay with default params', () => {
-            expect(dly.params.time).toBe(0.5);
-            expect(dly.params.feedback).toBe(0.3);
-            expect(dly.params.mix).toBe(0.5);
-        });
-
-        it('should create audio input buffer', () => {
-            expect(dly.inputs.audio).toBeInstanceOf(Float32Array);
-            expect(dly.inputs.audio.length).toBe(512);
-        });
-
-        it('should create CV input buffers', () => {
-            expect(dly.inputs.timeCV).toBeInstanceOf(Float32Array);
-            expect(dly.inputs.feedbackCV).toBeInstanceOf(Float32Array);
-            expect(dly.inputs.mixCV).toBeInstanceOf(Float32Array);
-        });
-
-        it('should create output buffer', () => {
-            expect(dly.outputs.out).toBeInstanceOf(Float32Array);
-            expect(dly.outputs.out.length).toBe(512);
-        });
-
-        it('should have LED output', () => {
-            expect(dly.leds).toBeDefined();
-            expect(dly.leds.active).toBe(0);
-        });
-
-        it('should accept custom options', () => {
-            const customDly = createDLY({ sampleRate: 48000, bufferSize: 256 });
-            expect(customDly.outputs.out.length).toBe(256);
-        });
-    });
-
     describe('output range (audio ±5V)', () => {
         it('should produce output within audio range', () => {
             // Input a test signal

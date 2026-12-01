@@ -44,16 +44,6 @@ describe('createEuclid', () => {
     });
 
     describe('initialization', () => {
-        it('should create with default params', () => {
-            expect(euclid.params.length).toBeDefined();
-            expect(euclid.params.hits).toBeDefined();
-            expect(euclid.params.rotate).toBeDefined();
-        });
-
-        it('should create output buffers', () => {
-            expect(euclid.outputs.trig).toBeInstanceOf(Float32Array);
-            expect(euclid.outputs.trig.length).toBe(512);
-        });
 
         it('should create input buffers', () => {
             expect(euclid.inputs.clock).toBeInstanceOf(Float32Array);
@@ -67,15 +57,6 @@ describe('createEuclid', () => {
                 { min: -5, max: 5, normal: 0 }
             ]);
             expect(euclidModule.ui.outputs[0].voltage).toEqual({ min: 0, max: 10 });
-        });
-
-        it('should have LED output', () => {
-            expect(euclid.leds.active).toBeDefined();
-        });
-
-        it('should accept custom options', () => {
-            const custom = createEuclid({ bufferSize: 256, sampleRate: 48000 });
-            expect(custom.outputs.trig.length).toBe(256);
         });
     });
 

@@ -6,6 +6,7 @@ import { MemoryStore } from '../../server/memory-store.js';
 import { MemoryImageStore } from '../../server/local-image-store.js';
 import { createPatchService } from '../../server/patch-service.js';
 import { createHandler } from '../../server/handler.js';
+import { patchHtml } from '../../server/html.js';
 
 const alice = { id: 'profile-alice', name: 'Alice' }, bob = { id: 'profile-bob', name: 'Bob' }, charlie = { id: 'profile-charlie', name: 'Charlie' };
 const state = { version: 3, plugins: { core: 1 }, modules: [], params: {}, cables: [], midiMappings: {} };
@@ -120,9 +121,10 @@ describe('account-wide public profiles', () => {
         const root = await publish(); const child = await service.copy(bob, root.id, { requestId: ulid(), expectedRevision: 1 });
         await service.update(bob, child.id, { state, visibility: 'public', expectedRevision: 1 });
         await service.updateProfile(alice, { name: '<Alice & Friends>' }); await service.updateProfile(bob, { name: 'Bob Instruments' });
-        const response = await handler(new Request(`https://rack.example/patches/${child.id}?view=details`));
-        const html = await response.text();
-        expect(response.status).toBe(200); expect(html).toContain('Bob Instruments'); expect(html).toContain('&lt;Alice &amp; Friends&gt;');
+        const summary = await handler(new Request(`https://rack.example/api/patches/${child.id}?view=summary`));
+        expect(summary.status).toBe(200);
+        const html = patchHtml(await summary.json(), 'https://rack.example', child.id);
+        expect(html).toContain('Bob Instruments'); expect(html).toContain('&lt;Alice &amp; Friends&gt;');
         expect(html).not.toContain('<Alice & Friends>'); expect(html).not.toContain(alice.id); expect(html).not.toContain(bob.id);
     });
 

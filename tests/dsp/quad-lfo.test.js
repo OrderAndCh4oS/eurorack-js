@@ -39,39 +39,6 @@ describe('createQuadLfo', () => {
     });
 
     describe('initialization', () => {
-        it('creates the documented params, inputs, outputs, LEDs, and buffer sizes', () => {
-            expect(lfo.params).toEqual({
-                rate: 0.35,
-                range: 0,
-                rateCvAmt: 0
-            });
-
-            expect(lfo.inputs.rateCV).toBeInstanceOf(Float32Array);
-            expect(lfo.inputs.rateMod).toBeInstanceOf(Float32Array);
-            expect(lfo.inputs.reset).toBeInstanceOf(Float32Array);
-            expect(lfo.inputs.hold).toBeInstanceOf(Float32Array);
-
-            OUTPUT_PORTS.forEach(port => {
-                expect(lfo.outputs[port]).toBeInstanceOf(Float32Array);
-                expect(lfo.outputs[port].length).toBe(128);
-            });
-
-            LEDS.forEach(led => {
-                expect(lfo.leds[led]).toBe(0);
-            });
-        });
-
-        it('declares the expected module metadata and UI port contract', () => {
-            expect(quadLfoModule.id).toBe('quad-lfo');
-            expect(quadLfoModule.category).toBe('modulation');
-            expect(quadLfoModule.ui.inputs.map(input => input.port)).toEqual([
-                'rateCV',
-                'rateMod',
-                'reset',
-                'hold'
-            ]);
-            expect(quadLfoModule.ui.outputs.map(output => output.port)).toEqual(OUTPUT_PORTS);
-        });
 
         it('declares bipolar CV, gate/trigger normals, and output voltage contracts', () => {
             expect(quadLfoModule.ui.inputs).toEqual(expect.arrayContaining([

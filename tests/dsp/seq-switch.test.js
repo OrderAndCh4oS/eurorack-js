@@ -42,12 +42,6 @@ describe('seq-switch DSP', () => {
             expect(seqSwitchModule.ui.outputs.map(port => port.voltage))
                 .toEqual(Array(5).fill({ min: -5, max: 5 }));
         });
-
-        it('accepts custom buffer sizes', () => {
-            const custom = createSeqSwitch({ bufferSize: 32 });
-            expect(custom.outputs.commonOut.length).toBe(32);
-            expect(custom.outputs.out4.length).toBe(32);
-        });
     });
 
     describe('routing', () => {

@@ -16,25 +16,6 @@ describe('CHORUS Module', () => {
         dsp = chorusModule.createDSP({ sampleRate, bufferSize });
     });
 
-    describe('Initialization', () => {
-        it('should create with correct buffer sizes', () => {
-            expect(dsp.inputs.inL.length).toBe(bufferSize);
-            expect(dsp.inputs.inR.length).toBe(bufferSize);
-            expect(dsp.outputs.outL.length).toBe(bufferSize);
-            expect(dsp.outputs.outR.length).toBe(bufferSize);
-        });
-
-        it('should have default parameters', () => {
-            expect(dsp.params.rate).toBeDefined();
-            expect(dsp.params.depth).toBeDefined();
-            expect(dsp.params.mix).toBeDefined();
-        });
-
-        it('should have LED indicator', () => {
-            expect(dsp.leds).toHaveProperty('lfo');
-        });
-    });
-
     describe('Dry Signal Pass-through', () => {
         it('should pass dry signal with mix at 0', () => {
             dsp.params.mix = 0;

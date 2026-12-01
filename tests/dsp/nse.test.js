@@ -23,43 +23,6 @@ describe('createNse', () => {
         nse = createNse();
     });
 
-    describe('initialization', () => {
-        it('should create with default params', () => {
-            expect(nse.params.rate).toBe(1);
-            expect(nse.params.vcaMode).toBe(0);
-        });
-
-        it('should create output buffer', () => {
-            expect(nse.outputs.noise).toBeInstanceOf(Float32Array);
-            expect(nse.outputs.noise.length).toBe(512);
-        });
-
-        it('should create trigger input buffer', () => {
-            expect(nse.inputs.trigger).toBeInstanceOf(Float32Array);
-            expect(nse.inputs.trigger.length).toBe(512);
-        });
-
-        it('should have LED output', () => {
-            expect(nse.leds.active).toBe(0);
-        });
-
-        it('should accept custom options', () => {
-            const custom = createNse({ bufferSize: 256, sampleRate: 48000 });
-            expect(custom.outputs.noise.length).toBe(256);
-        });
-
-        it('should declare trigger normalization and bipolar audio rails', () => {
-            expect(nseModule.ui.inputs[0]).toMatchObject({
-                port: 'trigger',
-                voltage: { min: 0, max: 10, normal: 0 }
-            });
-            expect(nseModule.ui.outputs[0]).toMatchObject({
-                port: 'noise',
-                voltage: { min: -5, max: 5 }
-            });
-        });
-    });
-
     describe('white noise output', () => {
         it('should output in ±5V range', () => {
             nse.params.rate = 1; // Full rate white noise

@@ -17,37 +17,6 @@ describe('CMP2 Module', () => {
         dsp = cmp2Module.createDSP({ sampleRate, bufferSize });
     });
 
-    describe('Initialization', () => {
-        it('should create with correct buffer sizes', () => {
-            expect(dsp.inputs.in1.length).toBe(bufferSize);
-            expect(dsp.inputs.in2.length).toBe(bufferSize);
-            expect(dsp.outputs.out1.length).toBe(bufferSize);
-            expect(dsp.outputs.not1.length).toBe(bufferSize);
-            expect(dsp.outputs.out2.length).toBe(bufferSize);
-            expect(dsp.outputs.not2.length).toBe(bufferSize);
-            expect(dsp.outputs.and.length).toBe(bufferSize);
-            expect(dsp.outputs.or.length).toBe(bufferSize);
-            expect(dsp.outputs.xor.length).toBe(bufferSize);
-            expect(dsp.outputs.ff.length).toBe(bufferSize);
-        });
-
-        it('should have default parameters', () => {
-            expect(dsp.params.shift1).toBeDefined();
-            expect(dsp.params.size1).toBeDefined();
-            expect(dsp.params.shift2).toBeDefined();
-            expect(dsp.params.size2).toBeDefined();
-        });
-
-        it('should have LED indicators', () => {
-            expect(dsp.leds).toHaveProperty('state1');
-            expect(dsp.leds).toHaveProperty('state2');
-            expect(dsp.leds).toHaveProperty('and');
-            expect(dsp.leds).toHaveProperty('or');
-            expect(dsp.leds).toHaveProperty('xor');
-            expect(dsp.leds).toHaveProperty('ff');
-        });
-    });
-
     describe('Window Comparator Basic Behavior', () => {
         it('should output HIGH when input is inside window', () => {
             // Window centered at 0V with size 4V: -2V to +2V

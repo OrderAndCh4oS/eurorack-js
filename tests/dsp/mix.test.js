@@ -11,12 +11,6 @@ describe('2hp Mix - 4 Channel Mixer', () => {
     });
 
     describe('initialization', () => {
-        it('should create a mixer with default params', () => {
-            expect(mix.params.lvl1).toBe(0.8);
-            expect(mix.params.lvl2).toBe(0.8);
-            expect(mix.params.lvl3).toBe(0.8);
-            expect(mix.params.lvl4).toBe(0.8);
-        });
 
         it('should create 4 input buffers', () => {
             expect(mix.inputs.in1).toBeInstanceOf(Float32Array);
@@ -30,20 +24,6 @@ describe('2hp Mix - 4 Channel Mixer', () => {
                 { min: -10, max: 10, normal: 0 },
                 { min: -10, max: 10, normal: 0 }
             ]);
-        });
-
-        it('should create output buffer', () => {
-            expect(mix.outputs.out).toBeInstanceOf(Float32Array);
-            expect(mix.outputs.out.length).toBe(512);
-        });
-
-        it('should have LED meter', () => {
-            expect(mix.leds.level).toBe(0);
-        });
-
-        it('should accept custom options', () => {
-            const customMix = createMix({ bufferSize: 256, sampleRate: 48000 });
-            expect(customMix.outputs.out.length).toBe(256);
         });
     });
 

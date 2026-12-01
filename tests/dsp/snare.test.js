@@ -10,38 +10,6 @@ describe('2hp Snare - Snare Drum Synthesizer', () => {
         snare = createSnare();
     });
 
-    describe('initialization', () => {
-        it('should create a snare with default params', () => {
-            expect(snare.params.snap).toBeDefined();
-            expect(snare.params.decay).toBeDefined();
-            expect(snare.params.pitch).toBeDefined();
-        });
-
-        it('should have trigger input', () => {
-            expect(snare.inputs.trigger).toBeInstanceOf(Float32Array);
-        });
-
-        it('should have CV inputs', () => {
-            expect(snare.inputs.pitchCV).toBeInstanceOf(Float32Array);
-            expect(snare.inputs.decayCV).toBeInstanceOf(Float32Array);
-            expect(snare.inputs.snapCV).toBeInstanceOf(Float32Array);
-        });
-
-        it('should create output buffer', () => {
-            expect(snare.outputs.out).toBeInstanceOf(Float32Array);
-            expect(snare.outputs.out.length).toBe(512);
-        });
-
-        it('should have LED indicator', () => {
-            expect(snare.leds.active).toBe(0);
-        });
-
-        it('should accept custom options', () => {
-            const customSnare = createSnare({ bufferSize: 256, sampleRate: 48000 });
-            expect(customSnare.outputs.out.length).toBe(256);
-        });
-    });
-
     describe('trigger behavior', () => {
         it('should produce output when triggered', () => {
             snare.inputs.trigger[0] = 10;

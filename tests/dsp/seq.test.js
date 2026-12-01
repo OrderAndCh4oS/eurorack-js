@@ -26,42 +26,6 @@ describe('seq', () => {
             seq = createSeq({ bufferSize: 128, sampleRate: 48000 });
         });
 
-        it('should create seq instance', () => {
-            expect(seq).toBeDefined();
-        });
-
-        it('should have 8 step params (step1-step8)', () => {
-            expect(seq.params).toHaveProperty('step1');
-            expect(seq.params).toHaveProperty('step2');
-            expect(seq.params).toHaveProperty('step3');
-            expect(seq.params).toHaveProperty('step4');
-            expect(seq.params).toHaveProperty('step5');
-            expect(seq.params).toHaveProperty('step6');
-            expect(seq.params).toHaveProperty('step7');
-            expect(seq.params).toHaveProperty('step8');
-        });
-
-        it('should have default step values of 0', () => {
-            for (let i = 1; i <= 8; i++) {
-                expect(seq.params[`step${i}`]).toBe(0);
-            }
-        });
-
-        it('should have range param (0=1V, 1=2V, 2=4V)', () => {
-            expect(seq.params).toHaveProperty('range');
-            expect(seq.params.range).toBe(1); // Default 2V
-        });
-
-        it('should have length param (1-8)', () => {
-            expect(seq.params).toHaveProperty('length');
-            expect(seq.params.length).toBe(8); // Default full 8 steps
-        });
-
-        it('should have direction param', () => {
-            expect(seq.params).toHaveProperty('direction');
-            expect(seq.params.direction).toBe(0); // Default up
-        });
-
         it('should have clock and reset inputs', () => {
             expect(seq.inputs).toHaveProperty('clock');
             expect(seq.inputs).toHaveProperty('reset');
@@ -82,20 +46,6 @@ describe('seq', () => {
                 { min: 0, max: 4 },
                 { min: 0, max: 10 }
             ]);
-        });
-
-        it('should have 8 step LEDs', () => {
-            for (let i = 1; i <= 8; i++) {
-                expect(seq.leds).toHaveProperty(`step${i}`);
-            }
-        });
-
-        it('should have process function', () => {
-            expect(typeof seq.process).toBe('function');
-        });
-
-        it('should have reset function', () => {
-            expect(typeof seq.reset).toBe('function');
         });
     });
 

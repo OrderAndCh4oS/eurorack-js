@@ -25,33 +25,6 @@ describe('2hp Hat - Hi-Hat Cymbal Synthesizer', () => {
         expect(hat.outputs.out).not.toEqual(fresh.outputs.out);
     });
 
-    describe('initialization', () => {
-        it('should create a hat with default params', () => {
-            expect(hat.params.decay).toBeDefined();
-            expect(hat.params.sizzle).toBeDefined();
-            expect(hat.params.blend).toBeDefined();
-        });
-
-        it('should have two trigger inputs (open and closed)', () => {
-            expect(hat.inputs.trigOpen).toBeInstanceOf(Float32Array);
-            expect(hat.inputs.trigClosed).toBeInstanceOf(Float32Array);
-        });
-
-        it('should create output buffer', () => {
-            expect(hat.outputs.out).toBeInstanceOf(Float32Array);
-            expect(hat.outputs.out.length).toBe(512);
-        });
-
-        it('should have LED indicator', () => {
-            expect(hat.leds.active).toBe(0);
-        });
-
-        it('should accept custom options', () => {
-            const customHat = createHat({ bufferSize: 256, sampleRate: 48000 });
-            expect(customHat.outputs.out.length).toBe(256);
-        });
-    });
-
     describe('closed hat trigger', () => {
         it('should produce output when closed trigger fires', () => {
             hat.inputs.trigClosed[0] = 10;

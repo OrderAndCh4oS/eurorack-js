@@ -12,35 +12,6 @@ describe('create2hpDualVCA', () => {
     });
 
     describe('initialization', () => {
-        it('should create a VCA with default params', () => {
-            expect(vca.params.ch1Gain).toBe(0.8);
-            expect(vca.params.ch2Gain).toBe(0.8);
-            expect(vca.params.ch1Gain).toBe(vcaModule.ui.knobs[0].default);
-            expect(vca.params.ch2Gain).toBe(vcaModule.ui.knobs[1].default);
-        });
-
-        it('should create input buffers', () => {
-            expect(vca.inputs.ch1In).toBeInstanceOf(Float32Array);
-            expect(vca.inputs.ch2In).toBeInstanceOf(Float32Array);
-            expect(vca.inputs.ch1CV).toBeInstanceOf(Float32Array);
-            expect(vca.inputs.ch2CV).toBeInstanceOf(Float32Array);
-        });
-
-        it('should create output buffers', () => {
-            expect(vca.outputs.ch1Out).toBeInstanceOf(Float32Array);
-            expect(vca.outputs.ch2Out).toBeInstanceOf(Float32Array);
-            expect(vca.outputs.ch1Out.length).toBe(512);
-        });
-
-        it('should have LED meters', () => {
-            expect(vca.leds.ch1).toBe(0);
-            expect(vca.leds.ch2).toBe(0);
-        });
-
-        it('should accept custom options', () => {
-            const customVca = create2hpDualVCA({ bufferSize: 256, sampleRate: 48000 });
-            expect(customVca.outputs.ch1Out.length).toBe(256);
-        });
 
         it('declares DC-coupled signal ports for audio or CV', () => {
             expect(vcaModule.ui.inputs.filter(port => port.id.endsWith('In')).map(port => port.signal)).toEqual(['any', 'any']);

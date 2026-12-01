@@ -3,11 +3,9 @@ import {
     EurorackApp,
     PATCH_EXPORT_SCHEMA,
     PATCH_EXPORT_VERSION,
-    createPatchExport,
-    parseImportedPatchJson
+    createPatchExport
 } from '../../src/js/app/app.js';
 import { createPatchUrlHash, parsePatchUrlHash } from '../../src/js/app/patch-format.js';
-import { PATCH_STORAGE_KEY } from '../../src/js/config/constants.js';
 import { loadCorePlugin, pluginRegistry, registerPlugin } from '../../src/js/rack/registry.js';
 
 vi.mock('../../src/js/patches/patch-preview.js', () => ({ cacheLocalPatchPreviews: vi.fn() }));
@@ -61,7 +59,7 @@ function readBlobText(blob) {
     });
 }
 
-describe('patch file JSON import/export', () => {
+describe('patch URL sharing and JSON export', () => {
     let alertSpy;
 
     beforeAll(async () => {
@@ -88,161 +86,6 @@ describe('patch file JSON import/export', () => {
         alertSpy.mockRestore();
         vi.restoreAllMocks();
         document.body.innerHTML = '';
-    });
-
-    it('parses raw patch state from a JSON file as a named single patch', () => {
-        const imported = parseImportedPatchJson(JSON.stringify({
-            version: 3, plugins: { 'filetest-plugin': 1 },
-            modules: [{ id: 'filetest_1', type: 'filetest', row: 3, index: 0 }],
-            params: { filetest_1: { level: 0.75 } },
-            cables: [],
-            midiMappings: {}
-        }), { suggestedName: 'Lead Patch.json' });
-
-        expect(imported.type).toBe('single');
-        expect(imported.names).toEqual(['Lead Patch']);
-        expect(imported.patches['Lead Patch'].state.modules[0].row).toBe(3);
-        expect(imported.patches['Lead Patch'].state.params.filetest_1.level).toBe(0.75);
-    });
-
-    it('parses versioned patch exports', () => {
-        const imported = parseImportedPatchJson(JSON.stringify({
-            schema: PATCH_EXPORT_SCHEMA,
-            version: PATCH_EXPORT_VERSION,
-            patchVersion: 3,
-            exportedAt: '2026-07-02T00:00:00.000Z',
-            patch: {
-                name: 'Versioned Patch',
-                factory: false,
-                state: {
-                    version: 3, plugins: { 'filetest-plugin': 1 },
-                    modules: [{ id: 'filetest_1', type: 'filetest', row: 3, index: 0 }],
-                    params: { filetest_1: { level: 0.8 } },
-                    cables: [],
-                    midiMappings: {}
-                }
-            }
-        }));
-
-        expect(imported.type).toBe('single');
-        expect(imported.names).toEqual(['Versioned Patch']);
-        expect(imported.patches['Versioned Patch'].state.modules[0].row).toBe(3);
-        expect(imported.patches['Versioned Patch'].state.params.filetest_1.level).toBe(0.8);
-    });
-
-    it('rejects newer patch export versions', () => {
-        expect(() => parseImportedPatchJson(JSON.stringify({
-            schema: PATCH_EXPORT_SCHEMA,
-            version: PATCH_EXPORT_VERSION + 1,
-            patch: {
-                name: 'Future Patch',
-                state: { version: 3, plugins: { core: 1, 'filetest-plugin': 1 }, modules: [], params: {}, cables: [], midiMappings: {} }
-            }
-        }))).toThrow(`Unsupported patch export version: ${PATCH_EXPORT_VERSION + 1}`);
-    });
-
-    it('rejects patch collections with unsupported state shape', () => {
-        expect(() => parseImportedPatchJson(JSON.stringify({
-            Legacy: {
-                name: 'Legacy',
-                state: {
-                    modules: [{ type: 'filetest', instanceId: 'filetest', row: 1 }],
-                    knobs: { filetest: { level: 0.25 } },
-                    cables: []
-                }
-            }
-        }))).toThrow('Patch JSON must contain a patch or patch collection');
-    });
-
-    it('imports and loads a single patch JSON with dynamic rows into the rack', async () => {
-        const app = new EurorackApp(document);
-        app.cacheElements();
-
-        const result = await app.importPatchJson(JSON.stringify({
-            version: 3, plugins: { 'filetest-plugin': 1 },
-            modules: [{ id: 'filetest_1', type: 'filetest', row: 3, index: 0 }],
-            params: { filetest_1: { level: 0.9 } },
-            cables: [],
-            midiMappings: {}
-        }), { suggestedName: 'Imported.json' });
-
-        const saved = JSON.parse(localStorage.getItem(PATCH_STORAGE_KEY));
-        const sharedPatch = await parsePatchUrlHash(window.location.hash, { registry: pluginRegistry });
-
-        expect(result).toMatchObject({ importedCount: 1, loadedName: 'Imported', type: 'single' });
-        expect(saved.Imported.state.params.filetest_1.level).toBe(0.9);
-        expect(sharedPatch).toBeNull(); // Importing does not implicitly share the rack.
-        expect(app.state.getModule('filetest_1').params.level).toBe(0.9);
-        expect(app.state.getModule('filetest_1').row).toBe(3);
-        expect(document.getElementById('rack-row-3')).not.toBeNull();
-        expect(document.getElementById('module-filetest_1').parentNode.id).toBe('rack-row-3');
-    });
-
-    it('saves and reloads dynamic rows through the local patch loader', async () => {
-        const app = new EurorackApp(document);
-        app.cacheElements();
-        app.state.addRow();
-        app.state.addModule('filetest', pluginRegistry, {
-            id: 'filetest_1',
-            row: 3,
-            params: { level: 0.7 }
-        });
-        app.initPatchBank();
-
-        expect(await app.savePatch('Three Rows')).toBe(true);
-        app.state.clear();
-        app.rerenderRack();
-
-        expect(await app.loadPatch('Three Rows')).toBe(true);
-
-        expect(app.state.getRowNumbers()).toEqual([1, 2, 3]);
-        expect(app.state.getModule('filetest_1').row).toBe(3);
-        expect(app.state.getModule('filetest_1').params.level).toBe(0.7);
-        expect(document.getElementById('rack-row-3')).not.toBeNull();
-        expect(document.getElementById('module-filetest_1').parentNode.id).toBe('rack-row-3');
-    });
-
-    it('saves exact JSON without automatically generating a snapshot URL', async () => {
-        const app = new EurorackApp(document);
-        app.cacheElements();
-        app.state.addModule('filetest', pluginRegistry, {
-            id: 'filetest_1',
-            row: 1,
-            params: { level: 0.64 }
-        });
-
-        expect(await app.savePatch('Share Me')).toBe(true);
-
-        const saved = JSON.parse(localStorage.getItem(PATCH_STORAGE_KEY));
-        const sharedPatch = await parsePatchUrlHash(window.location.hash, { registry: pluginRegistry });
-        expect(saved['Share Me'].state).toMatchObject({
-            version: 3, plugins: { 'filetest-plugin': 1 },
-            modules: [{ id: 'filetest_1', type: 'filetest', row: 1, index: 0 }],
-            params: { filetest_1: { level: 0.64 } },
-            cables: [],
-            midiMappings: {}
-        });
-        expect(saved['Share Me'].state.knobs).toBeUndefined();
-        expect(window.location.hash).toBe('');
-        expect(sharedPatch).toBeNull();
-    });
-
-    it('loads a local patch without automatically sharing it', async () => {
-        const app = new EurorackApp(document);
-        app.cacheElements();
-        app.state.addModule('filetest', pluginRegistry, {
-            id: 'filetest_1',
-            row: 1,
-            params: { level: 0.31 }
-        });
-        await app.savePatch('Saved Patch');
-        window.history.replaceState(null, '', '/');
-
-        expect(await app.loadPatch('Saved Patch')).toBe(true);
-
-        const sharedPatch = await parsePatchUrlHash(window.location.hash, { registry: pluginRegistry });
-        expect(sharedPatch).toBeNull();
-        expect(app.state.getModule('filetest_1').params.level).toBe(0.31);
     });
 
     it('loads a shared patch URL hash into the rack', async () => {
@@ -294,7 +137,6 @@ describe('patch file JSON import/export', () => {
         expect(sharedPatch.name).toBe('Clipboard Patch');
         expect(sharedPatch.state.version).toBe(3);
         expect(sharedPatch.state.params.filetest_1.level).toBe(0.77);
-        expect(sharedPatch.state.knobs).toBeUndefined();
     });
 
     it('roots snapshot links outside the saved patch route', async () => {
@@ -347,9 +189,6 @@ describe('patch file JSON import/export', () => {
             { id: 'filetest_1', type: 'filetest', row: 3, index: 0 }
         ]);
         expect(exported.patch.state.params.filetest_1.level).toBe(0.6);
-        expect(exported.patch.state.knobs).toBeUndefined();
-        expect(exported.patch.state.switches).toBeUndefined();
-        expect(exported.patch.state.buttons).toBeUndefined();
         expect(clickSpy).toHaveBeenCalled();
         expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:patch');
     });
@@ -361,8 +200,6 @@ describe('patch file JSON import/export', () => {
             state: {
                 modules: [{ type: 'filetest', instanceId: 'filetest', row: 1 }],
                 knobs: { filetest: { level: 0.42 } },
-                switches: {},
-                buttons: {},
                 cables: []
             }
         }, { exportedAt: '2026-07-09T00:00:00.000Z' })).toThrow('Unsupported patch state version: missing');

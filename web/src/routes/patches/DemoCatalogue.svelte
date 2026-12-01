@@ -1,5 +1,10 @@
+<script module>
+    import { CATEGORY_LABELS, CATEGORY_ORDER } from '../../../../src/js/rack/module-categories.js';
+    import demos from '../../../.generated/demo-catalogue.json';
+    const families = CATEGORY_ORDER.filter(category => demos.some(demo => demo.guide && demo.category === category));
+</script>
+
 <script>
-    import { CATEGORY_LABELS } from '../../../../src/js/rack/module-categories.js';
     let { state, page, previous, next, status = 200 } = $props();
     const playable = name => '/?' + new URLSearchParams({ test: name }).toString();
 </script>
@@ -7,14 +12,19 @@
 <header class="patch-library-header">
     <div>
         <h1>Module demos</h1>
-        <p class="patch-library-intro">Open a demo in the rack or <a href="/docs/modules">browse the module guides</a>.</p>
+        <p class="patch-library-intro">Explore the <a href="/docs/modules">built-in modules</a> with a listening guide, a panel reference and a patch you can play.</p>
     </div>
     <form action="/patches" class="patch-library-controls" role="search">
         <input type="hidden" name="view" value="tests" />
-        {#if state.category}<input type="hidden" name="category" value={state.category} />{/if}
         <div class="patch-library-search">
             <input type="search" name="q" aria-label="Search module demos" placeholder="Search module demos" value={state.query} maxlength="100" />
             <button type="submit">Search</button>
+        </div>
+        <div class="patch-library-filters">
+            <label>Module family<select name="category" value={state.category || ''}>
+                <option value="">All families</option>
+                {#each families as family}<option value={family}>{CATEGORY_LABELS[family]}</option>{/each}
+            </select></label>
         </div>
     </form>
 </header>

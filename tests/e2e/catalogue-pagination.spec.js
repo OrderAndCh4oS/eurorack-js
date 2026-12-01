@@ -9,6 +9,25 @@ const patchId = '01K00000000000000000000000';
 const nextPatchId = '01K00000000000000000000002';
 const publicRecord = (name, id = patchId) => ({ id, name, description: '', authorName: 'Test maker', visibility: 'public', moduleCount: 1, revision: 1, canEdit: false, likeCount: 10, likedByMe: false, provenance: {}, images: null });
 
+test('the initial public filters submit a usable search before JavaScript starts', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+    try {
+        const page = await context.newPage();
+        await page.goto('/patches');
+        await page.getByRole('searchbox').fill('drum');
+        await page.getByRole('combobox', { name: 'Sort by' }).selectOption('popular');
+        await page.getByRole('button', { name: 'Search', exact: true }).click();
+        const period = page.getByRole('combobox', { name: 'Time period' });
+        await expect(period).toHaveValue('all');
+        await period.selectOption('month');
+        await page.getByRole('button', { name: 'Search', exact: true }).click();
+        await expect(period).toHaveValue('month');
+        expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ q: 'drum', sort: 'popular', period: 'month' });
+    } finally {
+        await context.close();
+    }
+});
+
 test('the server-rendered public catalogue warms its first row and reuses a focused card when opened', async ({ page, request, baseURL }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const headers = { origin: baseURL, cookie: 'eurorack-test-user=alice' };

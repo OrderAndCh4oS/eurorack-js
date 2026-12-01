@@ -29,7 +29,7 @@ body {
 body #toolbar, body.skin-factory #toolbar { top: var(--library-toolbar); height: var(--library-toolbar); }
 body.patch-library-open #toolbar { display: none; }
 body .app-container, body.skin-factory .app-container { margin-top: calc(var(--library-toolbar) * 2); height: calc(100vh - var(--library-toolbar) * 2); }
-.patch-library { position: fixed; inset: var(--library-toolbar) 0 0; overflow-y: auto; z-index: 100; padding: 0 24px 40px; }
+.patch-library { position: fixed; inset: var(--library-toolbar) 0 0; overflow-y: auto; scrollbar-gutter: stable; z-index: 100; padding: 0 24px 40px; }
 .patch-library-header { display: flex; align-items: end; justify-content: space-between; gap: 18px; padding: 26px 0 22px; border-bottom: 3px solid var(--library-line); }
 .patch-library :is(h1, h2, h3) { font-family: var(--site-heading-font, 'Space Grotesk', Arial, sans-serif); font-weight: 700; font-synthesis: none; letter-spacing: 0; }
 .patch-library h1 { font-size: clamp(25px, 4vw, 42px); line-height: 1; text-transform: uppercase; }
@@ -59,6 +59,22 @@ body .app-container, body.skin-factory .app-container { margin-top: calc(var(--l
 .patch-entry-actions { display: flex; flex-wrap: wrap; border-top: 1px solid var(--library-line); }
 .patch-entry-actions button, .patch-entry-actions a.patch-button { flex: 1 0 auto; border: 0; border-right: 1px solid var(--library-line); border-bottom: 1px solid var(--library-line); padding: 10px; font-size: 11px; }
 .patch-entry-actions button[aria-pressed="true"] { background: var(--library-accent); color: var(--factory-action-ink, #111); }
+/* Native links and live actions share one desktop strip, even for patch owners. */
+.patch-entry[data-patch-visibility="public"] .patch-entry-actions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(42px, auto);
+}
+.patch-entry[data-patch-visibility="public"] .patch-entry-actions:where(:has(> :nth-child(5))) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.patch-entry[data-patch-visibility="public"] .patch-entry-actions > * {
+    min-width: 0; padding: 4px; line-height: 1.25; overflow-wrap: anywhere;
+}
+.patch-entry-actions .patch-native-details { grid-column: span 2; }
+.patch-entry-actions .patch-button, .patch-public-score { display: grid; place-items: center; text-align: center; }
+.patch-entry-actions .patch-public-score {
+    border-bottom: 1px solid var(--library-line);
+    font-size: 11px;
+}
 .patch-empty { padding: 28px 16px; border: 2px solid var(--library-line); border-top: 0; }
 .patch-pagination { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; }
 .patch-pagination a.patch-button { min-width: 100px; min-height: 38px; text-align: center; }
@@ -123,3 +139,8 @@ body .app-footer .footer-legal-row a, body.skin-factory .app-footer .footer-lega
     .patch-library-search input, .patch-library-filters select, .patch-dialog input, .patch-dialog select, .patch-dialog textarea { font-size: 16px; }
 }
 @media (max-width: 360px) { .patch-library-filters { flex-direction: column; } }
+@media (max-width: 760px), (pointer: coarse) {
+    .patch-entry[data-patch-visibility="public"] .patch-entry-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(32px, auto); }
+    .patch-entry-actions .patch-native-details { grid-column: auto; }
+    .patch-entry[data-patch-visibility="public"] .patch-entry-actions > :is([aria-pressed], .patch-public-score) { grid-column: 1 / -1; }
+}

@@ -5,7 +5,7 @@ import { renderMeasurement } from '../../src/js/ui/measurement-report.js';
 import { initRackAnalysis } from '../../src/js/ui/rack-analysis.js';
 import { renderModule, syncParamToModuleUI } from '../../src/js/ui/renderer.js';
 import { createActionButton, createButtonBank } from '../../src/js/ui/toolkit/components.js';
-import { DRAFT_KEY, PatchLibrary } from '../../src/js/ui/patch-library.js';
+import { DRAFT_KEY, PatchLibrary } from '../../src/js/patch-library/index.js';
 
 afterEach(() => {
     vi.restoreAllMocks();

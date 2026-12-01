@@ -285,7 +285,7 @@ Modules marked `role: 'audio-output'` are worklet sinks. The processor routes th
 | `src/js/rack/module-manifest.js` | Lazy core imports, category taxonomy, and deterministic module order |
 | `src/js/rack/core-definitions.js` | Static core imports used by the AudioWorklet bundle |
 | `src/js/audio/worklet-engine.js` | Main-thread AudioWorklet node and message controller |
-| `src/js/audio/worklet/processor.js` | Production DSP loop, output summing, telemetry, MIDI, and module events |
+| `src/js/audio/worklet/` | Production DSP processor (`processor.js`), MIDI service (`midi-service.js`), telemetry/profiling (`telemetry.js`), and plugin registry |
 | `src/js/audio/graph.js` | Compiled routing, dependency order, input normals, and feedback delays |
 | `src/js/modules/{moduleId}/index.js` | Self-contained module DSP, UI contract, renderer, and optional telemetry/hooks |
 | `src/js/ui/renderer.js` | Declarative and custom module DOM rendering |

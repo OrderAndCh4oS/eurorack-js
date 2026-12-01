@@ -54,7 +54,7 @@ async function checkGeometry(browser, baseURL, width, records, signedIn) {
             height: button.clientHeight, contentHeight: button.scrollHeight
         })));
         expect(buttons.every(b => b.width >= b.contentWidth && b.height >= b.contentHeight)).toBe(true);
-        if (width > 760) expect(new Set(buttons.map(button => button.top)).size).toBe(1);
+        if (width > 760) expect(new Set(buttons.map(button => button.top)).size).toBe(2);
         expect(interactive).toEqual(before);
         expect(decoded).toEqual(interactive);
     } finally {

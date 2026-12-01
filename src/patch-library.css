@@ -59,17 +59,21 @@ body .app-container, body.skin-factory .app-container { margin-top: calc(var(--l
 .patch-entry-actions { display: flex; flex-wrap: wrap; border-top: 1px solid var(--library-line); }
 .patch-entry-actions button, .patch-entry-actions a.patch-button { flex: 1 0 auto; border: 0; border-right: 1px solid var(--library-line); border-bottom: 1px solid var(--library-line); padding: 10px; font-size: 11px; }
 .patch-entry-actions button[aria-pressed="true"] { background: var(--library-accent); color: var(--factory-action-ink, #111); }
-/* Native links and live actions share one desktop strip, even for patch owners. */
+/* Native links, guest actions, and owner actions all share a two-row desktop strip. */
 .patch-entry[data-patch-visibility="public"] .patch-entry-actions {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-rows: minmax(42px, auto);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(38px, auto);
 }
-.patch-entry[data-patch-visibility="public"] .patch-entry-actions:where(:has(> :nth-child(5))) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.patch-entry[data-patch-visibility="public"] .patch-entry-actions:where(:has(> :nth-child(5))) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .patch-entry[data-patch-visibility="public"] .patch-entry-actions > * {
-    min-width: 0; padding: 4px; line-height: 1.25; overflow-wrap: anywhere;
+    min-width: 0; padding: 8px 6px; line-height: 1.25; overflow-wrap: anywhere;
 }
-.patch-entry-actions .patch-native-details { grid-column: span 2; }
+.patch-entry[data-patch-visibility="public"] .patch-entry-actions > .patch-public-score {
+    grid-column: 1 / -1;
+}
 .patch-entry-actions .patch-button, .patch-public-score { display: grid; place-items: center; text-align: center; }
 .patch-entry-actions .patch-public-score {
     border-bottom: 1px solid var(--library-line);
@@ -141,6 +145,5 @@ body .app-footer .footer-legal-row a, body.skin-factory .app-footer .footer-lega
 @media (max-width: 360px) { .patch-library-filters { flex-direction: column; } }
 @media (max-width: 760px), (pointer: coarse) {
     .patch-entry[data-patch-visibility="public"] .patch-entry-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(32px, auto); }
-    .patch-entry-actions .patch-native-details { grid-column: auto; }
     .patch-entry[data-patch-visibility="public"] .patch-entry-actions > :is([aria-pressed], .patch-public-score) { grid-column: 1 / -1; }
 }

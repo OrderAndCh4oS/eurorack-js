@@ -210,12 +210,33 @@ export async function renderIntroduction(root, socialCard) {
     return html;
 }
 
+async function prepareLegalPages(root, generated) {
+    const policies = [
+        { slug: 'privacy-policy', eyebrow: 'Your account. Your patches.', updated: '20 November 2026',
+            description: 'How Eurorack JS handles Google and email sign-in, private and public patches, rack images, cookies and analytics.' },
+        { slug: 'terms-of-service', eyebrow: 'Play. Save. Share with credit.', updated: '20 November 2026',
+            description: 'Terms for using Eurorack JS, saving patches, public sharing and creator attribution.' }
+    ];
+    const pages = {};
+    for (const { slug, ...metadata } of policies) {
+        const source = 'docs/legal/' + slug + '.md';
+        const markdown = await readFile(join(root, source), 'utf8');
+        pages[slug] = {
+            ...metadata, path: '/' + slug, canonical: ORIGIN + '/' + slug,
+            ...renderMarkdown(markdown, source, { extractHeader: true })
+        };
+    }
+    const sidebar = Object.values(pages).map(({ path, title }) => ({ path, navTitle: title, group: 'Legal' }));
+    await writeFile(join(generated, 'legal.json'), JSON.stringify({ pages, sidebar, navigation: renderSiteNavigation('') }));
+}
+
 // Prepare repo-owned Markdown and preview assets once. SvelteKit prerenders the
 // public routes from these private build inputs without importing DSP or sharp.
 export async function prepareDocs({ root, out, generated }) {
     const socialCards = await readSocialCards(root);
     const directory = join(generated, 'docs');
     await mkdir(join(directory, 'guides'), { recursive: true });
+    await prepareLegalPages(root, generated);
     for (const page of [...DOCS_PAGES, ...MODULE_GUIDES]) {
         const markdown = await readFile(join(root, page.source), 'utf8');
         const socialCard = page.patch ? await writeModuleSocialCard(page, root, out) : socialCards[page.path];

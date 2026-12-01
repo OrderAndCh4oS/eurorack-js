@@ -30,6 +30,8 @@ test('New patch offers the discard dialog from My patches and clears the playing
     const catalogue = page.url();
     await newPatch(page).click();
     const dialog = page.getByRole('dialog', { name: 'Start a new patch?' });
+    await expect(dialog.getByRole('heading')).toHaveCSS('font-family', /^"Space Grotesk"/);
+    await expect(dialog.getByRole('heading')).toHaveCSS('font-weight', '700');
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(page).toHaveURL(catalogue);
     expect(await rack(page)).toEqual(original);

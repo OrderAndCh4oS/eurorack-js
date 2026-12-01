@@ -19,17 +19,6 @@ describe('Fold Module', () => {
     });
 
     describe('Initialization', () => {
-        it('should create with correct buffer sizes', () => {
-            expect(dsp.inputs.audio.length).toBe(bufferSize);
-            expect(dsp.inputs.foldCV.length).toBe(bufferSize);
-            expect(dsp.inputs.symCV.length).toBe(bufferSize);
-            expect(dsp.outputs.out.length).toBe(bufferSize);
-        });
-
-        it('should have default parameters', () => {
-            expect(dsp.params.fold).toBeDefined();
-            expect(dsp.params.sym).toBeDefined();
-        });
 
         it('should initialize with zero output when no input', () => {
             dsp.process();

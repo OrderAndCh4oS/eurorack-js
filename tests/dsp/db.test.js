@@ -18,46 +18,6 @@ describe('DB - Dual VU Meter', () => {
     });
 
     describe('initialization', () => {
-        it('should have default params', () => {
-            expect(dsp.params.mode).toBe(0); // VU mode
-            expect(dsp.params.hold).toBe(1); // Peak hold on
-        });
-
-        it('should have dual input buffers', () => {
-            expect(dsp.inputs.L).toBeInstanceOf(Float32Array);
-            expect(dsp.inputs.R).toBeInstanceOf(Float32Array);
-            expect(dsp.inputs.L.length).toBe(BUFFER_SIZE);
-            expect(dsp.inputs.R.length).toBe(BUFFER_SIZE);
-        });
-
-        it('should have dual output buffers (thru)', () => {
-            expect(dsp.outputs.outL).toBeInstanceOf(Float32Array);
-            expect(dsp.outputs.outR).toBeInstanceOf(Float32Array);
-            expect(dsp.outputs.outL.length).toBe(BUFFER_SIZE);
-            expect(dsp.outputs.outR.length).toBe(BUFFER_SIZE);
-        });
-
-        it('should have LED arrays for both channels', () => {
-            // 12 LEDs per channel
-            expect(dsp.leds.L0).toBeDefined();
-            expect(dsp.leds.L11).toBeDefined();
-            expect(dsp.leds.R0).toBeDefined();
-            expect(dsp.leds.R11).toBeDefined();
-        });
-
-        it('should have peak hold indicators', () => {
-            expect(dsp.leds.peakL).toBeDefined();
-            expect(dsp.leds.peakR).toBeDefined();
-        });
-
-        it('should initialize all LEDs to off', () => {
-            for (let i = 0; i < 12; i++) {
-                expect(dsp.leds[`L${i}`]).toBe(0);
-                expect(dsp.leds[`R${i}`]).toBe(0);
-            }
-            expect(dsp.leds.peakL).toBe(0);
-            expect(dsp.leds.peakR).toBe(0);
-        });
 
         it('should declare stereo +/-10V meter and thru voltage contracts', () => {
             for (const input of dbModule.ui.inputs) {

@@ -8,7 +8,7 @@ const documents = new Map([
     ...manifest.families.flatMap(family => family.guides.map(guide => [guide.path, 'guides/' + guide.id]))
 ]);
 const prefix = '../../../.generated/docs/';
-const files = import.meta.glob('../../../.generated/docs/**/*.json', { import: 'default' });
+const files = import.meta.glob(['../../../.generated/docs/**/*.json', '!../../../.generated/docs/manifest.json'], { import: 'default' });
 
 export { manifest };
 

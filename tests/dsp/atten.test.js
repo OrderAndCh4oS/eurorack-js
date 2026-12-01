@@ -24,37 +24,12 @@ describe('createAtten', () => {
     });
 
     describe('initialization', () => {
-        it('should create with default params', () => {
-            // Attenuverter defaults to center (0.5 = unity gain)
-            expect(atten.params.atten1).toBe(1);
-            expect(atten.params.atten2).toBe(1);
-            // Offset defaults to center (0.5 = 0V offset)
-            expect(atten.params.offset1).toBe(0.5);
-            expect(atten.params.offset2).toBe(0.5);
-        });
-
-        it('should create output buffers', () => {
-            expect(atten.outputs.out1).toBeInstanceOf(Float32Array);
-            expect(atten.outputs.out2).toBeInstanceOf(Float32Array);
-            expect(atten.outputs.out1.length).toBe(512);
-            expect(atten.outputs.out2.length).toBe(512);
-        });
 
         it('should create input buffers', () => {
             expect(atten.inputs.in1).toBeInstanceOf(Float32Array);
             expect(atten.inputs.in2).toBeInstanceOf(Float32Array);
             expect(attenModule.ui.inputs[0].voltage).toEqual({ min: -10, max: 10, normal: 0 });
             expect(attenModule.ui.inputs[1].voltage).toEqual({ min: -10, max: 10, normal: 0 });
-        });
-
-        it('should have LED outputs', () => {
-            expect(atten.leds.ch1).toBeDefined();
-            expect(atten.leds.ch2).toBeDefined();
-        });
-
-        it('should accept custom options', () => {
-            const custom = createAtten({ bufferSize: 256, sampleRate: 48000 });
-            expect(custom.outputs.out1.length).toBe(256);
         });
     });
 

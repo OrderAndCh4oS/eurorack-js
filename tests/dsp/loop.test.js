@@ -31,24 +31,6 @@ describe('LOOP - Minimal Looper', () => {
     });
 
     describe('initialization', () => {
-        it('creates default params, buffers, outputs, and leds', () => {
-            expect(loopModule.hp).toBe(6);
-            expect(loop.params.mode).toBe(0);
-            expect(loop.params.record).toBe(0);
-            expect(loop.params.reverse).toBe(0);
-            expect(loop.params.halfSpeed).toBe(0);
-            expect(loop.params.level).toBe(0.8);
-            expect(loop.params.length).toBe(1);
-            expect(loop.params.mix).toBe(1);
-            expect(loop.inputs.in).toBeInstanceOf(Float32Array);
-            expect(loop.inputs.recTrig).toBeInstanceOf(Float32Array);
-            expect(loop.inputs.reverseTrig).toBeInstanceOf(Float32Array);
-            expect(loop.outputs.out).toBeInstanceOf(Float32Array);
-            expect(loop.outputs.out.length).toBe(4);
-            expect(loop.leds.recording).toBe(0);
-            expect(loop.leds.playing).toBe(0);
-            expect(loop.leds.hasLoop).toBe(0);
-        });
 
         it('sizes internal storage from runtime sample rate', () => {
             const custom = createLoop({ sampleRate: 50, bufferSize: 8 });

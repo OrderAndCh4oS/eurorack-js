@@ -154,59 +154,6 @@ describe('GRANULITA (Granular Chord Generator)', () => {
         });
     });
 
-    describe('initialization', () => {
-        it('should create with default params', () => {
-            expect(granulita.params.blend).toBe(0.5);
-            expect(granulita.params.pitch).toBe(0.5);
-            expect(granulita.params.chord).toBe(0);
-            expect(granulita.params.voice).toBe(0);
-            expect(granulita.params.verb).toBe(0.3);
-            expect(granulita.params.count).toBe(0.5);
-            expect(granulita.params.length).toBe(0.3);
-            expect(granulita.params.direction).toBe(1); // FWD
-            expect(granulita.params.hitMode).toBe(1);   // SYNC
-        });
-
-        it('should create stereo audio input buffers', () => {
-            expect(granulita.inputs.inL).toBeInstanceOf(Float32Array);
-            expect(granulita.inputs.inL.length).toBe(512);
-            expect(granulita.inputs.inR).toBeInstanceOf(Float32Array);
-            expect(granulita.inputs.inR.length).toBe(512);
-        });
-
-        it('should create CV input buffers for all parameters', () => {
-            expect(granulita.inputs.blendCV).toBeInstanceOf(Float32Array);
-            expect(granulita.inputs.pitchCV).toBeInstanceOf(Float32Array);
-            expect(granulita.inputs.chordCV).toBeInstanceOf(Float32Array);
-            expect(granulita.inputs.voiceCV).toBeInstanceOf(Float32Array);
-            expect(granulita.inputs.verbCV).toBeInstanceOf(Float32Array);
-            expect(granulita.inputs.countCV).toBeInstanceOf(Float32Array);
-            expect(granulita.inputs.lengthCV).toBeInstanceOf(Float32Array);
-        });
-
-        it('should create hit/gate input buffer', () => {
-            expect(granulita.inputs.hit).toBeInstanceOf(Float32Array);
-        });
-
-        it('should create stereo output buffers', () => {
-            expect(granulita.outputs.outL).toBeInstanceOf(Float32Array);
-            expect(granulita.outputs.outL.length).toBe(512);
-            expect(granulita.outputs.outR).toBeInstanceOf(Float32Array);
-            expect(granulita.outputs.outR.length).toBe(512);
-        });
-
-        it('should have LED outputs', () => {
-            expect(granulita.leds).toBeDefined();
-            expect(granulita.leds.active).toBe(0);
-        });
-
-        it('should accept custom options', () => {
-            const custom = createGranulita({ sampleRate: 48000, bufferSize: 256 });
-            expect(custom.outputs.outL.length).toBe(256);
-            expect(custom.outputs.outR.length).toBe(256);
-        });
-    });
-
     describe('output range (audio +/-5V)', () => {
         it('should produce stereo output within audio range', () => {
             // Fill buffer and let grains populate

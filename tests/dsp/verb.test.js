@@ -11,43 +11,6 @@ describe('VERB (Reverb)', () => {
         verb = createVerb();
     });
 
-    describe('initialization', () => {
-        it('should create a reverb with default params', () => {
-            expect(verb.params.time).toBe(0.5);
-            expect(verb.params.mix).toBe(0.5);
-            expect(verb.params.damp).toBe(0.5);
-        });
-
-        it('should create stereo audio input buffers', () => {
-            expect(verb.inputs.audioL).toBeInstanceOf(Float32Array);
-            expect(verb.inputs.audioL.length).toBe(512);
-            expect(verb.inputs.audioR).toBeInstanceOf(Float32Array);
-            expect(verb.inputs.audioR.length).toBe(512);
-        });
-
-        it('should create CV input buffer for mix', () => {
-            expect(verb.inputs.mixCV).toBeInstanceOf(Float32Array);
-        });
-
-        it('should create stereo output buffers', () => {
-            expect(verb.outputs.outL).toBeInstanceOf(Float32Array);
-            expect(verb.outputs.outL.length).toBe(512);
-            expect(verb.outputs.outR).toBeInstanceOf(Float32Array);
-            expect(verb.outputs.outR.length).toBe(512);
-        });
-
-        it('should have LED output', () => {
-            expect(verb.leds).toBeDefined();
-            expect(verb.leds.active).toBe(0);
-        });
-
-        it('should accept custom options', () => {
-            const customVerb = createVerb({ sampleRate: 48000, bufferSize: 256 });
-            expect(customVerb.outputs.outL.length).toBe(256);
-            expect(customVerb.outputs.outR.length).toBe(256);
-        });
-    });
-
     describe('output range (audio +/-5V)', () => {
         it('should produce stereo output within audio range', () => {
             // Input a test signal

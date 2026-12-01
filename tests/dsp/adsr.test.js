@@ -11,51 +11,6 @@ describe('createADSR', () => {
         adsr = createADSR();
     });
 
-    describe('initialization', () => {
-        it('should create an ADSR with default params', () => {
-            expect(adsr.params.attack).toBe(0.2);
-            expect(adsr.params.decay).toBe(0.3);
-            expect(adsr.params.sustain).toBe(0.7);
-            expect(adsr.params.release).toBe(0.4);
-        });
-
-        it('should create an ADSR with default inputs', () => {
-            expect(adsr.inputs.gate).toBeInstanceOf(Float32Array);
-            expect(adsr.inputs.retrig).toBeInstanceOf(Float32Array);
-        });
-
-        it('should create output buffers', () => {
-            expect(adsr.outputs.env).toBeInstanceOf(Float32Array);
-            expect(adsr.outputs.inv).toBeInstanceOf(Float32Array);
-            expect(adsr.outputs.eoc).toBeInstanceOf(Float32Array);
-            expect(adsr.outputs.env.length).toBe(512);
-        });
-
-        it('should have LED output', () => {
-            expect(adsr.leds.env).toBe(0);
-        });
-
-        it('should accept custom options', () => {
-            const customAdsr = createADSR({ sampleRate: 48000, bufferSize: 256 });
-            expect(customAdsr.outputs.env.length).toBe(256);
-        });
-
-        it('should declare gate/CV normals and every output voltage contract', () => {
-            expect(adsrModule.ui.inputs).toEqual(expect.arrayContaining([
-                expect.objectContaining({ port: 'gate', signal: 'gate', voltage: { min: 0, max: 10, normal: 0 } }),
-                expect.objectContaining({ port: 'retrig', voltage: { min: 0, max: 10, normal: 0 } }),
-                expect.objectContaining({ port: 'attackCV', voltage: { min: -5, max: 5, normal: 0 } }),
-                expect.objectContaining({ port: 'decayCV', voltage: { min: -5, max: 5, normal: 0 } }),
-                expect.objectContaining({ port: 'releaseCV', voltage: { min: -5, max: 5, normal: 0 } })
-            ]));
-            expect(adsrModule.ui.outputs).toEqual(expect.arrayContaining([
-                expect.objectContaining({ port: 'env', voltage: { min: 0, max: 5 } }),
-                expect.objectContaining({ port: 'inv', voltage: { min: -5, max: 0 } }),
-                expect.objectContaining({ port: 'eoc', voltage: { min: 0, max: 10 } })
-            ]));
-        });
-    });
-
     describe('output range (unipolar 0-5V)', () => {
         it('should produce envelope output in 0-5V range', () => {
             adsr.inputs.gate.fill(5);

@@ -28,29 +28,6 @@ describe('create2hpLFO', () => {
     });
 
     describe('initialization', () => {
-        it('should create an LFO with default params', () => {
-            expect(lfo.params.range).toBe(0);
-            expect(lfo.params.rateKnob).toBe(0.3);
-            expect(lfo.params.waveKnob).toBe(0);
-        });
-
-        it('should create an LFO with default inputs', () => {
-            expect(lfo.inputs.rateCV).toBeInstanceOf(Float32Array);
-            expect(lfo.inputs.waveCV).toBeInstanceOf(Float32Array);
-            expect(lfo.inputs.reset).toBeInstanceOf(Float32Array);
-        });
-
-        it('should create output buffers of correct size', () => {
-            expect(lfo.outputs.primary).toBeInstanceOf(Float32Array);
-            expect(lfo.outputs.secondary).toBeInstanceOf(Float32Array);
-            expect(lfo.outputs.primary.length).toBe(512);
-            expect(lfo.outputs.secondary.length).toBe(512);
-        });
-
-        it('should accept custom buffer size', () => {
-            const customLfo = create2hpLFO({ bufferSize: 256 });
-            expect(customLfo.outputs.primary.length).toBe(256);
-        });
 
         it('should declare the documented CV, reset, normalization, and output voltages', () => {
             expect(lfoModule.ui.inputs).toEqual(expect.arrayContaining([

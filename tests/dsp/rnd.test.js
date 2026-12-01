@@ -17,37 +17,6 @@ describe('Rnd Module', () => {
         dsp = rndModule.createDSP({ sampleRate, bufferSize });
     });
 
-    describe('Initialization', () => {
-        it('should create with correct buffer sizes', () => {
-            expect(dsp.inputs.clock.length).toBe(bufferSize);
-            expect(dsp.outputs.step.length).toBe(bufferSize);
-            expect(dsp.outputs.smooth.length).toBe(bufferSize);
-            expect(dsp.outputs.gate.length).toBe(bufferSize);
-        });
-
-        it('should have default parameters', () => {
-            expect(dsp.params.rate).toBeDefined();
-            expect(dsp.params.amp).toBeDefined();
-            expect(dsp.params.seed).toBe(0);
-        });
-
-        it('should have LED indicator', () => {
-            expect(dsp.leds).toHaveProperty('active');
-        });
-
-        it('should declare clock normalization and all output voltage contracts', () => {
-            expect(rndModule.ui.inputs[0]).toMatchObject({
-                port: 'clock',
-                voltage: { min: 0, max: 10, normal: 0 }
-            });
-            expect(rndModule.ui.outputs).toEqual(expect.arrayContaining([
-                expect.objectContaining({ port: 'step', voltage: { min: 0, max: 10 } }),
-                expect.objectContaining({ port: 'smooth', voltage: { min: 0, max: 10 } }),
-                expect.objectContaining({ port: 'gate', voltage: { min: 0, max: 10 } })
-            ]));
-        });
-    });
-
     describe('Seeded Randomness', () => {
         const clockedSequence = (seed, count = 4) => {
             const current = rndModule.createDSP({

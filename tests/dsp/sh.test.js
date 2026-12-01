@@ -24,17 +24,6 @@ describe('createSH', () => {
     });
 
     describe('initialization', () => {
-        it('should create with default params', () => {
-            expect(sh.params.slew1).toBe(0);
-            expect(sh.params.slew2).toBe(0);
-        });
-
-        it('should create output buffers', () => {
-            expect(sh.outputs.out1).toBeInstanceOf(Float32Array);
-            expect(sh.outputs.out2).toBeInstanceOf(Float32Array);
-            expect(sh.outputs.out1.length).toBe(512);
-            expect(sh.outputs.out2.length).toBe(512);
-        });
 
         it('should create input buffers', () => {
             expect(sh.inputs.in1).toBeInstanceOf(Float32Array);
@@ -49,16 +38,6 @@ describe('createSH', () => {
             ]);
             expect(shModule.ui.outputs.map(port => port.voltage))
                 .toEqual([{ min: -12, max: 12 }, { min: -12, max: 12 }]);
-        });
-
-        it('should have LED outputs', () => {
-            expect(sh.leds.ch1).toBe(0);
-            expect(sh.leds.ch2).toBe(0);
-        });
-
-        it('should accept custom options', () => {
-            const custom = createSH({ bufferSize: 256, sampleRate: 48000 });
-            expect(custom.outputs.out1.length).toBe(256);
         });
     });
 

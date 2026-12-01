@@ -15,7 +15,7 @@
     { "source": "/patch-previews/:path*", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
     { "source": "/fonts/:file.woff2", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
   ],
-  "functions": { "api/index.js": { "maxDuration": 120, "includeFiles": "{src/{index.html,patch-preview.html,industrial-theme.css,js/**,social-cards/manifest.json,patch-previews/introduction/manifest.json},web/.generated/{server/**,rack-shell.html},node_modules/@sparticuz/chromium/bin/**}" } },
+  "functions": { "api/index.js": { "maxDuration": 120, "includeFiles": "{src/{index.html,patch-preview.html,industrial-theme.css,js/**,social-cards/manifest.json},web/.generated/{server/**,rack-shell.html},node_modules/@sparticuz/chromium/bin/**}" } },
   "rewrites": [
     {"source":"/","has":[{"type":"query","key":"demo","value":{"eq":"introduction"}}],"destination":"/playable-demos/introduction.html"},
     {"source":"/","has":[{"type":"query","key":"test","value":{"eq":"Test - VCO Only"}}],"destination":"/playable-demos/vco-only.html"},

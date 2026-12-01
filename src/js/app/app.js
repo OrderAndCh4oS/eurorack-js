@@ -5,7 +5,6 @@ import {
     CATEGORY_LABELS
 } from '../index.js';
 import { CABLE_COLORS } from '../config/constants.js';
-import { TEST_PATCHES } from '../config/test-patches.js';
 import { PatchLibrary, isIntroductionDemoLocation, testPatchAt } from '../ui/patch-library.js';
 import { LocalPatchStore } from '../patches/local-patch-store.js';
 import { LocalModuleStore } from '../local-modules/store.js';
@@ -43,30 +42,11 @@ export const CABLE_OPACITY_STORAGE_KEY = 'eurorack-cables-full-opacity';
 const DRAG_THRESHOLD_PX = 4;
 const PANEL_CONTROLS = '.jack, .knob, [data-param], button, input, select, textarea, a, canvas, [contenteditable], [role="slider"], [role="button"]:not(.module-label)';
 
-function isPlainObject(value) {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
-function isPatchStateLike(value) {
-    return isPlainObject(value) && (
-        value.version === PATCH_VERSION &&
-        Array.isArray(value.modules) &&
-        isPlainObject(value.params) &&
-        Array.isArray(value.cables) &&
-        isPlainObject(value.midiMappings) &&
-        isPlainObject(value.plugins)
-    );
-}
-
-function isPatchLike(value) {
-    return isPlainObject(value) && (isPatchStateLike(value.state) || isPatchStateLike(value));
-}
-
 function stripJsonExtension(filename) {
     return (filename || '').replace(/\.json$/i, '');
 }
 
-function normalizePatchName(name, fallback = 'Imported Patch') {
+function normalizePatchName(name, fallback = 'Untitled') {
     const trimmed = stripJsonExtension(name).trim();
     return trimmed || fallback;
 }
@@ -76,18 +56,6 @@ function sanitizeFilename(name) {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '') || 'eurorack-patch';
-}
-
-function createUserPatch(name, rawPatch) {
-    const patchName = normalizePatchName(rawPatch?.name || name);
-    const created = rawPatch?.created || new Date().toISOString();
-    return {
-        name: patchName,
-        factory: false,
-        created,
-        state: normalizePatch(rawPatch?.state || rawPatch),
-        ...(rawPatch?.provenance ? { provenance: { ...rawPatch.provenance, verified: false } } : {})
-    };
 }
 
 function createCanonicalPatch(name, rawPatchOrState, {
@@ -105,51 +73,6 @@ function createCanonicalPatch(name, rawPatchOrState, {
     };
 }
 
-function assertSupportedPatchExport(parsed) {
-    const version = parsed.version ?? 1;
-    if (!Number.isInteger(version) || version < 1) {
-        throw new Error(`Invalid patch export version: ${parsed.version}`);
-    }
-    if (version > PATCH_EXPORT_VERSION) {
-        throw new Error(`Unsupported patch export version: ${version}`);
-    }
-}
-
-function parseVersionedPatchExport(parsed, options) {
-    assertSupportedPatchExport(parsed);
-
-    if (isPatchLike(parsed.patch)) {
-        const name = normalizePatchName(parsed.patch.name || options.suggestedName);
-        const patch = createUserPatch(name, parsed.patch);
-        return {
-            type: 'single',
-            patches: { [patch.name]: patch },
-            names: [patch.name]
-        };
-    }
-
-    if (isPlainObject(parsed.patches)) return parsePatchCollection(parsed.patches);
-
-    throw new Error('Patch export must contain a patch or patch collection');
-}
-
-function parsePatchCollection(collection) {
-    const entries = Object.entries(collection);
-    if (entries.length === 0 || entries.some(([, patch]) => !isPatchLike(patch))) {
-        throw new Error('Patch JSON must contain a patch or patch collection');
-    }
-
-    const patches = {};
-    const names = [];
-    entries.forEach(([key, rawPatch]) => {
-        const patch = createUserPatch(rawPatch.name || key, rawPatch);
-        Object.defineProperty(patches, patch.name, { value: patch, enumerable: true, writable: true, configurable: true });
-        names.push(patch.name);
-    });
-
-    return { type: 'collection', patches, names };
-}
-
 export function createPatchExport(patch, {
     exportedAt = new Date().toISOString()
 } = {}) {
@@ -164,29 +87,6 @@ export function createPatchExport(patch, {
         exportedAt,
         patch: canonicalPatch
     };
-}
-
-export function parseImportedPatchJson(json, { suggestedName = '' } = {}) {
-    const parsed = JSON.parse(json);
-    if (!isPlainObject(parsed)) {
-        throw new Error('Patch JSON must contain an object');
-    }
-
-    if (parsed.schema === PATCH_EXPORT_SCHEMA) {
-        return parseVersionedPatchExport(parsed, { suggestedName });
-    }
-
-    if (isPatchLike(parsed)) {
-        const name = normalizePatchName(parsed.name || suggestedName);
-        const patch = createUserPatch(name, parsed);
-        return {
-            type: 'single',
-            patches: { [patch.name]: patch },
-            names: [patch.name]
-        };
-    }
-
-    return parsePatchCollection(parsed);
 }
 
 export class EurorackApp {
@@ -1113,15 +1013,6 @@ export class EurorackApp {
         });
     }
 
-    getUserPatches() {
-        return this.localPatches.read();
-    }
-
-    saveUserPatches(patches) {
-        // Preserve unavailable records and local provenance outside the strict v3 state.
-        this.localPatches.write(patches);
-    }
-
     initPatchBank() {
         if (this.document.getElementById('patchLibrary')) {
             this.patchLibrary = new PatchLibrary({ app: this, local: this.localPatches, cloud: this.cloud,
@@ -1134,17 +1025,6 @@ export class EurorackApp {
             moduleOrder: DEFAULT_MODULE_ORDER,
             registry: pluginRegistry
         };
-    }
-
-    async savePatch(name) {
-        if (!name?.trim()) { alert('Please enter a patch name'); return false; }
-        try {
-            const state = this.host.serializePatch();
-            const { patch: saved } = await this.localPatches.saveWithPreviews({ name, state }, { key: name.trim() });
-            this.patchLibrary?.setActive(saved, JSON.stringify(state));
-            this.updatePatchSelect();
-            return true;
-        } catch (error) { alert(`Failed to save patch: ${error.message}`); return false; }
     }
 
     async loadPatchState(patchState, { managed = false, beforeApply = null, edit = false, signal, skipPrompt = false } = {}) {
@@ -1162,22 +1042,6 @@ export class EurorackApp {
             this.rerenderRack();
             throw error;
         }
-    }
-
-    async loadPatch(name) {
-        const local = this.getUserPatches();
-        const localPatch = Object.hasOwn(local, name) ? local[name] : null;
-        const patch = localPatch || (Object.hasOwn(TEST_PATCHES, name) ? TEST_PATCHES[name] : null);
-        if (!patch) { alert('Patch not found'); return false; }
-        if (this.patchLibrary) return this.patchLibrary.open({ ...patch, source: localPatch ? 'local' : 'test', key: name, canEdit: !!localPatch });
-        const loaded = await this.loadPatchState(patch.state);
-        const input = this.document.getElementById('patchName'); if (input) input.value = patch.name || name;
-        return loaded;
-    }
-
-    updatePatchSelect() {
-        // Public method retained for JSON import callers; the library owns presentation.
-        if (this.patchLibrary?.view !== 'rack') this.patchLibrary?.render();
     }
 
     async updatePatchUrl(patch) {
@@ -1280,36 +1144,6 @@ export class EurorackApp {
         link.click();
         link.remove();
         URL.revokeObjectURL(url);
-    }
-
-    async importPatchJson(json, { suggestedName = '' } = {}) {
-        try {
-            const imported = parseImportedPatchJson(json, {
-                suggestedName,
-                moduleOrder: DEFAULT_MODULE_ORDER
-            });
-
-            if (imported.type === 'single') {
-                const patch = imported.patches[imported.names[0]];
-                const loaded = await this.loadPatchState(patch.state);
-                if (!loaded) return { importedCount: 0, cancelled: true };
-                this.patchLibrary?.setActive({ ...patch, source: 'local', key: patch.name, canEdit: true });
-                const input = this.document.getElementById('patchName'); if (input) input.value = patch.name;
-            }
-
-            const patches = { ...this.getUserPatches(), ...imported.patches };
-            this.saveUserPatches(patches);
-            this.updatePatchSelect();
-
-            return {
-                importedCount: imported.names.length,
-                loadedName: imported.type === 'single' ? imported.names[0] : null,
-                type: imported.type
-            };
-        } catch (error) {
-            alert(`Failed to import patch JSON: ${error.message}`);
-            return { importedCount: 0, error };
-        }
     }
 
     initMidi() {

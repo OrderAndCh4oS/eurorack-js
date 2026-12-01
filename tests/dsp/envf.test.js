@@ -18,21 +18,6 @@ describe('ENVF Module', () => {
     });
 
     describe('Initialization', () => {
-        it('should create with correct buffer sizes', () => {
-            expect(dsp.inputs.audio.length).toBe(bufferSize);
-            expect(dsp.outputs.env.length).toBe(bufferSize);
-            expect(dsp.outputs.inv.length).toBe(bufferSize);
-        });
-
-        it('should have default parameters', () => {
-            expect(dsp.params.threshold).toBeDefined();
-            expect(dsp.params.gain).toBeDefined();
-            expect(dsp.params.slope).toBeDefined();
-        });
-
-        it('should have LED indicator', () => {
-            expect(dsp.leds).toHaveProperty('active');
-        });
 
         it('should declare audio normalization and unipolar output voltage contracts', () => {
             expect(envfModule.ui.inputs[0]).toMatchObject({

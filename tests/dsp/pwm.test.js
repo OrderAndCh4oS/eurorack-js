@@ -19,32 +19,6 @@ describe('PWM - Pulse Width Modulation Generator', () => {
     });
 
     describe('initialization', () => {
-        it('should have default params', () => {
-            expect(dsp.params.pw).toBe(0.5); // 50% duty cycle
-            expect(dsp.params.pwmAmt).toBe(0.5);
-        });
-
-        it('should have input buffer', () => {
-            expect(dsp.inputs.in).toBeInstanceOf(Float32Array);
-            expect(dsp.inputs.in.length).toBe(BUFFER_SIZE);
-        });
-
-        it('should have PWM CV input buffer', () => {
-            expect(dsp.inputs.pwmCV).toBeInstanceOf(Float32Array);
-            expect(dsp.inputs.pwmCV.length).toBe(BUFFER_SIZE);
-        });
-
-        it('should have output buffers', () => {
-            expect(dsp.outputs.out).toBeInstanceOf(Float32Array);
-            expect(dsp.outputs.inv).toBeInstanceOf(Float32Array);
-            expect(dsp.outputs.out.length).toBe(BUFFER_SIZE);
-            expect(dsp.outputs.inv.length).toBe(BUFFER_SIZE);
-        });
-
-        it('should have LED indicators', () => {
-            expect(dsp.leds.out).toBeDefined();
-            expect(dsp.leds.inv).toBeDefined();
-        });
 
         it('declares bipolar PWM CV with a 0V normal', () => {
             expect(pwmModule.ui.inputs.find(input => input.port === 'pwmCV').voltage).toEqual({

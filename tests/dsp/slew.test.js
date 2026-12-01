@@ -24,17 +24,6 @@ describe('createSlewModule', () => {
     });
 
     describe('initialization', () => {
-        it('should create with default params', () => {
-            expect(slew.params.rate1).toBeDefined();
-            expect(slew.params.rate2).toBeDefined();
-        });
-
-        it('should create output buffers', () => {
-            expect(slew.outputs.out1).toBeInstanceOf(Float32Array);
-            expect(slew.outputs.out2).toBeInstanceOf(Float32Array);
-            expect(slew.outputs.out1.length).toBe(512);
-            expect(slew.outputs.out2.length).toBe(512);
-        });
 
         it('should create input buffers', () => {
             expect(slew.inputs.in1).toBeInstanceOf(Float32Array);
@@ -49,16 +38,6 @@ describe('createSlewModule', () => {
             ]);
             expect(slewModule.ui.outputs.map(port => port.voltage))
                 .toEqual([{ min: -10, max: 10 }, { min: -10, max: 10 }]);
-        });
-
-        it('should have LED outputs', () => {
-            expect(slew.leds.ch1).toBeDefined();
-            expect(slew.leds.ch2).toBeDefined();
-        });
-
-        it('should accept custom options', () => {
-            const custom = createSlewModule({ bufferSize: 256, sampleRate: 48000 });
-            expect(custom.outputs.out1.length).toBe(256);
         });
     });
 

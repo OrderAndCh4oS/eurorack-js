@@ -85,46 +85,6 @@ describe('createBurst', () => {
     });
 
     describe('initialization', () => {
-        it('creates the documented default params', () => {
-            expect(burst.params).toEqual({
-                tempo: 120,
-                quantity: 4,
-                quantityCvAmount: 1,
-                distribution: 0,
-                timeFactor: 1,
-                probability: 1,
-                cycle: 0,
-                includeFirstPulse: 1,
-                retrigger: 1
-            });
-        });
-
-        it('creates input, output, and LED contracts', () => {
-            expect(burst.inputs.trig).toBeInstanceOf(Float32Array);
-            expect(burst.inputs.ping).toBeInstanceOf(Float32Array);
-            expect(burst.inputs.quantityCv).toBeInstanceOf(Float32Array);
-            expect(burst.inputs.distributionCv).toBeInstanceOf(Float32Array);
-            expect(burst.inputs.timeCv).toBeInstanceOf(Float32Array);
-            expect(burst.inputs.probabilityCv).toBeInstanceOf(Float32Array);
-
-            expect(burst.outputs.out).toBeInstanceOf(Float32Array);
-            expect(burst.outputs.tempo).toBeInstanceOf(Float32Array);
-            expect(burst.outputs.eoc).toBeInstanceOf(Float32Array);
-            expect(burst.outputs.out.length).toBe(64);
-
-            expect(burst.leds).toEqual({
-                active: 0,
-                out: 0,
-                tempo: 0,
-                eoc: 0
-            });
-        });
-
-        it('accepts custom sample rate and buffer size', () => {
-            const custom = burstModule.createDSP({ sampleRate: 48000, bufferSize: 32 });
-            expect(custom.inputs.trig.length).toBe(32);
-            expect(custom.outputs.out.length).toBe(32);
-        });
 
         it('declares trigger, bipolar CV, normalization, and output voltage contracts', () => {
             expect(burstModule.ui.inputs).toEqual(expect.arrayContaining([

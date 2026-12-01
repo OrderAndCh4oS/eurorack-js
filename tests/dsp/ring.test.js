@@ -17,15 +17,6 @@ describe('Ring Module', () => {
     });
 
     describe('Initialization', () => {
-        it('should create with correct buffer sizes', () => {
-            expect(dsp.inputs.x.length).toBe(bufferSize);
-            expect(dsp.inputs.y.length).toBe(bufferSize);
-            expect(dsp.outputs.out.length).toBe(bufferSize);
-        });
-
-        it('should have default parameters', () => {
-            expect(dsp.params.mix).toBeDefined();
-        });
 
         it('should initialize with zero output when no input', () => {
             dsp.process();

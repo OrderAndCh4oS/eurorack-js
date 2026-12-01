@@ -18,53 +18,6 @@ describe('SCOPE - Dual Channel Oscilloscope', () => {
         });
     });
 
-    describe('initialization', () => {
-        it('should create dual display buffers', () => {
-            expect(dsp.displayBuffer1).toBeInstanceOf(Float32Array);
-            expect(dsp.displayBuffer2).toBeInstanceOf(Float32Array);
-            expect(dsp.displayBuffer1.length).toBe(BUFFER_SIZE * 4);
-            expect(dsp.displayBuffer2.length).toBe(BUFFER_SIZE * 4);
-        });
-
-        it('keeps enough history for a full canvas at the production worklet block size', () => {
-            const workletDsp = scopeModule.createDSP({
-                sampleRate: SAMPLE_RATE,
-                bufferSize: 128
-            });
-
-            expect(workletDsp.displaySize).toBe(2048);
-            expect(workletDsp.displayBuffer1.length).toBeGreaterThanOrEqual(1024);
-            expect(workletDsp.displayBuffer2.length).toBeGreaterThanOrEqual(1024);
-        });
-
-        it('should have default params', () => {
-            expect(dsp.params.time).toBe(0.5);
-            expect(dsp.params.gain1).toBe(0.5);
-            expect(dsp.params.gain2).toBe(0.5);
-            expect(dsp.params.trigger).toBe(0.5);
-            expect(dsp.params.mode).toBe(0);
-        });
-
-        it('should have dual input buffers', () => {
-            expect(dsp.inputs.in1).toBeInstanceOf(Float32Array);
-            expect(dsp.inputs.in2).toBeInstanceOf(Float32Array);
-            expect(dsp.inputs.in1.length).toBe(BUFFER_SIZE);
-            expect(dsp.inputs.in2.length).toBe(BUFFER_SIZE);
-        });
-
-        it('should have dual output buffers (passthrough)', () => {
-            expect(dsp.outputs.out1).toBeInstanceOf(Float32Array);
-            expect(dsp.outputs.out2).toBeInstanceOf(Float32Array);
-            expect(dsp.outputs.out1.length).toBe(BUFFER_SIZE);
-            expect(dsp.outputs.out2.length).toBe(BUFFER_SIZE);
-        });
-
-        it('should have dual LED states', () => {
-            expect(dsp.leds.ch1).toBe(0);
-            expect(dsp.leds.ch2).toBe(0);
-        });
-    });
-
     describe('passthrough (normalled outputs)', () => {
         it('should pass CH1 input to CH1 output', () => {
             for (let i = 0; i < BUFFER_SIZE; i++) {

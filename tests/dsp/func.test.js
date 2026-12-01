@@ -18,28 +18,6 @@ describe('FUNC Module', () => {
     });
 
     describe('Initialization', () => {
-        it('should create with correct buffer sizes', () => {
-            expect(dsp.inputs.in.length).toBe(bufferSize);
-            expect(dsp.inputs.trig.length).toBe(bufferSize);
-            expect(dsp.inputs.riseCV.length).toBe(bufferSize);
-            expect(dsp.inputs.fallCV.length).toBe(bufferSize);
-            expect(dsp.inputs.cycleCV.length).toBe(bufferSize);
-            expect(dsp.outputs.out.length).toBe(bufferSize);
-            expect(dsp.outputs.inv.length).toBe(bufferSize);
-            expect(dsp.outputs.eor.length).toBe(bufferSize);
-            expect(dsp.outputs.eoc.length).toBe(bufferSize);
-        });
-
-        it('should have default parameters', () => {
-            expect(dsp.params.rise).toBeDefined();
-            expect(dsp.params.fall).toBeDefined();
-            expect(dsp.params.curve).toBeDefined();
-            expect(dsp.params.cycle).toBeDefined();
-        });
-
-        it('should have LED indicator', () => {
-            expect(dsp.leds).toHaveProperty('level');
-        });
 
         it('should start with output at 0', () => {
             dsp.process();

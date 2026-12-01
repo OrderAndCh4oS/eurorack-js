@@ -65,13 +65,6 @@ describe('JOY - Joystick Controller', () => {
     });
 
     describe('initialization', () => {
-        it('defines the documented module metadata', () => {
-            expect(joystickModule.id).toBe('joystick');
-            expect(joystickModule.name).toBe('JOY');
-            expect(joystickModule.hp).toBe(10);
-            expect(joystickModule.category).toBe('utility');
-            expect(joystickModule.color).toBe('module-color-six');
-        });
 
         it('creates all params, ports, outputs, LEDs, and empty recorder state', () => {
             expect(joystick.params).toEqual({

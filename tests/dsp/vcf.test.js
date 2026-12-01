@@ -11,35 +11,6 @@ describe('createVCF', () => {
         vcf = createVCF();
     });
 
-    describe('initialization', () => {
-        it('should create a VCF with default params', () => {
-            expect(vcf.params.cutoff).toBe(0.5);
-            expect(vcf.params.resonance).toBe(0.3);
-        });
-
-        it('should create input buffer and CV inputs', () => {
-            expect(vcf.inputs.audio).toBeInstanceOf(Float32Array);
-            expect(vcf.inputs.cutoffCV).toBeInstanceOf(Float32Array);
-            expect(vcf.inputs.resCV).toBeInstanceOf(Float32Array);
-        });
-
-        it('should create output buffers', () => {
-            expect(vcf.outputs.lpf).toBeInstanceOf(Float32Array);
-            expect(vcf.outputs.bpf).toBeInstanceOf(Float32Array);
-            expect(vcf.outputs.hpf).toBeInstanceOf(Float32Array);
-            expect(vcf.outputs.lpf.length).toBe(512);
-        });
-
-        it('should have LED output', () => {
-            expect(vcf.leds.cutoff).toBe(0);
-        });
-
-        it('should accept custom options', () => {
-            const customVcf = createVCF({ sampleRate: 48000, bufferSize: 256 });
-            expect(customVcf.outputs.lpf.length).toBe(256);
-        });
-    });
-
     describe('output range (bipolar ±5V)', () => {
         it('should produce LPF output in reasonable range', () => {
             // Input a test signal

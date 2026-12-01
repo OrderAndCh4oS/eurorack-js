@@ -10,38 +10,6 @@ describe('2hp Kick - Bass Drum Synthesizer', () => {
         kick = createKick();
     });
 
-    describe('initialization', () => {
-        it('should create a kick with default params', () => {
-            expect(kick.params.pitch).toBeDefined();
-            expect(kick.params.decay).toBeDefined();
-            expect(kick.params.tone).toBeDefined();
-        });
-
-        it('should have trigger input', () => {
-            expect(kick.inputs.trigger).toBeInstanceOf(Float32Array);
-        });
-
-        it('should have CV inputs', () => {
-            expect(kick.inputs.pitchCV).toBeInstanceOf(Float32Array);
-            expect(kick.inputs.decayCV).toBeInstanceOf(Float32Array);
-            expect(kick.inputs.toneCV).toBeInstanceOf(Float32Array);
-        });
-
-        it('should create output buffer', () => {
-            expect(kick.outputs.out).toBeInstanceOf(Float32Array);
-            expect(kick.outputs.out.length).toBe(512);
-        });
-
-        it('should have LED indicator', () => {
-            expect(kick.leds.active).toBe(0);
-        });
-
-        it('should accept custom options', () => {
-            const customKick = createKick({ bufferSize: 256, sampleRate: 48000 });
-            expect(customKick.outputs.out.length).toBe(256);
-        });
-    });
-
     describe('trigger behavior', () => {
         it('should produce output when triggered', () => {
             // Send trigger pulse

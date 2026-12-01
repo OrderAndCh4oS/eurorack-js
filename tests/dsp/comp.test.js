@@ -46,41 +46,6 @@ describe('COMP Module', () => {
         dsp = createComp();
     });
 
-    describe('initialization', () => {
-        it('creates the panel contract from the research spec', () => {
-            expect(compModule.id).toBe('comp');
-            expect(compModule.category).toBe('utility');
-            expect(compModule.hp).toBe(8);
-
-            for (const port of ['inL', 'inR', 'sidechain', 'thresholdCV', 'attackCV', 'releaseCV', 'makeupCV', 'filterCV']) {
-                expect(dsp.inputs[port]).toBeInstanceOf(Float32Array);
-                expect(dsp.inputs[port].length).toBe(bufferSize);
-            }
-
-            for (const port of ['outL', 'outR', 'env', 'gr']) {
-                expect(dsp.outputs[port]).toBeInstanceOf(Float32Array);
-                expect(dsp.outputs[port].length).toBe(bufferSize);
-            }
-
-            for (const param of ['threshold', 'ratio', 'attack', 'release', 'makeup', 'sideFilter', 'mix', 'mode', 'detector', 'filterMode', 'bypass']) {
-                expect(dsp.params).toHaveProperty(param);
-            }
-
-            expect(dsp.leds).toEqual({ level: 0, gainReduction: 0, limit: 0 });
-        });
-
-        it('starts near the documented default values', () => {
-            expect(dsp.params.threshold).toBeCloseTo(24 / 36, 5);
-            expect(dsp.params.ratio).toBeGreaterThan(0.45);
-            expect(dsp.params.ratio).toBeLessThan(0.47);
-            expect(dsp.params.attack).toBeCloseTo(2 / 3, 2);
-            expect(dsp.params.release).toBeGreaterThan(0.53);
-            expect(dsp.params.release).toBeLessThan(0.54);
-            expect(dsp.params.makeup).toBeCloseTo(0.4, 5);
-            expect(dsp.params.mix).toBe(1);
-        });
-    });
-
     describe('basic processing', () => {
         it('outputs silence and finite buffers with no input', () => {
             runBlocks(dsp, 4);

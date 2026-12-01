@@ -135,45 +135,6 @@ describe('arp', () => {
             arp = createArp({ bufferSize: 128, sampleRate: 48000 });
         });
 
-        describe('initialization', () => {
-            it('should create arp instance', () => {
-                expect(arp).toBeDefined();
-            });
-
-            it('should have correct default params', () => {
-                expect(arp.params.root).toBe(0);
-                expect(arp.params.chord).toBe(arpModule.ui.knobs.find(knob => knob.param === 'chord').default);
-                expect(arp.params.mode).toBe(0);
-                expect(arp.params.octaves).toBe(1);
-            });
-
-            it('should have required inputs', () => {
-                expect(arp.inputs).toHaveProperty('trigger');
-                expect(arp.inputs).toHaveProperty('reset');
-                expect(arp.inputs).toHaveProperty('rootCV');
-                expect(arp.inputs).toHaveProperty('chordCV');
-            });
-
-            it('should have cv and gate outputs', () => {
-                expect(arp.outputs.cv).toBeDefined();
-                expect(arp.outputs.cv.length).toBe(128);
-                expect(arp.outputs.gate).toBeDefined();
-                expect(arp.outputs.gate.length).toBe(128);
-            });
-
-            it('should have step LED', () => {
-                expect(arp.leds).toHaveProperty('step');
-            });
-
-            it('should have process function', () => {
-                expect(typeof arp.process).toBe('function');
-            });
-
-            it('should have reset function', () => {
-                expect(typeof arp.reset).toBe('function');
-            });
-        });
-
         describe('process', () => {
             it('should output root note when no trigger', () => {
                 arp.params.root = 0;

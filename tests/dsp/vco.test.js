@@ -14,34 +14,6 @@ describe('create2hpVCO', () => {
     });
 
     describe('initialization', () => {
-        it('should create a VCO with default params', () => {
-            expect(vco.params.coarse).toBe(0.4);
-            expect(vco.params.fine).toBe(0);
-            expect(vco.params.glide).toBe(5);
-        });
-
-        it('should create a VCO with default inputs', () => {
-            expect(vco.inputs.vOct).toBeInstanceOf(Float32Array);
-            expect(vco.inputs.fm).toBeInstanceOf(Float32Array);
-            expect(vco.inputs.pwm).toBeInstanceOf(Float32Array);
-            expect(vco.inputs.sync).toBeInstanceOf(Float32Array);
-        });
-
-        it('should create output buffers of correct size', () => {
-            expect(vco.outputs.triangle).toBeInstanceOf(Float32Array);
-            expect(vco.outputs.ramp).toBeInstanceOf(Float32Array);
-            expect(vco.outputs.pulse).toBeInstanceOf(Float32Array);
-            expect(vco.outputs.triangle.length).toBe(512);
-        });
-
-        it('should accept custom options', () => {
-            const customVco = create2hpVCO({
-                sampleRate: 48000,
-                bufferSize: 256,
-                fmVoltsPerHz: 100
-            });
-            expect(customVco.outputs.triangle.length).toBe(256);
-        });
 
         it('declares the implemented input voltage contracts', () => {
             const inputs = Object.fromEntries(

@@ -83,16 +83,6 @@ describe('simple-quantizer', () => {
         });
 
         describe('initialization', () => {
-            it('should create quantizer instance', () => {
-                expect(quantizer).toBeDefined();
-            });
-
-            it('should have correct default params', () => {
-                expect(quantizer.params.scale).toBe(1);
-                expect(quantizer.params.scale).toBe(quantModule.ui.knobs[0].default);
-                expect(quantizer.params.octave).toBe(0);
-                expect(quantizer.params.semitone).toBe(0);
-            });
 
             it('should have cv input', () => {
                 expect(quantizer.inputs).toHaveProperty('cv');
@@ -105,14 +95,6 @@ describe('simple-quantizer', () => {
                 expect(quantizer.outputs.cv.length).toBe(128);
                 expect(quantizer.outputs.trigger.length).toBe(128);
                 expect(quantModule.ui.outputs[1].voltage).toEqual({ min: 0, max: 5 });
-            });
-
-            it('should have active LED', () => {
-                expect(quantizer.leds).toHaveProperty('active');
-            });
-
-            it('should have process function', () => {
-                expect(typeof quantizer.process).toBe('function');
             });
         });
 

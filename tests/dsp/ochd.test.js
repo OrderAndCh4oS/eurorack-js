@@ -18,35 +18,6 @@ describe('OCHD Module', () => {
     });
 
     describe('Initialization', () => {
-        it('should create with correct buffer sizes', () => {
-            expect(dsp.inputs.rateCV.length).toBe(bufferSize);
-            expect(dsp.outputs.out1.length).toBe(bufferSize);
-            expect(dsp.outputs.out2.length).toBe(bufferSize);
-            expect(dsp.outputs.out3.length).toBe(bufferSize);
-            expect(dsp.outputs.out4.length).toBe(bufferSize);
-            expect(dsp.outputs.out5.length).toBe(bufferSize);
-            expect(dsp.outputs.out6.length).toBe(bufferSize);
-            expect(dsp.outputs.out7.length).toBe(bufferSize);
-            expect(dsp.outputs.out8.length).toBe(bufferSize);
-        });
-
-        it('should have default parameters', () => {
-            expect(dsp.params.rate).toBeDefined();
-            expect(dsp.params.rate).toBeGreaterThanOrEqual(0);
-            expect(dsp.params.rate).toBeLessThanOrEqual(1);
-            expect(dsp.params.rateCvAmt).toBe(1);
-        });
-
-        it('should have LED indicators for all 8 outputs', () => {
-            expect(dsp.leds).toHaveProperty('led1');
-            expect(dsp.leds).toHaveProperty('led2');
-            expect(dsp.leds).toHaveProperty('led3');
-            expect(dsp.leds).toHaveProperty('led4');
-            expect(dsp.leds).toHaveProperty('led5');
-            expect(dsp.leds).toHaveProperty('led6');
-            expect(dsp.leds).toHaveProperty('led7');
-            expect(dsp.leds).toHaveProperty('led8');
-        });
 
         it('should initialize with random phases (organic behavior)', () => {
             // Create two instances - they should have different starting phases

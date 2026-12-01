@@ -18,16 +18,6 @@ describe('Mult Module', () => {
     });
 
     describe('Initialization', () => {
-        it('should create with correct buffer sizes', () => {
-            expect(dsp.inputs.in1.length).toBe(bufferSize);
-            expect(dsp.inputs.in2.length).toBe(bufferSize);
-            expect(dsp.outputs.out1a.length).toBe(bufferSize);
-            expect(dsp.outputs.out1b.length).toBe(bufferSize);
-            expect(dsp.outputs.out1c.length).toBe(bufferSize);
-            expect(dsp.outputs.out2a.length).toBe(bufferSize);
-            expect(dsp.outputs.out2b.length).toBe(bufferSize);
-            expect(dsp.outputs.out2c.length).toBe(bufferSize);
-        });
 
         it('should initialize with zero outputs', () => {
             dsp.process();

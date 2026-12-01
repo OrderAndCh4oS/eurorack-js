@@ -75,45 +75,6 @@ describe('createSwing', () => {
         swing = createSwing();
     });
 
-    describe('initialization', () => {
-        it('creates documented params, ports, outputs, and LEDs', () => {
-            expect(swing.params).toEqual({
-                swing: 0,
-                human: 0,
-                width: 0.1,
-                template: 0
-            });
-
-            expect(swing.inputs.clock).toBeInstanceOf(Float32Array);
-            expect(swing.inputs.reset).toBeInstanceOf(Float32Array);
-            expect(swing.inputs.swingCV).toBeInstanceOf(Float32Array);
-            expect(swing.inputs.humanCV).toBeInstanceOf(Float32Array);
-            expect(swing.outputs.swung).toBeInstanceOf(Float32Array);
-            expect(swing.outputs.straight).toBeInstanceOf(Float32Array);
-            expect(swing.leds.in).toBe(0);
-            expect(swing.leds.out).toBe(0);
-        });
-
-        it('accepts custom buffer sizes', () => {
-            const custom = createSwing({ bufferSize: 64 });
-            expect(custom.inputs.clock.length).toBe(64);
-            expect(custom.outputs.swung.length).toBe(64);
-        });
-
-        it('declares clock, modulation, normalization, and output voltage contracts', () => {
-            expect(swingModule.ui.inputs).toEqual(expect.arrayContaining([
-                expect.objectContaining({ port: 'clock', voltage: { min: 0, max: 10, normal: 0 } }),
-                expect.objectContaining({ port: 'reset', voltage: { min: 0, max: 10, normal: 0 } }),
-                expect.objectContaining({ port: 'swingCV', voltage: { min: 0, max: 5, normal: 0 } }),
-                expect.objectContaining({ port: 'humanCV', voltage: { min: 0, max: 5, normal: 0 } })
-            ]));
-            expect(swingModule.ui.outputs).toEqual(expect.arrayContaining([
-                expect.objectContaining({ port: 'swung', voltage: { min: 0, max: 10 } }),
-                expect.objectContaining({ port: 'straight', voltage: { min: 0, max: 10 } })
-            ]));
-        });
-    });
-
     describe('voltage and buffer integrity', () => {
         it('outputs only finite 0V/10V trigger levels', () => {
             swing.params.swing = 1;

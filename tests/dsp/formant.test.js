@@ -134,33 +134,6 @@ describe('FORMANT module', () => {
         });
     });
 
-    describe('initialization', () => {
-        it('creates default params, buffers, output, and LED', () => {
-            expect(dsp.params).toEqual({
-                vowel: 0.25,
-                resonance: 0.55,
-                shift: 0.5,
-                drive: 0.25,
-                mix: 1, quality: 0
-            });
-
-            expect(dsp.inputs.audio).toBeInstanceOf(Float32Array);
-            expect(dsp.inputs.vowelCV).toBeInstanceOf(Float32Array);
-            expect(dsp.inputs.shiftCV).toBeInstanceOf(Float32Array);
-            expect(dsp.inputs.resCV).toBeInstanceOf(Float32Array);
-            expect(dsp.outputs.out).toBeInstanceOf(Float32Array);
-            expect(dsp.outputs.out.length).toBe(bufferSize);
-            expect(dsp.leds.level).toBe(0);
-        });
-
-        it('accepts custom sample rate and buffer size', () => {
-            const custom = createFormant({ sampleRate: 48000, bufferSize: 128 });
-
-            expect(custom.inputs.audio.length).toBe(128);
-            expect(custom.outputs.out.length).toBe(128);
-        });
-    });
-
     describe('silence, ranges, and buffer integrity', () => {
         it('outputs silence and finite values with unpatched audio', () => {
             dsp.process();

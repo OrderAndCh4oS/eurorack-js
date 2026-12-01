@@ -6,6 +6,8 @@ const KEYWORDS = new Set([
 ]);
 
 const LITERALS = new Set(['true', 'false', 'null', 'undefined', 'NaN', 'Infinity']);
+const NUMBER_RE = /(?:0[xob][\da-f]+|(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)/iy;
+const IDENTIFIER_RE = /[A-Za-z_$][\w$]*/y;
 
 function escapeHtml(value) {
     return value.replace(/[&<>]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[character]);
@@ -78,14 +80,16 @@ export function highlightPatchScript(source) {
             continue;
         }
 
-        const number = text.slice(index).match(/^(?:0[xob][\da-f]+|(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)/i)?.[0];
+        NUMBER_RE.lastIndex = index;
+        const number = NUMBER_RE.exec(text)?.[0];
         if (number) {
             html += token('number', number);
             index += number.length;
             continue;
         }
 
-        const identifier = text.slice(index).match(/^[A-Za-z_$][\w$]*/)?.[0];
+        IDENTIFIER_RE.lastIndex = index;
+        const identifier = IDENTIFIER_RE.exec(text)?.[0];
         if (identifier) {
             let type = '';
             if (KEYWORDS.has(identifier)) type = 'keyword';

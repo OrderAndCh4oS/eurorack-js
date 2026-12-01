@@ -171,7 +171,7 @@ describe('ModuleSourceBrowser', () => {
         expect(copy).toHaveBeenCalledWith(source);
         expect(browser.status.textContent).toBe('Copied code.');
         expect(await browser.copySource()).toBe(false);
-        expect(browser.status.textContent).toBe('Could not copy code.');
+        expect(browser.status.textContent).toBe('Could not copy code. Select the code and copy it manually.');
         expect(browser.status.dataset.kind).toBe('error');
     });
 

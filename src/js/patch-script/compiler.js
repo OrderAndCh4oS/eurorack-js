@@ -60,7 +60,22 @@ export function compilePatchDescription(description, {
 } = {}) {
     if (!registry) throw new Error('Patch compilation requires a module registry');
     const declarations = description?.modules || [];
-    const explicitRows = declarations.map(item => item.placement?.row).filter(Number.isInteger);
+    if (declarations.length > PATCH_LIMITS.modules) {
+        throw Object.assign(new Error(`The patch must have at most ${PATCH_LIMITS.modules} modules.`), { code: 'patch-limit' });
+    }
+    const explicitRows = [];
+    for (const declaration of declarations) {
+        const row = declaration.placement?.row;
+        if (row !== undefined) {
+            if (!Number.isInteger(row) || row < 1) {
+                throw new Error(`Module "${declaration.id}" row must be a positive integer`);
+            }
+            if (row > PATCH_LIMITS.rows) {
+                throw Object.assign(new Error(`The patch must fit within ${PATCH_LIMITS.rows} rows.`), { code: 'patch-limit' });
+            }
+            explicitRows.push(row);
+        }
+    }
     const state = new RackState({ rowCount: Math.max(2, ...explicitRows, 0) });
 
     declarations.forEach(declaration => {

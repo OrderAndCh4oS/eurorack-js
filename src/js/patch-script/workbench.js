@@ -2,7 +2,9 @@ import { getPatchScriptCompletions } from './completion.js';
 import { PatchDraftService, draftError } from './draft-service.js';
 import { assertScriptSource } from './evaluator-limits.js';
 import { formatPatchScript } from './formatter.js';
-import { PatchScriptStore } from './storage.js';
+import { PatchScriptStore, MAX_PATCH_SCRIPT_SOURCE_BYTES } from './storage.js';
+
+const plural = (count, singular, many = `${singular}s`) => `${count} ${count === 1 ? singular : many}`;
 import { highlightPatchScript } from './syntax-highlighter.js';
 import { ModuleSourceBrowser } from './module-source-browser.js';
 import { LocalModuleStore } from '../local-modules/store.js';
@@ -104,7 +106,7 @@ export class PatchWorkbench {
         drawer.hidden = true;
         drawer.setAttribute('aria-label', 'Patch workbench');
         drawer.innerHTML = `
-            <div class="patch-workbench-resizer" title="Resize workbench"></div>
+            <div class="patch-workbench-resizer" role="separator" aria-orientation="horizontal" aria-label="Resize workbench" tabindex="0" title="Resize workbench"></div>
             <header class="patch-workbench-tabs">
                 <div role="tablist" aria-label="Code views">
                     <button role="tab" id="workbench-patch-tab" data-tab="patch" aria-selected="true" aria-controls="workbench-patch-panel">Patch</button>
@@ -133,9 +135,9 @@ export class PatchWorkbench {
                 <div class="patch-editor-pane">
                     <div class="patch-editor-code">
                         <pre data-role="syntax-highlight" aria-hidden="true"><code></code></pre>
-                        <textarea data-role="editor" spellcheck="false" aria-label="Patch script editor"></textarea>
+                        <textarea data-role="editor" spellcheck="false" aria-label="Patch script editor" aria-autocomplete="list" aria-controls="patch-workbench-completions" aria-expanded="false"></textarea>
                     </div>
-                    <div data-role="completions" class="patch-completions" role="listbox" hidden></div>
+                    <div id="patch-workbench-completions" data-role="completions" class="patch-completions" role="listbox" aria-label="Patch script completions" hidden></div>
                     <div data-role="status" class="patch-workbench-status">Ready</div>
                 </div>
                 <div class="patch-console-pane">
@@ -159,8 +161,13 @@ export class PatchWorkbench {
     }
 
     bind() {
-        this.document.getElementById('patchWorkbenchToggle')?.addEventListener('click', () => this.toggle());
-        this.drawer.querySelector('[data-action="close"]').addEventListener('click', () => this.toggle(false));
+        this.listenerController?.abort();
+        this.listenerController = new AbortController();
+        const { signal } = this.listenerController;
+        const toggleButton = this.document.getElementById('patchWorkbenchToggle');
+        toggleButton?.setAttribute('aria-expanded', 'false');
+        toggleButton?.addEventListener('click', () => this.toggle(), { signal });
+        this.drawer.querySelector('[data-action="close"]').addEventListener('click', () => this.toggle(false), { signal });
         const tabs = [...this.drawer.querySelectorAll('[data-tab]')];
         tabs.forEach((tab, index) => {
             tab.addEventListener('click', () => this.showTab(tab.dataset.tab));
@@ -205,6 +212,11 @@ export class PatchWorkbench {
             }
         });
         this.document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !this.drawer.hidden && this.drawer.contains(event.target) && !this.completion?.items.length) {
+                event.preventDefault();
+                this.toggle(false);
+                return;
+            }
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' &&
                 !this.drawer.hidden && this.drawer.contains(event.target) && event.target !== this.editor) {
                 event.preventDefault();
@@ -216,26 +228,39 @@ export class PatchWorkbench {
                 event.preventDefault();
                 this.toggle();
             }
-        });
-        this.bindResize();
+        }, { signal });
+        this.bindResize(signal);
     }
 
-    bindResize() {
+    bindResize(signal) {
         const handle = this.drawer.querySelector('.patch-workbench-resizer');
+        const setHeight = height => {
+            const win = this.document.defaultView;
+            const max = (win?.innerHeight || 900) * 0.7;
+            this.drawer.style.height = `${Math.max(180, Math.min(max, height))}px`;
+        };
+        handle.addEventListener('keydown', event => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+            event.preventDefault();
+            const current = this.drawer.getBoundingClientRect().height || 300;
+            setHeight(current + (event.key === 'ArrowUp' ? 24 : -24));
+        });
         handle.addEventListener('pointerdown', event => {
             event.preventDefault();
             const startY = event.clientY;
             const startHeight = this.drawer.getBoundingClientRect().height;
-            const move = next => {
-                const height = Math.max(180, Math.min(this.document.defaultView.innerHeight * 0.7, startHeight + startY - next.clientY));
-                this.drawer.style.height = `${height}px`;
-            };
+            const win = this.document.defaultView;
+            const move = next => setHeight(startHeight + startY - next.clientY);
             const stop = () => {
                 this.document.removeEventListener('pointermove', move);
                 this.document.removeEventListener('pointerup', stop);
+                this.document.removeEventListener('pointercancel', stop);
+                win?.removeEventListener('blur', stop);
             };
-            this.document.addEventListener('pointermove', move);
-            this.document.addEventListener('pointerup', stop);
+            this.document.addEventListener('pointermove', move, { signal });
+            this.document.addEventListener('pointerup', stop, { signal });
+            this.document.addEventListener('pointercancel', stop, { signal });
+            win?.addEventListener('blur', stop, { signal });
         });
     }
 
@@ -244,10 +269,14 @@ export class PatchWorkbench {
         if (force) this.app.patchLibrary?.navigate('rack');
         if (force && !this.sessionSeeded && !this.sessionHasWork) this.loadCurrentRack();
         this.drawer.hidden = !force;
-        this.document.getElementById('patchWorkbenchToggle')?.classList.toggle('active', force);
+        const toggleButton = this.document.getElementById('patchWorkbenchToggle');
+        toggleButton?.classList.toggle('active', force);
+        toggleButton?.setAttribute('aria-expanded', String(force));
         if (force) {
             if (this.activeTab === 'modules') this.moduleBrowser?.focus();
             else this.editor.focus();
+        } else if (this.drawer.contains(this.document.activeElement)) {
+            toggleButton?.focus();
         }
         this.app.renderAllCables?.();
     }
@@ -355,7 +384,11 @@ export class PatchWorkbench {
         clearTimeout(this.autosaveTimer);
         this.autosaveTimer = setTimeout(() => {
             this.store.update(id, { source: this.editor.value });
-            this.setStatus(this.isRackDrifted() ? 'Saved · rack differs from last Apply' : 'Saved locally');
+            if (this.store.lastError) {
+                this.setStatus('Could not save locally — copy your script to keep a backup', 'error');
+            } else {
+                this.setStatus(this.isRackDrifted() ? 'Saved · rack differs from last Apply' : 'Saved locally');
+            }
         }, 300);
         this.updateCompletions();
     }
@@ -397,11 +430,25 @@ export class PatchWorkbench {
         const file = event.target.files?.[0];
         event.target.value = '';
         if (!file) return;
-        this.sessionHasWork = true;
-        const script = this.store.create(file.name.replace(/\.(?:js|txt)$/i, ''), await file.text());
-        this.refreshScriptList();
-        this.loadScript(script.id);
-        this.log('info', `Loaded ${file.name}; source was not evaluated`);
+        if (typeof file.size === 'number' && file.size > MAX_PATCH_SCRIPT_SOURCE_BYTES) {
+            const message = `Script file exceeds the ${Math.round(MAX_PATCH_SCRIPT_SOURCE_BYTES / 1024)} KiB limit.`;
+            this.log('error', message);
+            this.setStatus(message, 'error');
+            return;
+        }
+        try {
+            const source = await file.text();
+            this.sessionHasWork = true;
+            const script = this.store.create(file.name.replace(/\.(?:js|txt)$/i, ''), source);
+            this.refreshScriptList();
+            this.loadScript(script.id);
+            this.log('info', `Loaded ${file.name}; source was not evaluated`);
+        } catch (error) {
+            console.warn('Could not load patch script file', { name: error?.name || 'Error' });
+            const message = error?.message || 'Could not read that script file.';
+            this.log('error', message);
+            this.setStatus(message, 'error');
+        }
     }
 
     async saveAndApply() {
@@ -463,11 +510,11 @@ export class PatchWorkbench {
             this.lastDraftSource = source;
             this.lastDraftScriptId = scriptId;
             const diagnostics = this.lastCompiled.diagnostics;
-            this.log('success', `Valid: ${diagnostics.moduleCount} modules, ${diagnostics.cableCount} cables`);
+            this.log('success', `Valid: ${plural(diagnostics.moduleCount, 'module')}, ${plural(diagnostics.cableCount, 'cable')}`);
             this.log('info', `Processing order: ${diagnostics.processOrder.join(' → ') || '(empty)'}`);
             diagnostics.feedbackRoutes.forEach(route => this.log('info', `Feedback delay: ${route}`));
             diagnostics.warnings.forEach(warning => this.log('warning', warning));
-            this.setStatus(`Valid · ${diagnostics.moduleCount} modules · ${diagnostics.warnings.length} warnings`, 'success');
+            this.setStatus(`Valid · ${plural(diagnostics.moduleCount, 'module')} · ${plural(diagnostics.warnings.length, 'warning')}`, 'success');
             this.updateCompletions();
             return compiled;
         } catch (error) {
@@ -594,11 +641,16 @@ export class PatchWorkbench {
             engine.setProfiling(false);
             this.log('success', 'Profiling stopped');
         } else if (action === 'report') {
-            const report = await engine.requestProfilingReport();
-            this.log('info', `Deadline ${report.deadlineMs.toFixed(3)}ms · blocks p50 ${report.blocks.p50.toFixed(3)} p95 ${report.blocks.p95.toFixed(3)} p99 ${report.blocks.p99.toFixed(3)}ms · ${(report.blocks.p99Utilization * 100).toFixed(1)}%`);
-            Object.entries(report.modules).sort((a, b) => b[1].p99 - a[1].p99).forEach(([id, stats]) => {
-                this.log('info', `${id}: ${stats.samples} samples · p50 ${stats.p50.toFixed(3)} · p95 ${stats.p95.toFixed(3)} · p99 ${stats.p99.toFixed(3)}ms`);
-            });
+            try {
+                const report = await engine.requestProfilingReport();
+                this.log('info', `Deadline ${report.deadlineMs.toFixed(3)}ms · blocks p50 ${report.blocks.p50.toFixed(3)} p95 ${report.blocks.p95.toFixed(3)} p99 ${report.blocks.p99.toFixed(3)}ms · ${(report.blocks.p99Utilization * 100).toFixed(1)}%`);
+                Object.entries(report.modules).sort((a, b) => b[1].p99 - a[1].p99).forEach(([id, stats]) => {
+                    this.log('info', `${id}: ${stats.samples} samples · p50 ${stats.p50.toFixed(3)} · p95 ${stats.p95.toFixed(3)} · p99 ${stats.p99.toFixed(3)}ms`);
+                });
+            } catch (error) {
+                console.warn('Profiling report request failed', { name: error?.name || 'Error' });
+                this.log('error', error?.message || 'Could not read the profiling report. Try again.');
+            }
         } else this.log('error', 'Use :profile start, :profile stop, or :profile report');
     }
 
@@ -669,6 +721,7 @@ export class PatchWorkbench {
         this.completionEl.innerHTML = '';
         this.completion.items.slice(0, 50).forEach((item, index) => {
             const option = this.document.createElement('div');
+            option.id = `patch-completion-option-${index}`;
             option.className = `patch-completion${index === this.completionIndex ? ' selected' : ''}${item.unavailable ? ' unavailable' : ''}`;
             option.setAttribute('role', 'option');
             option.setAttribute('aria-selected', index === this.completionIndex ? 'true' : 'false');
@@ -684,6 +737,8 @@ export class PatchWorkbench {
             this.completionEl.appendChild(option);
         });
         this.completionEl.hidden = false;
+        this.editor.setAttribute('aria-expanded', 'true');
+        this.editor.setAttribute('aria-activedescendant', `patch-completion-option-${this.completionIndex}`);
     }
 
     acceptCompletion(item) {
@@ -698,10 +753,13 @@ export class PatchWorkbench {
         this.completion = null;
         this.completionEl.hidden = true;
         this.completionEl.innerHTML = '';
+        this.editor.setAttribute('aria-expanded', 'false');
+        this.editor.removeAttribute('aria-activedescendant');
     }
 
     dispose() {
         clearTimeout(this.autosaveTimer);
+        this.listenerController?.abort();
         this.unsubscribeHost?.();
         this.drafts.dispose();
         this.moduleBrowser?.dispose();

@@ -1,14 +1,25 @@
-import { getPatchScriptCompletions } from './completion.js';
 import { PatchDraftService, draftError } from './draft-service.js';
 import { assertScriptSource } from './evaluator-limits.js';
 import { formatPatchScript } from './formatter.js';
 import { PatchScriptStore, MAX_PATCH_SCRIPT_SOURCE_BYTES } from './storage.js';
-
-const plural = (count, singular, many = `${singular}s`) => `${count} ${count === 1 ? singular : many}`;
 import { highlightPatchScript } from './syntax-highlighter.js';
 import { ModuleSourceBrowser } from './module-source-browser.js';
 import { LocalModuleStore } from '../local-modules/store.js';
+import {
+    acceptWorkbenchCompletion,
+    handleWorkbenchEditorKeyDown,
+    hideWorkbenchCompletions,
+    renderWorkbenchCompletions,
+    updateWorkbenchCompletions
+} from './workbench-completions.js';
+import {
+    appendWorkbenchLog,
+    runWorkbenchCommand,
+    runWorkbenchProfile,
+    stringifyConsoleValue
+} from './workbench-console.js';
 
+const plural = (count, singular, many = `${singular}s`) => `${count} ${count === 1 ? singular : many}`;
 const STARTER_SCRIPT_ID = '__starter__';
 export const CURRENT_RACK_SCRIPT_ID = '__current_rack__';
 export const PATCH_GUIDE_URL = '/docs/patch-workbench-guide';
@@ -20,49 +31,8 @@ const STARTER_SCRIPT = `patch()
   .connect('osc.triangle', 'main.R')
 `;
 
-function stringify(value) {
-    try {
-        return JSON.stringify(value, (_key, item) => {
-            if (item instanceof ArrayBuffer) return `<ArrayBuffer ${item.byteLength} bytes>`;
-            if (ArrayBuffer.isView(item)) return `<${item.constructor.name} ${item.byteLength} bytes>`;
-            return item;
-        });
-    } catch {
-        return String(value);
-    }
-}
-
 function patchFingerprint(patch) {
     return JSON.stringify(patch);
-}
-
-function caretCoordinates(textarea, documentRef) {
-    const style = documentRef.defaultView?.getComputedStyle?.(textarea);
-    const mirror = documentRef.createElement('div');
-    const properties = [
-        'boxSizing', 'width', 'height', 'overflowX', 'overflowY', 'borderTopWidth', 'borderRightWidth',
-        'borderBottomWidth', 'borderLeftWidth', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
-        'fontStyle', 'fontVariant', 'fontWeight', 'fontStretch', 'fontSize', 'fontFamily', 'lineHeight',
-        'letterSpacing', 'textTransform', 'textIndent', 'textDecoration', 'tabSize'
-    ];
-    mirror.style.position = 'fixed';
-    mirror.style.visibility = 'hidden';
-    mirror.style.whiteSpace = 'pre-wrap';
-    mirror.style.overflowWrap = 'break-word';
-    mirror.style.left = '-9999px';
-    properties.forEach(property => { if (style?.[property]) mirror.style[property] = style[property]; });
-    mirror.textContent = textarea.value.slice(0, textarea.selectionStart);
-    const marker = documentRef.createElement('span');
-    marker.textContent = textarea.value.slice(textarea.selectionStart, textarea.selectionStart + 1) || '.';
-    mirror.appendChild(marker);
-    documentRef.body.appendChild(mirror);
-    const rect = textarea.getBoundingClientRect();
-    const point = {
-        left: rect.left + marker.offsetLeft - textarea.scrollLeft,
-        top: rect.top + marker.offsetTop - textarea.scrollTop + (parseFloat(style?.lineHeight) || 18)
-    };
-    mirror.remove();
-    return point;
 }
 
 export class PatchWorkbench {
@@ -84,7 +54,7 @@ export class PatchWorkbench {
         this.currentRackSource = null;
         this.sessionSeeded = false;
         this.sessionHasWork = false;
-        this.drafts = new PatchDraftService({app, registry, document: documentRef, evaluate, createId});
+        this.drafts = new PatchDraftService({ app, registry, document: documentRef, evaluate, createId });
         this.lastDraftSource = null;
         this.lastDraftScriptId = null;
         this.operationPending = false;
@@ -294,10 +264,11 @@ export class PatchWorkbench {
         }
         if (tab === 'modules') {
             if (!this.moduleBrowser) {
-                this.moduleBrowser = new ModuleSourceBrowser({ document: this.document, registry: this.registry,
-                    localStore: this.moduleStore, ...(this.moduleFetch ? {fetch: this.moduleFetch} : {}),
+                this.moduleBrowser = new ModuleSourceBrowser({
+                    document: this.document, registry: this.registry,
+                    localStore: this.moduleStore, ...(this.moduleFetch ? { fetch: this.moduleFetch } : {}),
                     onUse: async id => {
-                        const {type} = await this.app.localModuleRuntime.activate(id);
+                        const { type } = await this.app.localModuleRuntime.activate(id);
                         // Surface worklet import errors here while the editor is open.
                         await this.app.host.engine?.ensurePluginLoaded(type);
                         const previousIds = new Set(this.app.host.serializePatch().modules.map(module => module.id));
@@ -317,7 +288,8 @@ export class PatchWorkbench {
                     },
                     copy: text => this.app.writeClipboardText
                         ? this.app.writeClipboardText(text)
-                        : this.document.defaultView.navigator.clipboard.writeText(text) });
+                        : this.document.defaultView.navigator.clipboard.writeText(text)
+                });
                 this.moduleBrowser.mount(this.document.getElementById('workbench-modules-panel'));
             }
             void this.moduleBrowser.activate();
@@ -484,7 +456,7 @@ export class PatchWorkbench {
         // A new local script preserves the user's current code and makes agent edits reviewable.
         clearTimeout(this.autosaveTimer);
         if (![CURRENT_RACK_SCRIPT_ID, STARTER_SCRIPT_ID].includes(this.scriptSelect.value)) {
-            this.store.update(this.scriptSelect.value, {source: this.editor.value});
+            this.store.update(this.scriptSelect.value, { source: this.editor.value });
         }
         this.sessionHasWork = true;
         const script = this.store.create('Agent patch', source);
@@ -537,13 +509,15 @@ export class PatchWorkbench {
         } catch { return false; }
     }
 
-    async applyDraft(draftId, {signal, onUnsavedChanges} = {}) {
+    async applyDraft(draftId, { signal, onUnsavedChanges } = {}) {
         if (this.operationPending || this.drafts.isBusy) throw draftError('busy', 'A patch operation is still running.');
         this.operationPending = true;
         try {
-            const result = await this.drafts.apply(draftId, {signal, onUnsavedChanges, isCurrent: () =>
-                this.lastCompiled?.draftId === draftId && this.lastDraftSource === this.editor.value &&
-                this.lastDraftScriptId === this.scriptSelect.value});
+            const result = await this.drafts.apply(draftId, {
+                signal, onUnsavedChanges, isCurrent: () =>
+                    this.lastCompiled?.draftId === draftId && this.lastDraftSource === this.editor.value &&
+                    this.lastDraftScriptId === this.scriptSelect.value
+            });
             if (!result.applied) return result;
             this.lastDraftSource = null;
             this.lastAppliedFingerprint = patchFingerprint(this.app.host.serializePatch());
@@ -576,7 +550,7 @@ export class PatchWorkbench {
         // Keep performance MIDI out of the text console, which redraws its history for every entry.
         if (event.type === 'module-event' && event.event?.type === 'midi-notes') return;
         if (['module-event', 'module-error', 'audio-error', 'audio-started', 'audio-stopped'].includes(event.type)) {
-            this.log(event.type.includes('error') ? 'error' : 'event', `${event.type}: ${stringify(event.diagnostic || event.error || event.event || '')}`);
+            this.log(event.type.includes('error') ? 'error' : 'event', `${event.type}: ${stringifyConsoleValue(event.diagnostic || event.error || event.event || '')}`);
         }
         const driftMessage = 'Saved · rack differs from last Apply';
         if (['module-added', 'module-removed', 'cables-changed', 'param-changed', 'midi-mappings-changed', 'patch-loaded'].includes(event.type)
@@ -585,114 +559,10 @@ export class PatchWorkbench {
         }
     }
 
-    log(kind, message) {
-        const stamp = new Date().toLocaleTimeString();
-        this.logEntries.push({ kind, message: String(message), stamp });
-        if (this.logEntries.length > 500) this.logEntries.splice(0, this.logEntries.length - 500);
-        this.output.textContent = this.logEntries.map(entry => `[${entry.stamp}] ${entry.kind.toUpperCase()} ${entry.message}`).join('\n');
-        this.output.scrollTop = this.output.scrollHeight;
-    }
-
-    async runCommand(rawCommand) {
-        const command = rawCommand.trim();
-        if (!command) return;
-        this.log('command', command);
-        const [name, ...args] = command.split(/\s+/);
-        if (name === ':help') {
-            this.log('info', ':modules :describe :rack :json :validate :apply :snapshot :profile start|stop|report :clear');
-            this.log('info', `Guide: ${PATCH_GUIDE_URL} · Reference: ${PATCH_REFERENCE_URL}`);
-        } else if (name === ':modules') {
-            const filter = args.join(' ').toLowerCase();
-            this.registry.getAllDefinitions().filter(def => !filter || `${def.id} ${def.name}`.toLowerCase().includes(filter))
-                .forEach(def => this.log('info', `${def.id} — ${def.name} · ${def.category} · ${def.hp}HP`));
-        } else if (name === ':describe') {
-            const id = args[0];
-            const state = this.app.state.getModule(id);
-            const def = this.registry.get(state?.type || id);
-            if (!def) this.log('error', `Unknown module type or instance "${id || ''}"`);
-            else this.log('info', stringify({ id: state?.id, type: def.id, params: state?.params, ui: def.ui }));
-        } else if (name === ':rack') {
-            this.log('info', stringify(this.app.host.serializePatch()));
-        } else if (name === ':json') {
-            this.log('info', JSON.stringify(this.app.host.serializePatch(), null, 2));
-        } else if (name === ':validate') {
-            await this.validate();
-        } else if (name === ':apply') {
-            await this.apply();
-        } else if (name === ':snapshot') {
-            this.snapshot();
-        } else if (name === ':profile') {
-            await this.profile(args[0]);
-        } else if (name === ':clear') {
-            this.logEntries = [];
-            this.output.textContent = '';
-        } else {
-            this.log('error', `Unknown command "${name}"; use :help`);
-        }
-    }
-
-    async profile(action) {
-        const engine = this.app.host.engine;
-        if (!engine) return this.log('error', 'Audio must be running to use profiling');
-        if (action === 'start') {
-            engine.setProfiling(true, { reset: true });
-            this.log('success', 'Profiling started and counters reset');
-        } else if (action === 'stop') {
-            engine.setProfiling(false);
-            this.log('success', 'Profiling stopped');
-        } else if (action === 'report') {
-            try {
-                const report = await engine.requestProfilingReport();
-                this.log('info', `Deadline ${report.deadlineMs.toFixed(3)}ms · blocks p50 ${report.blocks.p50.toFixed(3)} p95 ${report.blocks.p95.toFixed(3)} p99 ${report.blocks.p99.toFixed(3)}ms · ${(report.blocks.p99Utilization * 100).toFixed(1)}%`);
-                Object.entries(report.modules).sort((a, b) => b[1].p99 - a[1].p99).forEach(([id, stats]) => {
-                    this.log('info', `${id}: ${stats.samples} samples · p50 ${stats.p50.toFixed(3)} · p95 ${stats.p95.toFixed(3)} · p99 ${stats.p99.toFixed(3)}ms`);
-                });
-            } catch (error) {
-                console.warn('Profiling report request failed', { name: error?.name || 'Error' });
-                this.log('error', error?.message || 'Could not read the profiling report. Try again.');
-            }
-        } else this.log('error', 'Use :profile start, :profile stop, or :profile report');
-    }
-
-    handleEditorKeyDown(event) {
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-            event.preventDefault();
-            void this.saveAndApply();
-            return;
-        }
-        if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-            event.preventDefault();
-            if (event.shiftKey) void this.validate();
-            else void this.apply();
-            return;
-        }
-        if ((event.ctrlKey || event.metaKey) && event.key === ' ') {
-            event.preventDefault();
-            this.updateCompletions(true);
-            return;
-        }
-        if (!this.completion?.items.length) {
-            if (event.key === 'Tab') {
-                event.preventDefault();
-                this.insertText('  ');
-            }
-            return;
-        }
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            event.preventDefault();
-            const delta = event.key === 'ArrowDown' ? 1 : -1;
-            this.completionIndex = (this.completionIndex + delta + this.completion.items.length) % this.completion.items.length;
-            this.renderCompletions();
-        } else if (event.key === 'Tab' || event.key === 'Enter') {
-            const item = this.completion.items[this.completionIndex];
-            if (item?.unavailable) return;
-            event.preventDefault();
-            this.acceptCompletion(item);
-        } else if (event.key === 'Escape') {
-            event.preventDefault();
-            this.hideCompletions();
-        }
-    }
+    log(kind, message) { appendWorkbenchLog(this, kind, message); }
+    runCommand(rawCommand) { return runWorkbenchCommand(this, rawCommand, { guideUrl: PATCH_GUIDE_URL, referenceUrl: PATCH_REFERENCE_URL }); }
+    profile(action) { return runWorkbenchProfile(this, action); }
+    handleEditorKeyDown(event) { handleWorkbenchEditorKeyDown(this, event); }
 
     insertText(text) {
         const start = this.editor.selectionStart;
@@ -700,62 +570,10 @@ export class PatchWorkbench {
         this.editor.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
-    updateCompletions(force = false) {
-        const completion = getPatchScriptCompletions({
-            source: this.editor.value,
-            cursor: this.editor.selectionStart,
-            registry: this.registry,
-            lastPatch: this.lastCompiled?.patch || null
-        });
-        if (!completion.items.length && !force) return this.hideCompletions();
-        this.completion = completion;
-        this.completionIndex = 0;
-        this.renderCompletions();
-    }
-
-    renderCompletions() {
-        if (!this.completion?.items.length) return this.hideCompletions();
-        const point = caretCoordinates(this.editor, this.document);
-        this.completionEl.style.left = `${Math.max(8, point.left)}px`;
-        this.completionEl.style.top = `${Math.max(8, point.top)}px`;
-        this.completionEl.innerHTML = '';
-        this.completion.items.slice(0, 50).forEach((item, index) => {
-            const option = this.document.createElement('div');
-            option.id = `patch-completion-option-${index}`;
-            option.className = `patch-completion${index === this.completionIndex ? ' selected' : ''}${item.unavailable ? ' unavailable' : ''}`;
-            option.setAttribute('role', 'option');
-            option.setAttribute('aria-selected', index === this.completionIndex ? 'true' : 'false');
-            const label = this.document.createElement('strong');
-            label.textContent = item.label;
-            const detail = this.document.createElement('small');
-            detail.textContent = item.detail || '';
-            option.append(label, detail);
-            option.addEventListener('mousedown', event => {
-                event.preventDefault();
-                if (!item.unavailable) this.acceptCompletion(item);
-            });
-            this.completionEl.appendChild(option);
-        });
-        this.completionEl.hidden = false;
-        this.editor.setAttribute('aria-expanded', 'true');
-        this.editor.setAttribute('aria-activedescendant', `patch-completion-option-${this.completionIndex}`);
-    }
-
-    acceptCompletion(item) {
-        const { from, to } = this.completion;
-        this.editor.setRangeText(item.insertText, from, to, 'end');
-        this.editor.dispatchEvent(new Event('input', { bubbles: true }));
-        this.hideCompletions();
-        this.editor.focus();
-    }
-
-    hideCompletions() {
-        this.completion = null;
-        this.completionEl.hidden = true;
-        this.completionEl.innerHTML = '';
-        this.editor.setAttribute('aria-expanded', 'false');
-        this.editor.removeAttribute('aria-activedescendant');
-    }
+    updateCompletions(force = false) { updateWorkbenchCompletions(this, force); }
+    renderCompletions() { renderWorkbenchCompletions(this); }
+    acceptCompletion(item) { acceptWorkbenchCompletion(this, item); }
+    hideCompletions() { hideWorkbenchCompletions(this); }
 
     dispose() {
         clearTimeout(this.autosaveTimer);

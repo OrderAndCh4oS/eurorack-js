@@ -1,0 +1,531 @@
+/* Custom panels can read the shared colors through the original variable names. */
+:is(.module-color-one, .module-color-two, .module-color-three, .module-color-four,
+    .module-color-five, .module-color-six, .module-color-seven, .module-color-eight,
+    .module-color-nine, .module-color-ten, .module-color-eleven, .module-color-twelve) {
+    --module-color: var(--factory-module-bg);
+    --module-color-dark: var(--factory-module-dark-bg);
+}
+
+/* Industrial rack and panel colors */
+body.skin-factory {
+    --factory-rack-side-overlap: 5px;
+    --factory-rack-left-overlap: 3px;
+    --factory-rack-vertical-overlap: 2px;
+    --factory-rack-rail-size: 6px;
+    --module-height: 360px;
+    background: var(--factory-black);
+    color: var(--factory-paper);
+    font-family: 'Courier New', 'IBM Plex Mono', monospace;
+    letter-spacing: 0;
+}
+
+body.skin-factory .module-color-one {
+    --factory-module-bg: #f0eee2;
+    --factory-module-header: #f7f4e9;
+    --factory-module-dark-bg: #0d0e0d;
+    --factory-module-dark-header: #20211f;
+}
+
+body.skin-factory .module-color-two {
+    --factory-module-bg: #ebe7da;
+    --factory-module-header: #f3efe3;
+    --factory-module-dark-bg: #121312;
+    --factory-module-dark-header: #252622;
+}
+
+body.skin-factory .module-color-three {
+    --factory-module-bg: #e3ded1;
+    --factory-module-header: #ece7da;
+    --factory-module-dark-bg: #171817;
+    --factory-module-dark-header: #2b2c28;
+}
+
+body.skin-factory .module-color-four {
+    --factory-module-bg: #d9d2c2;
+    --factory-module-header: #e4ddcd;
+    --factory-module-dark-bg: #1c1d1b;
+    --factory-module-dark-header: #30312c;
+}
+
+body.skin-factory .module-color-five {
+    --factory-module-bg: #cec6b6;
+    --factory-module-header: #d9d2c2;
+    --factory-module-dark-bg: #22221f;
+    --factory-module-dark-header: #363630;
+}
+
+body.skin-factory .module-color-six {
+    --factory-module-bg: #c3baaa;
+    --factory-module-header: #d0c7b6;
+    --factory-module-dark-bg: #151615;
+    --factory-module-dark-header: #292a26;
+}
+
+body.skin-factory .module-color-seven {
+    --factory-module-bg: #ddddd6;
+    --factory-module-header: #e8e8df;
+    --factory-module-dark-bg: #1a1b1a;
+    --factory-module-dark-header: #2e2f2a;
+}
+
+body.skin-factory .module-color-eight {
+    --factory-module-bg: #d2d1c8;
+    --factory-module-header: #deddd3;
+    --factory-module-dark-bg: #242421;
+    --factory-module-dark-header: #383832;
+}
+
+body.skin-factory .module-color-nine {
+    --factory-module-bg: #c8c7be;
+    --factory-module-header: #d5d3c9;
+    --factory-module-dark-bg: #191a19;
+    --factory-module-dark-header: #2d2e29;
+}
+
+body.skin-factory .module-color-ten {
+    --factory-module-bg: #e8e4d5;
+    --factory-module-header: #f0ecde;
+    --factory-module-dark-bg: #20201e;
+    --factory-module-dark-header: #34342f;
+}
+
+body.skin-factory .module-color-eleven {
+    --factory-module-bg: #d5cdbc;
+    --factory-module-header: #e0d8c8;
+    --factory-module-dark-bg: #161817;
+    --factory-module-dark-header: #2a2c28;
+}
+
+body.skin-factory .module-color-twelve {
+    --factory-module-bg: #bfbaae;
+    --factory-module-header: #cbc6ba;
+    --factory-module-dark-bg: #262623;
+    --factory-module-dark-header: #3a3933;
+}
+
+body.theme-dark :is(.module, .sidebar-module-color, .spacer-swatch) {
+    --factory-module-bg: var(--factory-module-dark-bg, var(--factory-panel));
+    --factory-module-header: var(--factory-module-dark-header, var(--factory-panel-light));
+}
+
+body.skin-factory::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.05;
+    background: var(--factory-paper);
+    mix-blend-mode: screen;
+}
+
+body.theme-dark::before {
+    opacity: 0.03;
+    mix-blend-mode: normal;
+}
+
+body.skin-factory #toolbar {
+    height: 52px;
+    background: var(--factory-paper);
+    border-bottom: 3px solid var(--factory-ink);
+    box-shadow: none;
+    color: var(--factory-ink);
+    gap: 6px;
+}
+
+body.theme-dark #toolbar input[type="text"]::placeholder,
+body.theme-dark .rack-row.empty {
+    color: var(--factory-muted);
+}
+
+body.theme-dark #toolbar input[type="text"]:focus::placeholder {
+    color: var(--factory-action-ink);
+}
+
+body.skin-factory .toolbar-section {
+    gap: 4px;
+}
+
+body.skin-factory .toolbar-divider {
+    height: 32px;
+    width: 2px;
+    background: var(--factory-ink);
+}
+
+body.skin-factory #toolbar button,
+body.skin-factory #toolbar input[type="text"] {
+    border: 2px solid var(--factory-ink);
+    border-radius: 0;
+    background: var(--factory-paper);
+    color: var(--factory-ink);
+    box-shadow: none;
+    transition: none;
+    font-family: inherit;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+body.skin-factory #toolbar button:hover,
+body.skin-factory #toolbar input[type="text"]:focus {
+    background: var(--factory-orange);
+    color: var(--factory-action-ink, var(--factory-ink));
+    outline: none;
+}
+
+body.skin-factory #toolbar button.primary,
+body.skin-factory #toolbar button.active {
+    background: var(--factory-orange);
+    color: var(--factory-action-ink, var(--factory-ink));
+}
+
+body.skin-factory .app-container {
+    margin-top: 52px;
+    height: calc(100vh - 52px);
+    background: var(--factory-black);
+}
+
+body.skin-factory .sidebar {
+    background: var(--factory-paper);
+    border-right: 3px solid var(--factory-ink);
+    box-shadow: inset 18px 0 0 var(--factory-orange);
+    padding: 0 0 8px 18px;
+}
+
+body.skin-factory .sidebar-category {
+    padding: 12px 10px 5px;
+    color: var(--factory-ink);
+    background: var(--factory-paper);
+    border-bottom: 1px solid var(--factory-ink);
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 900;
+}
+
+body.skin-factory .sidebar-module {
+    background: color-mix(in srgb, var(--factory-paper) 96%, transparent);
+    border-bottom: 1px solid var(--factory-ink);
+    color: var(--factory-ink);
+    padding: 8px 10px;
+}
+
+body.skin-factory .sidebar-module:hover {
+    background: var(--factory-orange);
+    color: var(--factory-action-ink, var(--factory-ink));
+}
+
+body.skin-factory .sidebar-module:hover .sidebar-module-name,
+body.skin-factory .sidebar-module:hover .sidebar-module-hp {
+    color: var(--factory-action-ink, var(--factory-ink));
+}
+
+body.skin-factory .sidebar-module-color {
+    border-radius: 0;
+    border: 2px solid var(--factory-ink);
+    background: var(--factory-module-bg) !important;
+    filter: saturate(0.2) contrast(1.4);
+}
+
+body.theme-dark .sidebar-module-color {
+    filter: saturate(1.08) contrast(1.18);
+}
+
+body.skin-factory .sidebar-module-name,
+body.skin-factory .sidebar-module-hp {
+    color: var(--factory-ink);
+    font-family: inherit;
+    font-weight: 900;
+}
+
+body.skin-factory .rack-container {
+    background: var(--factory-paper);
+    border-right: 3px solid var(--factory-ink);
+}
+
+body.skin-factory .rack-row {
+    background: var(--factory-panel-light);
+    border: 0;
+    border-radius: 0;
+    outline: 3px solid var(--factory-ink);
+    outline-offset: 0;
+    box-shadow: none;
+    width: calc(84 * var(--hp-unit) - var(--factory-rack-side-overlap));
+    height: calc(var(--module-height) + (2 * var(--factory-rack-rail-size)));
+    min-height: calc(var(--module-height) + (2 * var(--factory-rack-rail-size)));
+    padding: 0;
+    overflow: visible;
+}
+
+body.skin-factory .rack-row::before,
+body.skin-factory .rack-row::after {
+    background: var(--factory-ink);
+    height: var(--factory-rack-rail-size);
+}
+
+body.skin-factory .rack-row .module {
+    height: calc(100% + (2 * var(--factory-rack-vertical-overlap)));
+    margin-top: calc(-1 * var(--factory-rack-vertical-overlap));
+    margin-bottom: calc(-1 * var(--factory-rack-vertical-overlap));
+    align-self: stretch;
+    z-index: 2;
+}
+
+body.skin-factory .rack-row .module:first-of-type {
+    margin-left: calc(-1 * var(--factory-rack-left-overlap));
+}
+
+body.skin-factory .module {
+    border-left: 1px solid var(--factory-ink);
+    border-right: 0;
+    color: var(--factory-ink);
+    background: var(--factory-module-bg, var(--factory-panel)) !important;
+    box-shadow:
+        inset 0 0 0 1px color-mix(in srgb, var(--factory-ink) 18%, transparent),
+        inset 0 18px 0 var(--factory-module-header, var(--factory-panel-light));
+}
+
+body.skin-factory .module::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 18px;
+    background: var(--factory-module-header, var(--factory-panel-light));
+    border-bottom: 1px solid var(--factory-ink);
+    pointer-events: none;
+    z-index: 0;
+}
+
+body.skin-factory .module-label {
+    color: var(--factory-ink);
+    font-family: inherit;
+    font-size: 9px;
+    font-weight: 900;
+    margin-bottom: 8px;
+    position: relative;
+    z-index: 1;
+    text-shadow: none;
+}
+
+body.skin-factory .module-content {
+    gap: 4px;
+    position: relative;
+    z-index: 1;
+}
+
+body.skin-factory .knob {
+    background: var(--factory-ink);
+    border: 1px solid var(--factory-ink);
+    box-shadow:
+        inset 0 0 0 2px var(--factory-paper),
+        0 0 0 1px var(--factory-orange);
+}
+
+body.skin-factory .knob::after {
+    background: var(--factory-paper);
+    box-shadow: none;
+}
+
+body.skin-factory .knob-label,
+body.skin-factory .jack-label,
+body.skin-factory .socket-column-label,
+body.skin-factory .section-label,
+body.skin-factory .rec-led-label,
+body.skin-factory .rec-time:not(.recording),
+body.skin-factory .rec-jack-label,
+body.skin-factory .scope-section-label,
+body.skin-factory .spectrum-section-label,
+body.skin-factory .spectrum-freq-labels,
+body.skin-factory .plot-section-label,
+body.skin-factory .plot-stats,
+body.skin-factory .spectrogram-section-label,
+body.skin-factory .spectrogram-labels,
+body.skin-factory .db-channel-label,
+body.skin-factory .db-section-label,
+body.skin-factory .seq-io-label {
+    color: var(--factory-ink);
+    font-family: inherit;
+    font-weight: 900;
+}
+
+body.skin-factory .section-label {
+    border-top: 1px solid var(--factory-ink);
+    padding-top: 3px;
+    margin-top: 1px;
+}
+
+body.skin-factory .jack {
+    background: var(--factory-paper);
+    border: 1px solid var(--factory-ink);
+    box-shadow: inset 0 0 0 2px var(--factory-paper);
+}
+
+body.skin-factory .jack::after {
+    background: var(--factory-ink);
+    border: 0;
+}
+
+body.skin-factory .jack.output {
+    border-color: var(--factory-ink);
+    box-shadow:
+        inset 0 0 0 2px var(--factory-paper),
+        0 0 0 1px var(--factory-orange);
+}
+
+body.skin-factory .jack.input {
+    border-color: var(--factory-ink);
+}
+
+body.skin-factory .jack.connected {
+    background: var(--factory-orange);
+}
+
+body.skin-factory .switch,
+body.skin-factory .octave-btn,
+body.skin-factory .toggle-btn {
+    background: var(--factory-paper);
+    border: 1px solid var(--factory-ink);
+    border-radius: 0;
+    color: var(--factory-ink);
+    box-shadow: none;
+    font-family: inherit;
+    font-weight: 900;
+}
+
+body.skin-factory .octave-btn {
+    width: 12px;
+    height: 14px;
+    font-size: 6px;
+    line-height: 1;
+}
+
+body.skin-factory .toggle-btn {
+    width: 10px;
+    height: 10px;
+}
+
+body.skin-factory .switch {
+    width: 14px;
+    height: 22px;
+}
+
+body.skin-factory .switch::after {
+    width: 10px;
+    height: 8px;
+    background: var(--factory-ink);
+    border-radius: 0;
+}
+
+body.skin-factory .switch.on::after {
+    top: 11px;
+}
+
+body.skin-factory .octave-btn.active,
+body.skin-factory .toggle-btn.active {
+    background: var(--factory-orange);
+    border-color: var(--factory-ink);
+    color: var(--factory-action-ink, var(--factory-ink));
+    box-shadow: none;
+}
+
+body.skin-factory .action-row {
+    gap: 3px;
+    padding: 1px 0;
+}
+
+body.skin-factory .action-btn {
+    min-width: 0;
+    height: 18px;
+    padding: 0 5px;
+    border: 1px solid var(--factory-ink);
+    border-radius: 0;
+    background: var(--factory-paper);
+    color: var(--factory-ink);
+    box-shadow: none;
+    font-family: inherit;
+    font-size: 7px;
+    font-weight: 900;
+    letter-spacing: 0.25px;
+}
+
+body.skin-factory .action-btn:hover {
+    background: color-mix(in srgb, var(--factory-paper) 76%, var(--factory-orange));
+}
+
+body.skin-factory .action-btn:focus-visible {
+    outline-color: var(--factory-orange);
+}
+
+body.skin-factory .action-btn.active,
+body.skin-factory .action-btn.is-pending,
+body.skin-factory .action-btn:active {
+    background: var(--factory-orange);
+    border-color: var(--factory-ink);
+    color: var(--factory-action-ink, var(--factory-ink));
+    box-shadow: none;
+}
+
+body.skin-factory .led {
+    background: var(--factory-paper);
+    border: 1px solid var(--factory-ink);
+    box-shadow: none;
+}
+
+body.skin-factory .led.active,
+body.skin-factory .led.green.active {
+    background: var(--factory-orange);
+    border-color: var(--factory-ink);
+    box-shadow:
+        inset 0 0 0 1px color-mix(in srgb, var(--factory-paper) 42%, transparent),
+        0 0 5px color-mix(in srgb, var(--factory-orange) 42%, transparent);
+}
+
+body.skin-factory .seq-gate-btn.active {
+    background: var(--factory-orange);
+    border-color: var(--factory-ink);
+    box-shadow:
+        inset 0 0 0 1px color-mix(in srgb, var(--factory-paper) 42%, transparent),
+        0 0 5px color-mix(in srgb, var(--factory-orange) 42%, transparent);
+}
+
+body.skin-factory .cable {
+    stroke-width: 5;
+    filter: none;
+}
+
+body.skin-factory .rack-bottom-bar {
+    gap: 10px;
+}
+
+body.skin-factory .cable-hints {
+    color: var(--factory-ink);
+    font: 400 9px / 1.35 var(--site-heading-font, Arial, sans-serif);
+    text-transform: none;
+}
+
+body.skin-factory .app-footer {
+    color: var(--factory-ink);
+    font-family: inherit;
+    font-weight: 900;
+    text-transform: uppercase;
+    gap: 6px;
+}
+
+body.skin-factory .app-footer a {
+    color: var(--factory-ink);
+    background: var(--factory-paper);
+    border: 2px solid var(--factory-ink);
+    font-size: 10px;
+    padding: 3px 6px;
+    text-decoration: none;
+}
+
+body.skin-factory .app-footer a:hover {
+    background: var(--factory-orange);
+    color: var(--factory-action-ink, var(--factory-ink));
+}
+
+body.skin-factory .drop-indicator {
+    border: 3px dashed var(--factory-orange);
+    border-radius: 0;
+}

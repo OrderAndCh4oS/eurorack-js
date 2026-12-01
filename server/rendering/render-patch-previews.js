@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
+import { readRackCss } from './rack-page.js';
 
 const origin = 'https://rack-preview.invalid';
 const types = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
@@ -13,7 +14,9 @@ async function serveRendererFile(route) {
     if (url.origin !== origin) return route.abort();
     const path = url.pathname;
     if (!rendererFiles.has(path) && !/^\/js\/(?:[\w-]+\/)*[\w-]+\.js$/.test(path)) return route.abort();
-    const body = await readFile(new URL(`../../src${path}`, import.meta.url));
+    const body = path === '/styles/rack.css'
+        ? await readRackCss()
+        : await readFile(new URL(`../../src${path}`, import.meta.url));
     return route.fulfill({ contentType: types[path.split('.').at(-1)], body });
 }
 

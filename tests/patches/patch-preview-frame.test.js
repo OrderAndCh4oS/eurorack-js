@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PluginRegistry } from '../../src/js/rack/registry.js';
 import { createRackHost } from '../../src/js/app/rack-host.js';
-import { inlineRackStyles } from '../../server/rendering/rack-page.js';
+import { inlineRackStyles, RACK_CSS_PARTIALS } from '../../server/rendering/rack-page.js';
 import {
     drawPreviewCables,
     extractRackStyles,
@@ -12,7 +12,7 @@ import {
 } from '../../src/js/patches/patch-preview-frame.js';
 
 const indexHtml = readFileSync('src/index.html', 'utf8');
-const rackCss = readFileSync('src/styles/rack.css', 'utf8');
+const rackCss = RACK_CSS_PARTIALS.map(file => readFileSync(`src/styles/rack/${file}`, 'utf8').trimEnd()).join('\n\n') + '\n';
 const styles = validateRackStyles(rackCss);
 let rendered;
 

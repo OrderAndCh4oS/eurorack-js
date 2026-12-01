@@ -1,0 +1,384 @@
+:root {
+    --hp-unit: 18px;
+    --module-height: 380px;
+    --jack-size: 24px;
+    --knob-size: 32px;
+    --knob-sm: 20px;
+    --control-column-gap: 10px;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+}
+
+body {
+    overflow: hidden;
+}
+
+.module {
+    border: none;
+    border-radius: 0;
+    height: var(--module-height);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 8px 4px;
+    position: relative;
+    flex-shrink: 0;
+    flex-grow: 0;
+}
+
+.module-2hp { width: calc(var(--hp-unit) * 2); }
+.module-3hp { width: calc(var(--hp-unit) * 3); }
+.module-4hp { width: calc(var(--hp-unit) * 4); }
+.module-6hp { width: calc(var(--hp-unit) * 6); }
+.module-8hp { width: calc(var(--hp-unit) * 8); }
+.module-10hp { width: calc(var(--hp-unit) * 10); }
+.module-12hp { width: calc(var(--hp-unit) * 12); }
+.module-14hp { width: calc(var(--hp-unit) * 14); }
+.module-16hp { width: calc(var(--hp-unit) * 16); }
+
+.module-label {
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.module-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
+/* Knobs */
+.knob-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+
+.knob {
+    width: var(--knob-size);
+    height: var(--knob-size);
+    border-radius: 50%;
+    position: relative;
+    cursor: pointer;
+}
+
+.knob::after {
+    content: '';
+    position: absolute;
+    width: 3px;
+    height: 10px;
+    border-radius: 1px;
+    top: 4px;
+    left: 50%;
+    transform-origin: bottom center;
+    transform: translateX(-50%);
+}
+
+.knob-label {
+    font-size: 7px;
+    text-transform: uppercase;
+}
+
+/* Small trimmer-style potentiometer */
+.knob.knob-sm {
+    width: var(--knob-sm);
+    height: var(--knob-sm);
+}
+
+/* Shorter pointer on trimmers. */
+.knob.knob-sm::after {
+    width: 2px;
+    height: 7px;
+    top: 3px;
+}
+
+.knob.knob-sm:hover {
+    background:
+        radial-gradient(circle at 50% 50%, #555 0%, #454545 60%, #353535 100%);
+}
+
+/* Jacks */
+.jack-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+
+.jack {
+    width: var(--jack-size);
+    height: var(--jack-size);
+    border-radius: 50%;
+    position: relative;
+    cursor: crosshair;
+}
+
+.jack::after {
+    content: '';
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.jack-label {
+    font-size: 6px;
+    text-transform: uppercase;
+}
+
+/* Jack rows */
+.jack-row {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.socket-split {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+}
+
+.socket-column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+}
+
+.socket-column-label {
+    font-size: 6px;
+    text-transform: uppercase;
+    line-height: 1;
+}
+
+.socket-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 6px;
+    justify-items: center;
+}
+
+.socket-grid .jack-container {
+    width: 28px;
+}
+
+/* A 3 HP panel fits full-size jacks on two staggered columns. Their
+   centers are 26 px apart horizontally and 22 px apart vertically. */
+.socket-stagger-pairs { justify-content: center; }
+.socket-stagger-pairs .socket-grid {
+    width: 50px;
+    grid-auto-rows: 44px;
+    align-items: start;
+    gap: 0 2px;
+}
+.socket-stagger-pairs .socket-grid:has(> :last-child:nth-child(even)) { padding-bottom: 12px; }
+.socket-stagger-pairs .jack-container { width: 24px; }
+.socket-stagger-pairs .jack-container:nth-child(even) { transform: translateY(22px); }
+
+/* Compact elements for wider modules */
+.module-8hp .jack-row {
+    gap: 2px;
+}
+
+/* Leave clear panel between the 1px outer rings on neighbouring controls. */
+.jack-row:has(> :is(.knob-container, .jack-container)) {
+    column-gap: var(--control-column-gap);
+}
+
+/* A 2 HP panel is 36px wide. Keep room for the next panel's dial,
+   while retaining the standard knob's footprint and pointer target. */
+body.skin-factory .module-2hp .knob:not(.knob-sm) {
+    width: 24px;
+    height: 24px;
+    margin: 4px;
+}
+body.skin-factory .module-2hp .knob:not(.knob-sm)::before {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+}
+
+.module-8hp .jack {
+    width: 20px;
+    height: 20px;
+}
+
+.module-8hp .switch {
+    width: 14px;
+    height: 20px;
+}
+
+.module-8hp .switch::after {
+    width: 10px;
+    height: 8px;
+    left: 1px;
+    top: 2px;
+}
+
+.module-8hp .switch.on::after {
+    top: 9px;
+}
+
+.module-8hp .knob {
+    width: 28px;
+    height: 28px;
+}
+
+.module-8hp .knob::after {
+    height: 8px;
+    top: 3px;
+}
+
+/* LEDs */
+.led {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+}
+
+/* Switches */
+.switch-positions {
+    max-width: 100%;
+}
+
+.switch {
+    padding: 0;
+    cursor: pointer;
+    position: relative;
+}
+
+.switch::after {
+    content: '';
+    position: absolute;
+    left: 1px;
+    top: 2px;
+    transition: top 0.1s;
+}
+
+/* Button bank (octave select) */
+.button-bank {
+    display: flex;
+    gap: 2px;
+    padding: 2px 0;
+}
+
+.octave-btn {
+    cursor: pointer;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Toggle buttons (gate on/off) */
+.toggle-row {
+    display: flex;
+    gap: 2px;
+    padding: 2px 0;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.toggle-btn {
+    font-size: 6px;
+    cursor: pointer;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Declarative module actions (Reset, Mutate, Recall, etc.) */
+.action-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.action-btn {
+    appearance: none;
+    line-height: 1;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+        background 80ms ease,
+        border-color 80ms ease,
+        color 80ms ease,
+        box-shadow 80ms ease;
+}
+
+.action-btn:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.action-btn.active,
+.action-btn.is-pending,
+.action-btn:active {
+    transform: none;
+}
+
+/* Cable SVG overlay */
+#cable-svg {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 100;
+}
+
+.cable {
+    fill: none;
+    stroke-linecap: round;
+    transition: opacity 120ms ease;
+}
+
+body.cables-dimmed .cable:not(.cable-preview) {
+    opacity: 0.25;
+}
+
+body.cable-drag-active .cable:not(.cable-preview) {
+    opacity: 0.25;
+}
+
+.cable-preview {
+    opacity: 1;
+    stroke-dasharray: 8 4;
+}
+
+.cable-detached {
+    visibility: hidden;
+}
+
+/* Spacer */
+.spacer {
+    flex: 1;
+}
+
+/* Section dividers */
+.section-label {
+    font-size: 6px;
+    width: 100%;
+    text-align: center;
+}

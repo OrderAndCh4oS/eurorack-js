@@ -1,4 +1,4 @@
-const STYLE_URL = /^\/styles\/(?:theme|app|midi-tools|legal)-[a-f0-9]{16}\.css$/;
+const STYLE_URL = /^\/styles\/(?:theme|app|midi-tools|email-sign-in)-[a-f0-9]{16}\.css$/;
 const PRELOAD_MODULE_URL = /^\/js\/app\/(?:(?:rack|modules|sampler-kits|demo-patches|processor|tooltip)-[a-f0-9]{16}|app)\.js$/;
 const PAGE_SCRIPT_URL = /^\/js\/app\/(?:theme-mode|patch-detail)-[a-f0-9]{16}\.js$/;
 

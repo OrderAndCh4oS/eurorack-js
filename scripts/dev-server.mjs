@@ -65,7 +65,7 @@ createServer(async (incoming, outgoing) => {
                 value.trim() === '*' || value.trim().replace(/^W\//, '') === tag);
             if (matched) { outgoing.writeHead(304); outgoing.end(); return; }
         }
-        const cacheControl = /^\/js\/app\/(?:rack|patch-start|modules|sampler-kits|demo-patches|processor|theme-mode|tooltip|content-page|patch-detail|email-sign-in|midi-knobs)-[a-f0-9]{16}\.js$/.test(pathname) || /^\/styles\/(?:theme|app|midi-tools|legal)-[a-f0-9]{16}\.css$/.test(pathname) || /^\/fonts\/[^/]+\.[a-f0-9]{8}\.woff2$/.test(pathname) || /^\/patch-previews\/(?:introduction\/)?[a-f0-9]{64}\.webp$/.test(pathname) || /^\/social-cards\/[a-f0-9]{64}\.png$/.test(pathname) || /^\/wasm\/audio-analysis\/audio-analysis-[a-f0-9]{64}\.(?:wasm|js)$/.test(pathname)
+        const cacheControl = /^\/js\/app\/(?:rack|patch-start|modules|sampler-kits|demo-patches|processor|theme-mode|tooltip|content-page|patch-detail|email-sign-in|midi-controller|midi-drum-controller)-[a-f0-9]{16}\.js$/.test(pathname) || /^\/styles\/(?:theme|app|midi-tools|email-sign-in)-[a-f0-9]{16}\.css$/.test(pathname) || /^\/fonts\/[^/]+\.[a-f0-9]{8}\.woff2$/.test(pathname) || /^\/patch-previews\/(?:introduction\/)?[a-f0-9]{64}\.webp$/.test(pathname) || /^\/social-cards\/[a-f0-9]{64}\.png$/.test(pathname) || /^\/wasm\/audio-analysis\/audio-analysis-[a-f0-9]{64}\.(?:wasm|js)$/.test(pathname)
             ? 'public, max-age=31536000, immutable' : (pagePolicy ?? 'no-store');
         outgoing.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': cacheControl, 'X-Content-Type-Options': 'nosniff' });
         outgoing.end(incoming.method === 'HEAD' ? undefined : body ?? await readFile(file));

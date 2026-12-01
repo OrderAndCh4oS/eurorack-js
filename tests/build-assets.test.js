@@ -19,12 +19,13 @@ const sampleAssets = {
     contentPage: `/js/app/content-page-${hex('9')}.js`,
     patchDetail: `/js/app/patch-detail-${hex('a')}.js`,
     emailSignIn: `/js/app/email-sign-in-${hex('b')}.js`,
-    midiKnobs: `/js/app/midi-knobs-${hex('c')}.js`,
+    midiController: `/js/app/midi-controller-${hex('c')}.js`,
+    midiDrumController: `/js/app/midi-drum-controller-${hex('1')}.js`,
     styles: {
         theme: `/styles/theme-${hex('d')}.css`,
         app: `/styles/app-${hex('e')}.css`,
         midiTools: `/styles/midi-tools-${hex('f')}.css`,
-        legal: `/styles/legal-${hex('0')}.css`
+        emailSignIn: `/styles/email-sign-in-${hex('0')}.css`
     }
 };
 
@@ -66,13 +67,13 @@ describe('build asset bundling and preload contracts', () => {
         expect(rewrittenMidi).toContain(`href="${sampleAssets.styles.midiTools}"`);
         expect(rewrittenMidi).toContain(`<link rel="prefetch" as="style" href="${sampleAssets.styles.app}">`);
 
-        const legalHtml = `
+        const emailHtml = `
             <link rel="stylesheet" href="/styles/industrial-theme.css">
             <link rel="stylesheet" href="/styles/site.css">
-            <link rel="stylesheet" href="/styles/legal.css">`;
-        const rewrittenLegal = rewriteStylesheetLinks(legalHtml, sampleAssets.styles);
-        expect(rewrittenLegal).toContain(`href="${sampleAssets.styles.legal}"`);
-        expect(rewrittenLegal).toContain(`<link rel="prefetch" as="style" href="${sampleAssets.styles.app}">`);
+            <link rel="stylesheet" href="/styles/email-sign-in.css">`;
+        const rewrittenEmail = rewriteStylesheetLinks(emailHtml, sampleAssets.styles);
+        expect(rewrittenEmail).toContain(`href="${sampleAssets.styles.emailSignIn}"`);
+        expect(rewrittenEmail).toContain(`<link rel="prefetch" as="style" href="${sampleAssets.styles.app}">`);
 
         expect(() => rewriteStylesheetLinks('<link rel="stylesheet" href="/styles/unknown.css">', sampleAssets.styles))
             .toThrow(/Unhashed stylesheet/);
@@ -84,14 +85,16 @@ describe('build asset bundling and preload contracts', () => {
             '<script type="module" src="js/ui/control-value-tooltip.js"></script>',
             '<script type="module" src="/js/ui/content-page.js"></script>',
             '<script type="module" src="/js/patches/email-sign-in.js"></script>',
-            "import { createMidiKnobs } from './js/midi/midi-tool-knobs.js';"
+            '<script type="module" src="/js/midi/midi-controller-page.js"></script>',
+            '<script type="module" src="/js/midi/midi-drum-controller-page.js"></script>'
         ].join('\n');
         const rewritten = rewriteScriptReferences(html, sampleAssets);
         expect(rewritten).toContain(sampleAssets.themeMode);
         expect(rewritten).toContain(sampleAssets.tooltip);
         expect(rewritten).toContain(sampleAssets.contentPage);
         expect(rewritten).toContain(sampleAssets.emailSignIn);
-        expect(rewritten).toContain(sampleAssets.midiKnobs);
+        expect(rewritten).toContain(sampleAssets.midiController);
+        expect(rewritten).toContain(sampleAssets.midiDrumController);
     });
 
     it('emits modulepreload tags for split chunks and validates hashed style and script URLs', () => {
@@ -126,11 +129,11 @@ describe('build asset bundling and preload contracts', () => {
         const cssHeader = vercel.headers.find(rule => rule.source.startsWith('/styles/'));
         expect(jsHeader.headers).toContainEqual({ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' });
         expect(cssHeader.headers).toContainEqual({ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' });
-        for (const name of ['rack', 'patch-start', 'modules', 'sampler-kits', 'demo-patches', 'processor', 'theme-mode', 'tooltip', 'content-page', 'patch-detail', 'email-sign-in', 'midi-knobs']) {
+        for (const name of ['rack', 'patch-start', 'modules', 'sampler-kits', 'demo-patches', 'processor', 'theme-mode', 'tooltip', 'content-page', 'patch-detail', 'email-sign-in', 'midi-controller', 'midi-drum-controller']) {
             expect(jsHeader.source).toContain(name);
             expect(devServer).toContain(name);
         }
-        for (const name of ['theme', 'app', 'midi-tools', 'legal']) {
+        for (const name of ['theme', 'app', 'midi-tools', 'email-sign-in']) {
             expect(cssHeader.source).toContain(name);
             expect(devServer).toContain(name);
         }

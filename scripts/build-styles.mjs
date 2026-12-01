@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { transform } from 'esbuild';
+import { readRackCss } from '../server/rendering/rack-page.js';
 
 export const STYLE_BUNDLES = {
     theme: {
@@ -26,9 +27,9 @@ export const STYLE_BUNDLES = {
         filePrefix: 'midi-tools',
         files: ['midi-tools', 'control-value-tooltip']
     },
-    legal: {
-        filePrefix: 'legal',
-        files: ['site', 'legal']
+    emailSignIn: {
+        filePrefix: 'email-sign-in',
+        files: ['site', 'email-sign-in']
     }
 };
 
@@ -50,6 +51,12 @@ export async function buildStyles(root, out) {
         await writeFile(join(outDir, file), await minifyCss(raw));
     }));
 
+    const rackInline = await minifyCss(await readRackCss());
+    // Write the combined minified rack.css for patch-preview-frame.js and remove
+    // the raw source partials copied into dist/styles/rack/.
+    await writeFile(join(outDir, 'rack.css'), rackInline);
+    await rm(join(outDir, 'rack'), { recursive: true, force: true });
+
     const bundles = {};
     for (const [key, { filePrefix, files }] of Object.entries(STYLE_BUNDLES)) {
         const combined = files.map(name => {
@@ -64,7 +71,6 @@ export async function buildStyles(root, out) {
         bundles[key] = url;
     }
 
-    const rackInline = await minifyCss(sources.get('rack'));
     return { ...bundles, rackInline };
 }
 
@@ -102,16 +108,16 @@ export function rewriteStylesheetLinks(html, styles) {
             'midi-tools',
             `<link rel="stylesheet" href="${styles.midiTools}">\n    <link rel="prefetch" as="style" href="${styles.app}">`
         );
-    } else if (hasStyleLink(output, 'legal')) {
+    } else if (hasStyleLink(output, 'email-sign-in')) {
         output = output.replace(styleLink('site'), '');
         output = replaceStyleLink(
             output,
-            'legal',
-            `<link rel="stylesheet" href="${styles.legal}">\n    <link rel="prefetch" as="style" href="${styles.app}">`
+            'email-sign-in',
+            `<link rel="stylesheet" href="${styles.emailSignIn}">\n    <link rel="prefetch" as="style" href="${styles.app}">`
         );
     }
 
-    const leftover = output.match(/href="\/styles\/(?!theme-|app-|midi-tools-|legal-)[^"]+\.css"/);
+    const leftover = output.match(/href="\/styles\/(?!theme-|app-|midi-tools-|email-sign-in-)[^"]+\.css"/);
     if (leftover) {
         throw new Error(`Unhashed stylesheet reference remained after bundling: ${leftover[0]}`);
     }

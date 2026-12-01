@@ -201,6 +201,10 @@ export function createPatchPreviewService({
             throw error;
         });
         cache.set(key, entry);
+        const pendingEntries = [...cache.entries()].filter(([, cached]) => !cached.url);
+        while (pendingEntries.length > maxEntries) {
+            removeEntry(pendingEntries.shift()[0]);
+        }
         return waitForPreview(entry.promise, options.signal);
     }
 

@@ -188,6 +188,26 @@ export class RackHost {
         return removed;
     }
 
+    removeRow(row = null) {
+        const rowNumbers = this.state.getRowNumbers();
+        const targetRow = row ?? rowNumbers[rowNumbers.length - 1];
+        const moduleStates = (this.state.getRow(targetRow) || [])
+            .map(id => this.state.getModule(id))
+            .filter(Boolean);
+        const result = this.state.removeRow(row);
+        let removedNonSpacer = false;
+        for (const moduleState of moduleStates) {
+            if (this.registry.get(moduleState.type)?.role !== 'spacer') removedNonSpacer = true;
+            this.disposeDSP(moduleState);
+        }
+        if (removedNonSpacer) this.syncTopology();
+        for (const moduleId of result.removedModuleIds) {
+            this.emit({ type: 'module-removed', moduleId });
+        }
+        if (result.removedModuleIds.length) this.emit({ type: 'cables-changed' });
+        return result;
+    }
+
     connect(connection) {
         const cable = this.state.connect(connection, { registry: this.registry });
         if (!cable) return null;
@@ -248,6 +268,10 @@ export class RackHost {
             replace
         });
         this.topologyActivation = activation;
+        const clear = () => {
+            if (this.topologyActivation === activation) this.topologyActivation = null;
+        };
+        activation.then(clear, clear);
         if (throwOnError) return activation;
         return activation.catch(error => this.emit({ type: 'audio-error', error }));
     }
@@ -311,38 +335,42 @@ export class RackHost {
     async startAudio(audioCtx) {
         if (this.stoppingAudio) await this.stoppingAudio;
         if (this.engine) return this.engine;
-        this.audioCtx = audioCtx;
-        this.sampleRate = audioCtx.sampleRate;
-        try {
-            this.engine = await this.audioEngineFactory({
-                audioCtx,
-                registry: this.registry,
-                onTelemetry: telemetry => this.applyTelemetry(telemetry),
-                onPlaybackHealth: health => this.emit({ type: 'playback-health', health }),
-                onModuleEvent: ({ moduleId, event }) => {
-                    if (this.audioCtx !== audioCtx) return;
-                    const moduleState = this.state.getModule(moduleId);
-                    const definition = moduleState ? this.registry.get(moduleState.type) : null;
-                    definition?.handleWorkletEvent?.(event, { moduleId, instance: moduleState?.instance, services: this.services, audioCtx });
-                    this.emit({ type: 'module-event', moduleId, event });
-                },
-                onModuleError: diagnostic => {
-                    this.onModuleError?.(diagnostic);
-                    this.emit({ type: 'module-error', diagnostic });
-                },
-                onHostError: error => this.emit({ type: 'audio-error', error }),
-                requestTimeoutMs: this.requestTimeoutMs
-            });
-            await this.syncTopology({ throwOnError: true, replace: true });
-        } catch (error) {
-            this.engine?.stop();
-            this.engine = null;
-            this.audioCtx = null;
-            throw error;
-        }
-        this.engine.start();
-        this.emit({ type: 'audio-started' });
-        return this.engine;
+        if (this.startingAudio) return this.startingAudio;
+        this.startingAudio = (async () => {
+            this.audioCtx = audioCtx;
+            this.sampleRate = audioCtx.sampleRate;
+            try {
+                this.engine = await this.audioEngineFactory({
+                    audioCtx,
+                    registry: this.registry,
+                    onTelemetry: telemetry => this.applyTelemetry(telemetry),
+                    onPlaybackHealth: health => this.emit({ type: 'playback-health', health }),
+                    onModuleEvent: ({ moduleId, event }) => {
+                        if (this.audioCtx !== audioCtx) return;
+                        const moduleState = this.state.getModule(moduleId);
+                        const definition = moduleState ? this.registry.get(moduleState.type) : null;
+                        definition?.handleWorkletEvent?.(event, { moduleId, instance: moduleState?.instance, services: this.services, audioCtx });
+                        this.emit({ type: 'module-event', moduleId, event });
+                    },
+                    onModuleError: diagnostic => {
+                        this.onModuleError?.(diagnostic);
+                        this.emit({ type: 'module-error', diagnostic });
+                    },
+                    onHostError: error => this.emit({ type: 'audio-error', error }),
+                    requestTimeoutMs: this.requestTimeoutMs
+                });
+                await this.syncTopology({ throwOnError: true, replace: true });
+            } catch (error) {
+                this.engine?.stop();
+                this.engine = null;
+                this.audioCtx = null;
+                throw error;
+            }
+            this.engine.start();
+            this.emit({ type: 'audio-started' });
+            return this.engine;
+        })().finally(() => { this.startingAudio = null; });
+        return this.startingAudio;
     }
 
     stopAudio() {
@@ -403,7 +431,12 @@ export class RackHost {
             // A failed atomic activation leaves the prior worklet instances
             // intact, so rollback must resynchronize state without replacing
             // those still-valid instances.
-            await this.syncTopology({ throwOnError: true });
+            try {
+                await this.syncTopology({ throwOnError: true });
+            } catch (rollbackError) {
+                console.error('Failed to resynchronize audio graph after patch rollback', { name: rollbackError?.name || 'Error' });
+                this.emit({ type: 'audio-error', error: rollbackError });
+            }
             throw error;
         }
     }

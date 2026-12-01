@@ -17,8 +17,9 @@ export function playablePage(patch) {
     const path = '/?' + new URLSearchParams(intro ? { demo: 'introduction' } : { test: patch.name });
     const title = patch.name.replace(/^Test - /, '');
     const guides = MODULE_DEMOS.filter(guide => guide.patch === patch.name);
+    const count = patch.state.modules.length;
     const description = patch.description || (guides.length === 1 ? guides[0].intro : '') ||
-        `Play the ${title} patch in EurorackJS and explore its ${patch.state.modules.length} connected modules.`;
+        `Play the ${title} patch in EurorackJS and explore its ${count} connected ${count === 1 ? 'module' : 'modules'}.`;
     return { title, description, path };
 }
 

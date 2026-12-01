@@ -21,7 +21,7 @@ function assertManifest(manifest) {
     if ('migratePatch' in manifest) {
         throw new Error(`Plugin "${manifest.id}" cannot declare migratePatch; patch migrations are not supported`);
     }
-    if (manifest.id !== 'core' && typeof manifest.workletUrl !== 'string') {
+    if (manifest.id !== 'core' && (typeof manifest.workletUrl !== 'string' || !manifest.workletUrl.trim())) {
         throw new Error(`Plugin "${manifest.id}" must provide a workletUrl`);
     }
 }
@@ -59,11 +59,24 @@ export class PluginRegistry {
         }
 
         const definitions = await Promise.all(manifest.modules.map(loadModuleDefinition));
+
+        // Re-check after awaiting async loaders to prevent concurrent registration races.
+        const registered = this.plugins.get(manifest.id);
+        if (registered) {
+            if (manifestsEqual(registered.manifest, manifest)) return registered;
+            throw new Error(`Plugin "${manifest.id}" is already registered`);
+        }
+
+        const seenInManifest = new Set();
         definitions.forEach((definition, index) => {
             const entry = manifest.modules[index];
             if (entry.id && entry.id !== definition.id) {
                 throw new Error(`Plugin "${manifest.id}" entry "${entry.id}" loaded module "${definition.id}"`);
             }
+            if (seenInManifest.has(definition.id)) {
+                throw new Error(`Plugin "${manifest.id}" declares duplicate module "${definition.id}"`);
+            }
+            seenInManifest.add(definition.id);
             if (this.modules.has(definition.id)) {
                 throw new Error(`Module "${definition.id}" is already registered by plugin "${this.moduleOwners.get(definition.id)}"`);
             }
@@ -132,7 +145,10 @@ export class PluginRegistry {
     }
 
     emit(event) {
-        this.listeners.forEach(listener => listener(event));
+        this.listeners.forEach(listener => {
+            try { listener(event); }
+            catch (error) { console.error('Plugin registry listener failed', { type: event?.type, name: error?.name || 'Error' }); }
+        });
     }
 
     get(id) {

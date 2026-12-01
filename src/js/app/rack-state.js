@@ -153,6 +153,9 @@ export class RackState {
         this.cables = this.cables.filter(cable =>
             !removedModuleIds.has(cable.fromModule) && !removedModuleIds.has(cable.toModule)
         );
+        for (const [key, mapping] of Object.entries(this.midiMappings)) {
+            if (removedModuleIds.has(mapping?.moduleId)) delete this.midiMappings[key];
+        }
 
         const nextRows = {};
         this.getRowNumbers().forEach(currentRow => {
@@ -196,7 +199,10 @@ export class RackState {
             ...params
         };
         const targetRow = row || this.findFirstFittingRow(definition, registry, moduleParams);
-        if (!targetRow || !this.rows[targetRow]) {
+        if (!targetRow) {
+            throw new Error(`No rack row has enough room for "${definition.name || type}". Add a row or remove a module.`);
+        }
+        if (!this.rows[targetRow]) {
             throw new Error(`Invalid rack row: ${targetRow}`);
         }
 
@@ -245,6 +251,9 @@ export class RackState {
         this.rows[mod.row] = this.rows[mod.row].filter(moduleId => moduleId !== id);
         this.modules.delete(id);
         this.cables = this.cables.filter(cable => cable.fromModule !== id && cable.toModule !== id);
+        for (const [key, mapping] of Object.entries(this.midiMappings)) {
+            if (mapping?.moduleId === id) delete this.midiMappings[key];
+        }
         return mod;
     }
 

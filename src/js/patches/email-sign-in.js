@@ -15,7 +15,8 @@ if (token && token.length <= 512) {
             await new CloudClient().confirmEmailLink(token);
             location.replace(emailReturnUrl(window));
         } catch (error) {
-            status.textContent = error.message;
+            console.warn('Email sign-in confirmation failed', { name: error?.name || 'Error', code: error?.code });
+            status.textContent = (error?.name !== 'TypeError' && error?.message) || 'Could not sign in. Request a new sign-in link and try again.';
             confirm.disabled = false; back.hidden = false;
         }
     });

@@ -5,8 +5,15 @@ const ULID_PATTERN = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 let vendor;
 const loadCloudVendor = () => {
     const url = new URL('../../vendor/cloud.js', import.meta.url).href;
-    return (vendor ||= import(/* @vite-ignore */ url));
+    return (vendor ||= import(/* @vite-ignore */ url).catch(error => {
+        vendor = null;
+        throw error;
+    }));
 };
+function assertPatchId(id) {
+    if (typeof id !== 'string' || !ULID_PATTERN.test(id)) throw new Error('This patch link is invalid.');
+    return id;
+}
 export async function newRequestId() { return (await loadCloudVendor()).ulid(); }
 
 export async function uploadThemedPreview(cloud, state, preview, assertCurrent = () => {}) {
@@ -49,9 +56,20 @@ class CloudError extends Error {
     constructor(message, status, code) { super(message); this.name = 'CloudError'; this.status = status; this.code = code; }
 }
 const READ_TIMEOUT_MS = 15000;
+const WRITE_TIMEOUT_MS = 30000;
+const AUTH_TIMEOUT_MS = 20000;
 const READ_RETRY_DELAYS = [500, 1500];
 const PATCH_PRELOAD_TTL_MS = 15000;
 const MAX_BACKGROUND_READS = 2;
+function withTimeout(promise, ms, message) {
+    let timer;
+    return Promise.race([
+        promise,
+        new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new CloudError(message, 408, 'request_timeout')), ms);
+        })
+    ]).finally(() => clearTimeout(timer));
+}
 const aborted = signal => signal.reason || new DOMException('The request was cancelled.', 'AbortError');
 const transientReadError = error => error.name === 'TypeError' ||
     (error instanceof CloudError && error.code !== 'cloud_not_configured' &&
@@ -97,13 +115,15 @@ export class CloudClient {
                 const attemptController = new AbortController(); let timedOut = false;
                 const cancelAttempt = () => attemptController.abort();
                 controller.signal.addEventListener('abort', cancelAttempt, { once: true });
-                const timer = method === 'GET' ? setTimeout(() => { timedOut = true; attemptController.abort(); }, READ_TIMEOUT_MS) : null;
+                const timeoutMs = method === 'GET' ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS;
+                const timer = setTimeout(() => { timedOut = true; attemptController.abort(); }, timeoutMs);
                 try {
                     const response = await this.fetch(path, { method, credentials: 'same-origin', cache, signal: attemptController.signal,
                         ...(priority ? { priority } : {}),
                         ...(body === undefined ? {} : { headers: multipart ? {} : { 'Content-Type': 'application/json' }, body: multipart ? body : JSON.stringify(body) }) });
                     let data; try { data = await response.json(); } catch (error) {
                         if (attemptController.signal.aborted) throw error;
+                        console.warn('Cloud API returned non-JSON response', { method, path: path.split('?')[0], status: response.status });
                         throw new CloudError('Saved patches are unavailable. Try again later.', response.status, 'unavailable');
                     }
                     if (controller.signal.aborted) throw aborted(controller.signal);
@@ -114,7 +134,18 @@ export class CloudClient {
                 } catch (error) {
                     if (controller.signal.aborted) throw aborted(controller.signal);
                     if (timedOut) error = new CloudError('Saved patches are taking too long to respond. Try again.', 408, 'request_timeout');
-                    if (method !== 'GET' || priority === 'low' || attempt >= READ_RETRY_DELAYS.length || !transientReadError(error)) throw error;
+                    if (method !== 'GET' || priority === 'low' || attempt >= READ_RETRY_DELAYS.length || !transientReadError(error)) {
+                        if (priority !== 'low' && (!(error instanceof CloudError) || error.status >= 500 || error.status === 408)) {
+                            console.warn('Cloud API request failed', {
+                                method,
+                                path: path.split('?')[0],
+                                status: error?.status,
+                                code: error?.code,
+                                name: error?.name || 'Error'
+                            });
+                        }
+                        throw error;
+                    }
                 } finally {
                     clearTimeout(timer); controller.signal.removeEventListener('abort', cancelAttempt);
                 }
@@ -223,6 +254,7 @@ export class CloudClient {
         }
     }
     get(id, revision) {
+        assertPatchId(id);
         const entry = this.patchPreloads.get(id);
         if (entry?.saved && entry.expiresAt > Date.now() && (!revision || entry.revision >= revision)) {
             return Promise.resolve(structuredClone(entry.saved));
@@ -318,6 +350,7 @@ export class CloudClient {
         return data;
     }
     ensurePreviews(id, signal) {
+        assertPatchId(id);
         return this.request(`/api/patches/${id}/previews`, { method: 'POST', signal, onSuccess: data => {
             if (data.pending) return data;
             const entry = this.patchPreloads.get(id);
@@ -335,11 +368,11 @@ export class CloudClient {
         } });
     }
     create(body) { return this.writePatch('/api/patches', 'POST', body); }
-    update(id, body) { return this.writePatch(`/api/patches/${id}`, 'PUT', body, { existingId: id }); }
-    copy(id, body) { return this.writePatch(`/api/patches/${id}/copies`, 'POST', body); }
-    visibility(id, body) { return this.writePatch(`/api/patches/${id}/visibility`, 'PUT', body, { existingId: id }); }
-    remove(id, expectedRevision) { return this.writePatch(`/api/patches/${id}`, 'DELETE', { expectedRevision }, { existingId: id, deleting: true }); }
-    like(id, liked) { this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}/like`, { method: 'PUT', body: { liked }, changesCatalogue: true }); }
+    update(id, body) { assertPatchId(id); return this.writePatch(`/api/patches/${id}`, 'PUT', body, { existingId: id }); }
+    copy(id, body) { assertPatchId(id); return this.writePatch(`/api/patches/${id}/copies`, 'POST', body); }
+    visibility(id, body) { assertPatchId(id); return this.writePatch(`/api/patches/${id}/visibility`, 'PUT', body, { existingId: id }); }
+    remove(id, expectedRevision) { assertPatchId(id); return this.writePatch(`/api/patches/${id}`, 'DELETE', { expectedRevision }, { existingId: id, deleting: true }); }
+    like(id, liked) { assertPatchId(id); this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}/like`, { method: 'PUT', body: { liked }, changesCatalogue: true }); }
     uploadPreview(state, blob, { darkImage, theme = 'industrial-light', rendererVersion = 'rack-v1' } = {}) {
         const body = new FormData(); body.append('image', blob, 'rack.png'); body.append('state', JSON.stringify(state));
         if (darkImage) body.append('darkImage', darkImage, 'rack-dark.png');
@@ -348,20 +381,24 @@ export class CloudClient {
     }
     async auth() { return (this.authClient ||= (await this.vendorLoader()).createAuthClient({ basePath: '/api/auth' })); }
     async signIn(callbackURL = globalThis.location.href) {
-        const result = await (await this.auth()).signIn.social({ provider: 'google', callbackURL });
+        const client = await this.auth();
+        const result = await withTimeout(client.signIn.social({ provider: 'google', callbackURL }), AUTH_TIMEOUT_MS, 'Sign-in is taking too long to respond. Try again.');
         if (result.error) throw new Error(result.error.message || 'Could not sign in. Try again.');
         return result;
     }
     async sendEmailLink(email) {
-        const { error } = await (await this.auth()).signIn.magicLink({ email });
+        const client = await this.auth();
+        const { error } = await withTimeout(client.signIn.magicLink({ email }), AUTH_TIMEOUT_MS, 'Sign-in is taking too long to respond. Try again.');
         if (error) throw new Error(error.message || 'Could not send the sign-in link. Try again.');
     }
     async confirmEmailLink(token) {
-        const { error } = await (await this.auth()).magicLink.confirm({ token });
+        const client = await this.auth();
+        const { error } = await withTimeout(client.magicLink.confirm({ token }), AUTH_TIMEOUT_MS, 'Sign-in is taking too long to respond. Try again.');
         if (error) throw new Error(error.message || 'Could not sign in. Request a new link.');
     }
     async signOut() {
-        const result = await (await this.auth()).signOut();
+        const client = await this.auth();
+        const result = await withTimeout(client.signOut(), AUTH_TIMEOUT_MS, 'Sign-out is taking too long to respond. Try again.');
         if (result.error) throw new Error(result.error.message || 'Could not sign out. Try again.');
         this.cancel();
     }

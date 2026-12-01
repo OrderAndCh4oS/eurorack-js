@@ -22,8 +22,10 @@
             </noscript>
         {:else if status === 404}
             <p>Patch unavailable. Sign in if it belongs to you.</p>
+            <p><a href="/patches">Browse public patches</a> · <a href="/">Open the rack</a></p>
         {:else}
             <p>Saved patches are temporarily unavailable. Please try again.</p>
+            <p><a href="/patches">Browse public patches</a> · <a href="/">Open the rack</a></p>
         {/if}
     </div>
 </header>

@@ -16,7 +16,6 @@
 .docs-sidebar a { display: block; padding: 8px 10px; border-left: 3px solid transparent; text-decoration: none; line-height: 1.4; }
 .docs-sidebar a[aria-current] { border-left-color: var(--site-ink); background: var(--site-accent); color: var(--factory-action-ink); font-weight: 900; }
 .docs-sidebar a:hover { color: var(--site-ink); border-left-color: var(--site-ink); background: var(--factory-inset); }
-.docs-sidebar .docs-directory-link { margin-top: 12px; font-weight: 700; text-decoration: underline; }
 .docs-toc a { display: block; text-decoration: none; padding: 7px 0; line-height: 1.4; }
 .docs-toc a:hover { text-decoration: underline; }
 .docs-toc li { border-bottom: 1px solid var(--site-rule); }

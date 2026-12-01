@@ -24,6 +24,7 @@ body.rack-player #toolbar { top: 0; border-bottom-width: 2px; }
 .rack-player .rack-transport :is(#playerLibrary, #startButton, [data-theme-mode-toggle]),
 #playerPatchChoices button,
 .rack-player .patch-library :is(button, a.patch-button),
+.rack-player .patch-library-controls button,
 .rack-player :is(.patch-dialog, .patch-notice) button {
     min-height: var(--site-button-height);
     padding: 3px 8px;

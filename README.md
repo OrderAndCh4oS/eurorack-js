@@ -63,6 +63,8 @@ Every page starts a background download of the instrument and its built-in modul
 
 Every page also preloads the first 24 public patch cards and queues their WebP thumbnails in the selected Industrial palette. Returning to the public library displays cached public summaries while a fresh read checks for changes. The tab keeps those summaries for up to ten minutes. Account actions and reactions come from the current session.
 
+When the server confirms a save, the current session can reopen that rack revision immediately. My patches and the public library update their cached cards, then refresh the affected lists and pagination in the background. Private rack state and owner controls stay in the signed-in session.
+
 After the current page, patch reads and public previews finish loading, the browser uses idle time to warm the module demo directory, its first page of thumbnails in the active palette, and the static documentation. It downloads one item at a time and gives a hovered or focused guide priority over the remaining guides. On a later visit, a small manifest identifies changed pages by their content hashes. Opening a guide from the rack displays any cached copy while checking for an update and keeps the playing rack, reading position and keyboard focus intact.
 
 Each built-in module has a musician’s guide in [docs/modules](docs/modules). Its entry in [the demo directory](src/js/config/module-demos.js) supplies the introduction and names a real patch from the test catalogue. The docs build uses that patch’s light and dark rack previews. When changing a panel or its demo, update the guide and run the module guide contract tests.

@@ -2,6 +2,40 @@ import { CATEGORY_ORDER } from '../rack/module-categories.js';
 
 export const CATALOGUE_PAGE_SIZE = 24;
 
+// Writes return an owner DTO. Build the same display fields an anonymous
+// reader can see, withholding session-specific ancestry links until revalidated.
+export function anonymousCard(record) {
+    if (record?.visibility !== 'public' || typeof record.id !== 'string') return null;
+    const { id, name, description, authorName, revision, moduleCount, previewId,
+        createdAt, updatedAt, publishedAt, likeCount, needsPreviewCheck, provenance } = record;
+    const variants = images => {
+        if (!images) return null;
+        return Object.fromEntries(['thumbnail', 'full', 'social'].filter(key =>
+            typeof images[key] === 'string' && images[key].startsWith('/patches/' + id + '/images/'))
+            .map(key => [key, images[key]]));
+    };
+    const images = variants(record.images);
+    if (images && record.images.dark) images.dark = variants(record.images.dark);
+    return { id, name, description, authorName, revision, moduleCount, previewId, images,
+        createdAt, updatedAt, publishedAt, likeCount, needsPreviewCheck, visibility: 'public', canEdit: false, likedByMe: false,
+        provenance: { originalCreatorName: provenance?.originalCreatorName, parentId: provenance?.parentId,
+            parentRevision: provenance?.parentRevision, rootId: provenance?.rootId, parentCreatorName: provenance?.parentCreatorName,
+            parentAvailable: false, rootAvailable: false } };
+}
+
+// The server orders an unfiltered newest page by descending ULID. A write
+// may displace its final row; the subsequent read supplies the new keyset cursor.
+export function updateNewestPage(page, id, record = null) {
+    if (!page && !record) return null;
+    const rows = page?.patches || [];
+    const patches = rows.filter(row => row.id !== id);
+    if (record) patches.push(record);
+    patches.sort((a, b) => b.id.localeCompare(a.id));
+    patches.length = Math.min(patches.length, CATALOGUE_PAGE_SIZE);
+    return { patches, previousCursor: null,
+        nextCursor: patches.at(-1)?.id === rows.at(-1)?.id ? page?.nextCursor ?? null : null };
+}
+
 const VIEWS = new Set(['public', 'mine', 'tests']);
 const PERIODS = new Set(['all', 'day', 'week', 'month', 'year']);
 const CURSOR_LIMIT = 4096;

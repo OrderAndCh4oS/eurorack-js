@@ -6,7 +6,7 @@ import { CloudClient, newRequestId, parsePatchLocation, savedPatchUrl, rackPatch
 import { setupPatchCardPreload } from '../patches/patch-card-preload.js';
 import { isFirstPublicPage } from '../patches/public-catalogue.js';
 import { LocalPatchStore } from '../patches/local-patch-store.js';
-import { parseCatalogueLocation, catalogueUrl, paginateLocalPatches } from '../patches/catalogue-state.js';
+import { parseCatalogueLocation, catalogueUrl, paginateLocalPatches, updateNewestPage } from '../patches/catalogue-state.js';
 import { patchHead, catalogueHead } from '../patches/page-metadata.js';
 import { ContentViews, contentView } from './content-views.js';
 import { openProfileDialog } from './profile-dialog.js';
@@ -30,6 +30,8 @@ const snapshot = state => JSON.stringify(state);
 const clone = value => JSON.parse(JSON.stringify(value));
 const needsPreviewWork = record => !record.images?.dark?.thumbnail || record.needsPreviewCheck;
 const sourceLabel = record => ({ test: 'Test patch', demo: 'Demo patch', local: 'This browser', cloud: record.visibility === 'public' ? 'Public' : 'Private' }[record.source] || 'Unsaved rack');
+const listKey = options => JSON.stringify([options.publicOnly, options.cursor, options.query, options.sort, options.period]);
+const defaultList = publicOnly => ({ publicOnly, cursor: null, query: '', ...(publicOnly ? { sort: 'newest', period: 'all' } : {}) });
 
 function element(document, tag, text, className) {
     const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node;
@@ -40,6 +42,7 @@ export class PatchLibrary {
         this.app = app; this.document = app.document; this.window = this.document.defaultView;
         this.cloud = cloud; this.local = local; this.createId = createId; this.previewLoader = previewLoader;
         this.publicCatalogue = publicCatalogue;
+        this.viewerPages = new Map(); this.viewerReads = new Map();
         this.active = null; this.baseline = snapshot(app.host.serializePatch()); this.view = 'rack';
         this.config = { enabled: false }; this.user = null; this.accountGeneration = 0; this.loadGeneration = 0; this.renderGeneration = 0;
         this.sessionRequest = 0; this.profileGeneration = 0;
@@ -158,12 +161,12 @@ export class PatchLibrary {
             if (this.emailSignIn && this.emailSignIn.generation === this.loadGeneration) this.storeSignInDraft(this.emailSignIn.intent);
         });
         this.window.addEventListener('pageshow', event => {
-            if (!event.persisted || !isFirstPublicPage(this.catalogueState())) return;
+            if (!event.persisted || !(isFirstPublicPage(this.catalogueState()) || this.view === 'mine')) return;
             // A restored document retains its old account. Show only the public
             // projection until the new session selects a single fresh list read.
             const session = this.config.enabled && !this.cloudLoading ? this.refreshSession({ refreshView: false }) : null;
             this.restoredSession = session;
-            void this.fetchList(true, this.cursor, { session });
+            void this.fetchList(this.view === 'public', this.cursor, { session });
         });
         this.window.addEventListener('focus', () => { if (this.config.enabled && !this.restoredSession) void this.refreshSession(); });
         this.updateActiveLabel();
@@ -207,6 +210,7 @@ export class PatchLibrary {
             const firstSession = this.cloudLoading && !this.sessionKnown && !this.user;
             this.sessionKnown = true;
             if (changed && !firstSession) {
+                this.clearViewerLists();
                 this.displayingPublicPage = false;
                 this.publicCatalogue?.invalidate();
                 this.closeProfile?.();
@@ -251,7 +255,9 @@ export class PatchLibrary {
         const generation = ++this.profileGeneration, account = this.accountGeneration, active = this.active;
         this.displayingPublicPage = false;
         this.publicCatalogue?.invalidate();
+        this.clearViewerLists();
         // Profile credits can change without a patch revision bump.
+        this.cloud.discardSavedPatches?.();
         this.cloud.reconcilePatchList?.([]);
         this.listRequests.public++; this.listRequests.account++;
         this.accountPatches = []; this.publicPatches = [];
@@ -525,8 +531,8 @@ export class PatchLibrary {
         status.setAttribute('role', 'status'); status.hidden = !this.previewStatus;
         section.querySelector('h2').after(status);
         if (error) {
-            if (list === 'public' && this.publicPatches.length) {
-                const stale = element(this.document, 'p', 'Showing the saved public list. Could not refresh patches.');
+            if (this[`${list}Patches`].length) {
+                const stale = element(this.document, 'p', list === 'public' ? 'Showing the saved public list. Could not refresh patches.' : 'Showing your saved list. Could not refresh patches.');
                 stale.setAttribute('role', 'status'); status.after(stale);
             }
             section.append(this.button('Try again', () => this.fetchList(list === 'public')));
@@ -607,7 +613,7 @@ export class PatchLibrary {
                     finally { like.disabled = false; }
                 }));
                 like.setAttribute('aria-pressed', String(!!record.likedByMe));
-                like.disabled = !!record.canEdit || !!(this.displayingPublicPage && (this.cloudLoading || this.restoredSession || this.config.unavailable || this.user || this.listErrors.public));
+                like.disabled = !!record.canEdit || !!record.awaitingPermissions || !!(this.displayingPublicPage && (this.cloudLoading || this.restoredSession || this.config.unavailable || this.user || this.listErrors.public));
                 actions.append(like);
             }
             if (record.canEdit) actions.append(this.button(record.visibility === 'public' ? 'Make private' : 'Make public', () => this.run(() => this.toggleVisibility(record)), 'patch-manage'));
@@ -723,11 +729,89 @@ export class PatchLibrary {
         this[`${list}Patches`] = page ? page.patches.map(record => ({ ...record, source: 'cloud' })) : [];
         this.listPages[list] = page ? { nextCursor: page.nextCursor, previousCursor: page.previousCursor } : {};
     }
+    clearViewerLists() {
+        for (const read of this.viewerReads.values()) read.controller.abort();
+        this.viewerReads.clear(); this.viewerPages.clear();
+    }
+    warmSavedThumbnail(record) {
+        const thumbnail = row => (this.app.themeMode === 'dark' && row.images?.dark?.thumbnail) || row.images?.thumbnail;
+        const url = thumbnail(record);
+        if (!url?.startsWith('/patches/' + record.id + '/images/')) return;
+        if (record.visibility === 'public' && this.publicCatalogue?.peek()?.patches.some(row => row.id === record.id && thumbnail(row) === url)) return;
+        const shown = [...this.surface.querySelectorAll('.patch-preview-frame img')].some(img =>
+            img.getAttribute('src') === url && (!this.surface.hidden || (img.complete && img.naturalWidth)));
+        if (!shown) {
+            const image = new this.window.Image();
+            image.fetchPriority = 'low'; image.decoding = 'async'; image.src = url;
+        }
+    }
+    rememberViewerPage(options, page) {
+        const key = listKey(options);
+        this.viewerPages.delete(key);
+        if (this.viewerPages.size >= 16) this.viewerPages.delete(this.viewerPages.keys().next().value);
+        this.viewerPages.set(key, { options, page, userId: this.user.id });
+    }
+    readViewerPage(options, controller = new AbortController()) {
+        const key = listKey(options), userId = this.user.id;
+        const previous = this.viewerReads.get(key);
+        if (previous?.userId === userId && !previous.controller.signal.aborted) return previous.promise;
+        const read = { controller, userId };
+        const current = () => this.viewerReads.get(key) === read && this.user?.id === userId && !controller.signal.aborted;
+        read.promise = this.cloud.list(options, { signal: controller.signal }).then(page => {
+            if (current()) this.rememberViewerPage(options, page);
+            return page;
+        }).catch(error => {
+            if (current() && [401, 403].includes(error.status)) this.clearViewerLists();
+            else if (current() && [404, 410].includes(error.status)) this.viewerPages.delete(key);
+            throw error;
+        }).finally(() => { if (this.viewerReads.get(key) === read) this.viewerReads.delete(key); });
+        this.viewerReads.set(key, read);
+        return read.promise;
+    }
+    applySavedToLists(id, record) {
+        if (!this.user) return;
+        // Results requested before the acknowledgement must never reinstate the old revision.
+        this.listRequests.public++; this.listRequests.account++;
+        for (const read of this.viewerReads.values()) read.controller.abort();
+        this.viewerReads.clear();
+        const summary = record && { ...record };
+        if (summary) {
+            summary.moduleCount ??= summary.state?.modules.length;
+            delete summary.state; delete summary.stateHash;
+            this.warmSavedThumbnail(summary);
+        }
+        for (const publicOnly of [false, true]) {
+            const options = defaultList(publicOnly);
+            if (!this.viewerPages.has(listKey(options)) && summary && (!publicOnly || summary.visibility === 'public')) {
+                const shared = publicOnly && this.publicCatalogue?.peek();
+                const patches = shared ? shared.patches.map(row => ({ ...row, awaitingPermissions: true })) : [];
+                this.rememberViewerPage(options, { ...shared, patches });
+            }
+        }
+        for (const entry of this.viewerPages.values()) {
+            if (entry.userId !== this.user.id) continue;
+            const { options, page } = entry;
+            const matches = summary && (!options.publicOnly || summary.visibility === 'public') &&
+                `${summary.name} ${summary.description || ''} ${summary.authorName || ''}`.toLowerCase().includes(options.query.toLowerCase());
+            if (!options.cursor && options.sort !== 'popular') {
+                entry.page = updateNewestPage(page, id, matches ? summary : null);
+            } else if (page.patches.some(row => row.id === id)) {
+                // The server owns ranked membership and cursor boundaries.
+                // Only a known row's metadata (and its existing score) can be updated here.
+                entry.page = matches ? { ...page, patches: page.patches.map(row => row.id === id
+                    ? { ...summary, ...(row.popularityCount === undefined ? {} : { popularityCount: row.popularityCount }) } : row) }
+                    : { patches: page.patches.filter(row => row.id !== id), nextCursor: null, previousCursor: null };
+            }
+        }
+        // Also fill My patches when the save happened in the rack. A visit
+        // while this is running joins the same request and shows the saved row immediately.
+        void this.readViewerPage(defaultList(false)).catch(() => {});
+    }
     async fetchList(publicOnly, cursor = this.cursor, { preserveFocus = true, preservePreviews = false, session = null } = {}) {
         const catalogue = publicOnly && isFirstPublicPage({ ...this.catalogueState(), cursor }) && this.publicCatalogue;
         const cloudReady = this.config.enabled && !this.cloudLoading;
         if (!cloudReady && !(catalogue && (this.cloudLoading || this.config.unavailable))) return this.render({ preserveFocus });
-        if (!publicOnly && !this.user) return;
+        if (!publicOnly && !this.user && !session) return this.render({ preserveFocus });
         this.listAbort?.abort(); const controller = this.listAbort = new AbortController();
         this.previewStatus = '';
         const generation = this.renderGeneration;
@@ -735,9 +819,12 @@ export class PatchLibrary {
         const list = publicOnly ? 'public' : 'account'; const request = ++this.listRequests[list];
         const current = () => generation === this.renderGeneration && account === this.accountGeneration && request === this.listRequests[list];
         if (catalogue && this.cloudLoading) this.startupPublicGeneration = generation;
-        const cached = catalogue && catalogue.peek();
+        const options = { publicOnly, cursor, query: this.query, ...(publicOnly ? { sort: this.sort, period: this.period } : {}) };
+        const entry = !session && this.user && this.viewerPages.get(listKey(options));
+        const viewerPage = entry && entry.userId === this.user.id && entry.page;
+        const cached = viewerPage || (catalogue && catalogue.peek());
         const previews = (preservePreviews || cached || this.surface.dataset.serverCatalogue === 'public') ? this.captureCloudPreviews() : undefined;
-        this.displayingPublicPage = !!cached;
+        this.displayingPublicPage = !!cached && !viewerPage;
         this.setListPage(list, cached);
         this.listErrors[list] = null; this.listLoading[list] = true; this.render({ preserveFocus, previewImages: previews });
         try {
@@ -750,9 +837,10 @@ export class PatchLibrary {
                 }
                 account = this.accountGeneration;
             }
+            if (!publicOnly && !this.user) return;
             const anonymous = catalogue && !this.user;
             const result = anonymous ? await catalogue.firstPage()
-                : await this.cloud.list({ publicOnly, cursor, query: this.query, ...(publicOnly ? { sort: this.sort, period: this.period } : {}) }, { signal: controller.signal });
+                : this.user ? await this.readViewerPage(options, controller) : await this.cloud.list(options, { signal: controller.signal });
             if (!current()) return;
             this.cloud.reconcilePatchList?.(result.patches);
             this.setListPage(list, result);
@@ -762,8 +850,8 @@ export class PatchLibrary {
             if (current() && (catalogue || error.name !== 'AbortError')) {
                 this.listErrors[list] = error;
                 const denied = [401, 403, 404, 410].includes(error.status);
-                if (catalogue && (!cached || denied)) {
-                    if (denied) catalogue.invalidate();
+                if (denied || (catalogue && !cached)) {
+                    if (denied && catalogue) catalogue.invalidate();
                     this.setListPage(list, null);
                     this.displayingPublicPage = false;
                     this.serverCatalogueLocation = null;
@@ -1017,8 +1105,11 @@ export class PatchLibrary {
                         assertAccount();
                         saved = { ...saved, source: 'cloud' };
                     }
+                    if (saved.source === 'cloud') this.applySavedToLists(saved.id, saved);
                     if (fromEditor && loadGeneration === this.loadGeneration) { this.setActive(saved, snapshot(state)); this.setLocation(saved.source === 'cloud' ? saved.id : null); }
-                    if (this.view !== 'rack') this.show(this.view);
+                    else if (saved.source === 'cloud' && this.active?.source === 'cloud' && saved.id === this.active.id) this.setActive(saved, this.baseline);
+                    if (saved.source === 'cloud' && ['mine', 'public'].includes(this.view)) this.show(this.view);
+                    if (saved.source === 'local' && this.view === 'mine') this.render({ previewImages: this.captureCloudPreviews() });
                     let notice = saved.source === 'cloud'
                         ? (saved.visibility === 'public' ? 'Published.' : 'Saved privately.') : 'Saved in this browser.';
                     if (previewUnavailable && !saved.previewId) notice += ' Preview unavailable.';
@@ -1044,16 +1135,24 @@ export class PatchLibrary {
         });
     }
     async toggleVisibility(record) {
+        const account = this.accountGeneration;
         if (record.visibility === 'private' && (!record.previewId || record.requiresSaveBeforePublish || (record.provenance?.parentId && !record.savedAfterCopyAt))) return this.openSave({ record, fromEditor: false, destination: 'cloud', publish: true });
         const next = record.visibility === 'public' ? 'private' : 'public';
         if (next === 'public' && await this.choose('Make public?', 'Anyone can open and copy this patch.', [['cancel', 'Cancel'], ['publish', 'Make public']]) !== 'publish') return false;
         const saved = { ...await this.cloud.visibility(record.id, { expectedRevision: record.revision, visibility: next }), source: 'cloud' };
+        if (account !== this.accountGeneration) return false;
+        this.applySavedToLists(saved.id, saved);
         if (this.active?.id === record.id) this.setActive(saved, this.baseline);
         this.notice(next === 'public' ? 'Made public.' : 'Made private.'); this.show(this.view); return true;
     }
     async remove(record) {
+        const account = this.accountGeneration;
         if (await this.choose('Delete patch?', `Delete “${record.name}”? This cannot be undone.`, [['cancel', 'Cancel'], ['delete', 'Delete']]) !== 'delete') return false;
-        if (record.source === 'cloud') await this.cloud.remove(record.id, record.revision); else this.local.remove(record.key);
+        if (record.source === 'cloud') {
+            await this.cloud.remove(record.id, record.revision);
+            if (account !== this.accountGeneration) return false;
+            this.applySavedToLists(record.id, null);
+        } else this.local.remove(record.key);
         if (this.active?.source === record.source && (record.source === 'cloud' ? this.active.id === record.id : this.active.key === record.key)) this.setActive(null, snapshot({}));
         this.show(this.view); return true;
     }
@@ -1151,6 +1250,7 @@ export class PatchLibrary {
         this.sessionRequest++;
         await this.cloud.signOut();
         if (account !== this.accountGeneration || accountId !== this.user?.id) return;
+        this.clearViewerLists();
         this.displayingPublicPage = false;
         this.publicCatalogue?.invalidate();
         this.closeProfile?.();

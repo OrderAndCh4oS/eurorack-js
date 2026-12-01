@@ -29,6 +29,92 @@ describe('patch library coordination', () => {
     const publicPage = name => ({ patches: [{ id, name, visibility: 'public' }], nextCursor: null, previousCursor: null });
     const catalogue = () => ({ peek: vi.fn(() => publicPage('Cached')), firstPage: vi.fn(), invalidate: vi.fn(), preload: vi.fn(), warmImages: vi.fn() });
 
+    it('opens My patches immediately after a rack save and shares its background refresh', async () => {
+        const { library, cloud } = setup(); library.config.enabled = true; library.user = { id: 'alice' };
+        const refresh = Promise.withResolvers(); cloud.list.mockReturnValue(refresh.promise);
+        const saved = { id, revision: 3, name: 'New version', canEdit: true, state: state(), visibility: 'private' };
+        cloud.create.mockResolvedValue(saved);
+        const saving = library.openSave({ destination: 'cloud' });
+        await vi.waitFor(() => expect(document.querySelector('dialog form')).not.toBeNull());
+        document.querySelector('dialog form').requestSubmit(); expect(await saving).toBe(true);
+        expect(library.active).toMatchObject(saved);
+        expect(cloud.list).toHaveBeenCalledOnce();
+        library.navigate('mine');
+        expect(library.surface.querySelector('.patch-entry h3')?.textContent).toBe('New version');
+        expect(library.accountPatches[0]).not.toHaveProperty('state');
+        expect(cloud.list).toHaveBeenCalledOnce();
+        refresh.reject(new Error('Offline'));
+        await vi.waitFor(() => expect(library.surface.textContent).toContain('Could not refresh patches.'));
+        expect(library.surface.querySelector('.patch-entry h3')?.textContent).toBe('New version');
+        await library.signOut(); library.show('mine');
+        expect(library.surface.textContent).not.toContain('New version');
+        expect(library.viewerPages.size).toBe(0);
+    });
+
+    it('removes a newly private rack from the public gallery while its My patches card is immediately available', async () => {
+        const { library, cloud } = setup(); library.config.enabled = true; library.user = { id: 'alice' };
+        const saved = { ...publicPage('Public rack').patches[0], canEdit: true, revision: 1 };
+        cloud.list.mockResolvedValueOnce({ patches: [saved] });
+        library.show('public');
+        await vi.waitFor(() => expect(library.surface.textContent).toContain('Make private'));
+        const fresh = deferred();
+        cloud.list.mockReturnValue(fresh.promise);
+        cloud.visibility = vi.fn(async () => ({ ...saved, state: state(), name: 'Private now', visibility: 'private', revision: 2 }));
+        await library.toggleVisibility(saved);
+        expect(library.surface.querySelector('.patch-entry')).toBeNull();
+        library.show('mine');
+        expect(library.accountPatches).toMatchObject([{ id, name: 'Private now', revision: 2, canEdit: true }]);
+        library.show('public');
+        expect(library.surface.textContent).not.toContain('Private now');
+        fresh.resolve({ patches: [] }); await Promise.resolve();
+    });
+
+    it('refreshes a ranked cursor page in place without injecting unranked saves or inventing scores', async () => {
+        const { library, cloud } = setup(); library.config.enabled = true; library.user = { id: 'alice' };
+        library.view = 'public'; library.query = 'bass'; library.sort = 'popular'; library.period = 'week'; library.cursor = 'opaque';
+        const row = { ...publicPage('Bass').patches[0], popularityCount: 17 };
+        cloud.list.mockResolvedValueOnce({ patches: [row], nextCursor: 'later' });
+        await library.fetchList(true);
+        const fresh = deferred(); cloud.list.mockReturnValue(fresh.promise);
+        library.applySavedToLists('not-ranked', { id: 'not-ranked', visibility: 'public', name: 'New bass' });
+        library.applySavedToLists(id, { ...row, name: 'Bass revised', popularityCount: undefined });
+        library.show('public');
+        expect(library.publicPatches).toMatchObject([{ id, name: 'Bass revised', popularityCount: 17 }]);
+        expect(library.listPages.public.nextCursor).toBe('later');
+        library.applySavedToLists(id, { ...row, name: 'Chimes' }); library.show('public');
+        expect(library.publicPatches).toEqual([]); expect(library.listPages.public.nextCursor).toBeNull();
+        fresh.resolve({ patches: [] }); await Promise.resolve();
+    });
+
+    it('keeps an older in-flight account read from overwriting an acknowledged revision', async () => {
+        const { library, cloud } = setup(); library.config.enabled = true; library.user = { id: 'alice' };
+        const stale = deferred(), fresh = deferred();
+        cloud.list.mockReturnValueOnce(stale.promise).mockReturnValue(fresh.promise);
+        const oldRequest = library.fetchList(false);
+        const saved = { id, visibility: 'private', name: 'Edited', revision: 2, canEdit: true };
+        library.applySavedToLists(id, saved);
+        library.show('mine');
+        stale.resolve({ patches: [{ ...saved, revision: 1, name: 'Out of date' }] }); await oldRequest;
+        expect(library.accountPatches).toMatchObject([{ id, revision: 2, name: 'Edited' }]);
+        expect(cloud.list).toHaveBeenCalledTimes(2);
+        fresh.resolve({ patches: [saved] }); await Promise.resolve();
+    });
+
+    it('warms a newly saved private thumbnail in the current palette without persisting its URL', async () => {
+        const cache = catalogue(), { library, app } = setup(cache);
+        library.config.enabled = true; library.user = { id: 'alice' }; app.themeMode = 'dark';
+        const base = '/patches/' + id + '/images/preview/';
+        const urls = vi.spyOn(HTMLImageElement.prototype, 'src', 'set').mockImplementation(() => {});
+        try {
+            library.applySavedToLists(id, { id, name: 'Private', revision: 1, visibility: 'private',
+                images: { thumbnail: base + 'light', dark: { thumbnail: base + 'dark' } } });
+            expect(urls).toHaveBeenCalledExactlyOnceWith(base + 'dark');
+            expect(cache.warmImages).not.toHaveBeenCalled();
+            expect(localStorage.length).toBe(0); expect(sessionStorage.length).toBe(0);
+            await Promise.resolve();
+        } finally { urls.mockRestore(); }
+    });
+
     it.each(['page', 'session'])('shows cached public cards immediately and revalidates once when the %s resolves first', async first => {
         const cache = catalogue();
         const { library, cloud } = setup(cache);

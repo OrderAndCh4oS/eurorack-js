@@ -5,18 +5,58 @@ import { loadCorePlugin, pluginRegistry } from '../../src/js/rack/registry.js';
 
 beforeAll(() => loadCorePlugin());
 const id = '01M7BFD4Q75HAXTR0K74V5KMKP';
+const savedPatchId = '01K00000000000000000000000';
 function fixture() {
-    const rack = {revision: 3, patch: {modules: []}, source: 'patch()', diagnostics: {issues: [], moduleCount: 0, cableCount: 0}};
+    let revision = 3;
+    const rack = {revision, patch: {version: 3, plugins: {core: 1}, modules: [], params: {}, cables: [], midiMappings: {}}, source: 'patch()', diagnostics: {issues: [], moduleCount: 0, cableCount: 0}};
+    const patchLibrary = {
+        config: {enabled: true},
+        user: {id: 'user-alice', name: 'Alice', email: 'alice@example.com'},
+        active: null,
+        ready: Promise.resolve(),
+        window: {location: {origin: 'https://eurorack.example'}},
+        document: {querySelector: () => null},
+        updateActiveLabel: vi.fn(),
+        requestAccountSave: vi.fn(async ({initialFields}) => {
+            revision++;
+            return {
+                saved: true,
+                action: 'created',
+                record: {
+                    id: savedPatchId,
+                    name: initialFields?.name || 'Untitled',
+                    description: initialFields?.description || '',
+                    visibility: initialFields?.visibility || 'private',
+                    revision: 1,
+                    previewId: '01K00000000000000000000001',
+                    requiresSaveBeforePublish: false,
+                    ownerId: 'user-alice',
+                    requestId: 'secret-req'
+                }
+            };
+        })
+    };
     const workbench = {
-        app: {state: {getModule: moduleId => rack.patch.modules.find(module => module.id === moduleId)}},
-        drafts: {getRack: vi.fn(() => rack)},
+        app: {
+            state: {getModule: moduleId => rack.patch.modules.find(module => module.id === moduleId)},
+            patchLibrary
+        },
+        drafts: {
+            getRack: vi.fn(() => ({...rack, revision})),
+            observe: vi.fn(() => ({patch: rack.patch, revision})),
+            exclusive: vi.fn(fn => fn()),
+            requireCurrentEditor: vi.fn(expected => {
+                if (!Number.isInteger(expected) || expected < 1) throw Object.assign(new Error('Provide the revision from get_rack.'), {code: 'invalid-input'});
+                if (expected !== revision) throw Object.assign(new Error('The rack changed. Read it again before editing.'), {code: 'rack-changed'});
+            })
+        },
         stageAgentScript: vi.fn(), validateDraft: vi.fn(async () => ({draftId: id})),
         applyDraft: vi.fn(async () => ({applied: true}))
     };
     const analysis = {measure: vi.fn(async () => ({report: {schemaVersion: 1}}))};
     const activity = new RackActivity();
     const tools = Object.fromEntries(createRackTools({workbench, registry: pluginRegistry, analysis, activity}).map(tool => [tool.name, tool]));
-    return {tools, workbench, rack, analysis, activity};
+    return {tools, workbench, rack, patchLibrary, analysis, activity};
 }
 
 describe('Eurorack WebMCP tools', () => {
@@ -189,7 +229,7 @@ describe('Eurorack WebMCP tools', () => {
         const adapter = await registerRackTools({document: {modelContext:{registerTool}}, workbench, registry:pluginRegistry, prepareEvaluator});
         expect(prepareEvaluator).toHaveBeenCalledOnce();
         expect(adapter.supported).toBe(true);
-        expect(registerTool.mock.calls.map(([tool]) => tool.name)).toEqual(['get_rack','describe_modules','validate_script','apply_draft','edit_spacer','edit_gate_velocity','map_midi_cc','perform_controls','debug_rack','measure_audio','present_step']);
+        expect(registerTool.mock.calls.map(([tool]) => tool.name)).toEqual(['get_rack','describe_modules','validate_script','apply_draft','save_patch','edit_spacer','edit_gate_velocity','map_midi_cc','perform_controls','debug_rack','measure_audio','present_step']);
         const signal = registerTool.mock.calls[0][1].signal;
         expect(signal.aborted).toBe(false);
         expect(registerTool.mock.calls.every(([,options]) => options.signal === signal)).toBe(true);
@@ -233,5 +273,104 @@ describe('Eurorack WebMCP tools', () => {
         expect(adapter.supported).toBe(false);
         expect(registerTool).not.toHaveBeenCalled();
         warn.mockRestore();
+    });
+
+    it('requests user permission via requestUserInteraction, returns safe metadata, and formats activity summaries', async () => {
+        const {tools, patchLibrary, activity} = fixture();
+        const requestUserInteraction = vi.fn(callback => callback());
+        const result = await tools.save_patch.execute({
+            expectedRevision: 3,
+            name: '  Acid Study  ',
+            description: 'Resonant bassline.',
+            visibility: 'private'
+        }, {requestUserInteraction});
+        expect(requestUserInteraction).toHaveBeenCalledOnce();
+        expect(patchLibrary.requestAccountSave).toHaveBeenCalledWith(expect.objectContaining({
+            copy: false,
+            initialFields: {name: 'Acid Study', description: 'Resonant bassline.', visibility: 'private'}
+        }));
+        expect(result).toEqual({
+            ok: true,
+            saved: true,
+            action: 'created',
+            revision: 4,
+            patch: {
+                id: savedPatchId,
+                name: 'Acid Study',
+                description: 'Resonant bassline.',
+                visibility: 'private',
+                revision: 1,
+                url: `https://eurorack.example/patches/${savedPatchId}`,
+                previewReady: true,
+                requiresSaveBeforePublish: false
+            }
+        });
+        expect(JSON.stringify(result)).not.toContain('user-alice');
+        expect(JSON.stringify(result)).not.toContain('alice@example.com');
+        expect(JSON.stringify(result)).not.toContain('secret-req');
+        expect(activity.entries[0].summary).toBe('Saved “Acid Study” (private)');
+        expect(activity.entries[0].status).toBe('complete');
+        expect(tools.save_patch.annotations).toEqual({readOnlyHint: false, untrustedContentHint: true});
+    });
+
+    it('rejects invalid save_patch arguments, signed-out accounts, non-core plugins, forced copies, and open dialogs before prompting', async () => {
+        const {tools, rack, patchLibrary} = fixture();
+        for (const bad of [
+            {},
+            {expectedRevision: 3, name: '   '},
+            {expectedRevision: 3, name: 'line1\nline2'},
+            {expectedRevision: 3, name: 'x'.repeat(129)},
+            {expectedRevision: 3, description: 'x'.repeat(1001)},
+            {expectedRevision: 3, description: 'bad\u0007text'},
+            {expectedRevision: 3, visibility: 'unlisted'},
+            {expectedRevision: 3, copy: 'yes'},
+            {expectedRevision: 3, copy: true, visibility: 'public'},
+            {expectedRevision: 3, extra: true}
+        ]) {
+            expect(await tools.save_patch.execute(bad)).toMatchObject({ok: false, error: {code: 'invalid-input'}});
+        }
+        expect(await tools.save_patch.execute({expectedRevision: 2})).toMatchObject({ok: false, error: {code: 'rack-changed'}});
+
+        patchLibrary.user = null;
+        expect(await tools.save_patch.execute({expectedRevision: 3})).toMatchObject({ok: false, error: {code: 'not-signed-in'}});
+
+        patchLibrary.config.enabled = false;
+        expect(await tools.save_patch.execute({expectedRevision: 3})).toMatchObject({ok: false, error: {code: 'account-unavailable'}});
+
+        patchLibrary.config.enabled = true;
+        patchLibrary.user = {id: 'user-alice', name: 'Alice'};
+        patchLibrary.document.querySelector = () => ({open: true});
+        expect(await tools.save_patch.execute({expectedRevision: 3})).toMatchObject({ok: false, error: {code: 'busy'}});
+        patchLibrary.document.querySelector = () => null;
+
+        rack.patch.plugins = {core: 1, 'local-mod': 1};
+        expect(await tools.save_patch.execute({expectedRevision: 3})).toMatchObject({ok: false, error: {code: 'non-core-modules'}});
+        rack.patch.plugins = {core: 1};
+
+        patchLibrary.active = {source: 'test', name: 'Test - VCO Only'};
+        expect(await tools.save_patch.execute({expectedRevision: 3, visibility: 'public'})).toMatchObject({ok: false, error: {code: 'copy-starts-private'}});
+
+        patchLibrary.active = {source: 'cloud', id: savedPatchId, name: 'Other user patch', canEdit: false};
+        expect(await tools.save_patch.execute({expectedRevision: 3, visibility: 'public'})).toMatchObject({ok: false, error: {code: 'copy-starts-private'}});
+
+        expect(patchLibrary.requestAccountSave).not.toHaveBeenCalled();
+    });
+
+    it('reports permission-denied, account-changed, and AbortSignal cancellation cleanly', async () => {
+        const {tools, patchLibrary, activity} = fixture();
+        patchLibrary.requestAccountSave.mockResolvedValueOnce({saved: false, reason: 'cancelled'});
+        expect(await tools.save_patch.execute({expectedRevision: 3})).toMatchObject({ok: false, error: {code: 'permission-denied'}});
+        expect(activity.entries[0].status).toBe('cancelled');
+
+        patchLibrary.requestAccountSave.mockResolvedValueOnce({saved: false, reason: 'account-changed', message: 'You signed out.'});
+        expect(await tools.save_patch.execute({expectedRevision: 3})).toMatchObject({ok: false, error: {code: 'account-changed', message: 'You signed out.'}});
+        expect(activity.entries[0].status).toBe('failed');
+
+        const controller = new AbortController();
+        patchLibrary.ready = new Promise(() => {});
+        const pending = tools.save_patch.execute({expectedRevision: 3}, {signal: controller.signal});
+        controller.abort();
+        expect(await pending).toMatchObject({ok: false, error: {code: 'cancelled'}});
+        expect(activity.entries[0].status).toBe('cancelled');
     });
 });

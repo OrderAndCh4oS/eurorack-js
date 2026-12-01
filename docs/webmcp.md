@@ -1,6 +1,6 @@
 # WebMCP
 
-Let a compatible browser agent inspect your rack, write patch code, check the wiring and perform the piece by moving live controls. Agent patch code appears in the editor. If you want to review it first, ask the agent to wait before applying it.
+Let a compatible browser agent inspect your rack, write patch code, check the wiring, perform live controls and request saving to your signed-in account with your permission. Agent patch code appears in the editor. If you want to review it first, ask the agent to wait before applying it.
 
 ## Connect an agent
 
@@ -24,7 +24,7 @@ This integration runs in the browser tab. It does not provide an HTTP MCP server
 3. **Write the code.** Use the [Patch Workbench API](patch-workbench.md). Ordinary synchronous JavaScript loops and functions are supported.
 4. **Validate.** Call `validate_script` with the source and the revision from step 1. The code opens as a separate local **Agent patch** script. Your existing editor work is preserved and the live rack is unchanged.
 5. **Check and apply.** Inspect the code, compiled patch and wiring warnings. Call `apply_draft` with the returned `draftId`. If `get_rack` reported `hasUnsavedChanges` and the requested edit should replace that working state, include `discardUnsavedChanges: true`.
-6. **Play and save.** Select **Start** to hear the patch if audio is stopped, and use the rack's **Save** button to keep it. The tools do not start stopped audio, save a patch to your account, or publish it. Applying while audio is running changes the playing rack.
+6. **Play and save.** Select **Start** to hear the patch if audio is stopped. To keep the patch on your signed-in account, use the rack's **Save** button or let the agent call `save_patch`, which opens an account confirmation dialog for you to review and approve. The tools never start stopped audio, and they never save or publish a patch without your click. Applying while audio is running changes the playing rack.
 
 A useful first request is:
 
@@ -85,6 +85,26 @@ The response includes the generated `moduleId`, its width and style, the remaini
 
 `describe_modules` with `{"types":["spacer"]}` lists the six style IDs and width limits. In patch scripts, use the same settings, for example `patch().module('spacer', 'blank', {hp: 7, style: 'contour'}, {row: 1, index: 0})`.
 
+## Save to your account
+
+When you are signed in to your Eurorack account in the desktop rack, an agent can ask to save the current rack with `save_patch`. `get_rack` reports non-sensitive `account` status (`available` and `signedIn`) and `activePatch` metadata without exposing credentials or personal details.
+
+```json
+{
+  "expectedRevision": 12,
+  "name": "Acid filter study",
+  "description": "Sawtooth voice through resonant low-pass filter.",
+  "visibility": "private"
+}
+```
+
+Calling `save_patch` always opens an **Allow agent to save…** confirmation dialog in the browser (using Chrome's `requestUserInteraction` when provided by the client). Nothing is uploaded until you review the details and click the confirmation button. You can edit the patch name, description and visibility in that dialog, or select **Cancel** to decline without saving (`permission-denied`).
+
+- **Built-in modules only.** Patches using browser-local or plugin modules are rejected (`non-core-modules`) before prompting.
+- **Updating vs copying.** When one of your own saved cloud patches is open, `copy: false` (the default) proposes updating it and `copy: true` proposes saving a new copy. Demo, test, and other users' patches always save as a private copy first (`copy-starts-private` if `visibility: "public"` is requested on the first save).
+- **Visibility.** New patches and copies default to `private`. Updating an editable cloud patch defaults to its current visibility unless overridden. The confirmation dialog clearly highlights public visibility and updates the primary button label before you approve.
+- **Response.** A confirmed save returns `saved: true`, `action` (`"created"`, `"updated"`, or `"copied"`), the new rack `revision`, and `patch` metadata (`id`, `name`, `description`, `visibility`, saved cloud `revision`, `url`, `previewReady`, and `requiresSaveBeforePublish`).
+
 ## Develop a module
 
 Before developing or changing a module type, read [Codebase Architecture and Schemas](architecture.md) first, then [Creating Modules](creating-modules.md). These guides cover thread ownership, DSP and UI contracts, trusted plugin registration, research and testing. Repository agents must also follow `AGENTS.md` and consult the module's `research/modules/{moduleId}.md`.
@@ -101,13 +121,14 @@ All tools take a JSON object. Use `{}` for tools with no arguments. Extra or unk
 
 | Tool | Input | Success result, alongside `ok: true` |
 | --- | --- | --- |
-| `get_rack` | `{}` | Current v3 `patch`, equivalent JavaScript `source`, `rows` with used and free HP, `revision`, `audioRunning`, `hasUnsavedChanges`, and `diagnostics` |
+| `get_rack` | `{}` | Current v3 `patch`, equivalent JavaScript `source`, `rows` with used and free HP, `revision`, `audioRunning`, `hasUnsavedChanges`, `account`, `activePatch`, and `diagnostics` |
 | `describe_modules` | `{}` | `modules`: the catalogue of IDs, names, categories and widths in HP; `documentation`: development guide links |
 | `describe_modules` | `{ "types": ["vco", "out"] }` | `modules` with exact input/output ports and parameter contracts for 1–12 distinct known types; `documentation`: development guide links |
 | `validate_script` | `{ "source": "patch()…", "expectedRevision": 1 }` | `draftId`, compiled `patch`, `diagnostics`, `revision`, and `expiresAt` |
 | `edit_gate_velocity` | `expectedRevision`, `moduleId` of a Gate Seq, `track` (A–D), `step` (1–64) and `volts` (0–10) | Edited accent and rack revision. Applies in place during playback. |
 | `edit_spacer` | `expectedRevision`, `action` and either `row` to add or `moduleId` to update or remove. Add and update accept `hp` and `style`. | Spacer ID, row, used and free HP, current revision and installed panel settings |
 | `apply_draft` | `{ "draftId": "…" }` with optional boolean `discardUnsavedChanges` (default `false`) | `applied: true` on success. A rack with unsaved edits returns the `unsaved-changes` error unless the flag is true. |
+| `save_patch` | `{ "expectedRevision": 1 }` with optional `name` (1–128), `description` (0–1000), `visibility` (`private` or `public`), and `copy` (boolean) | Prompts the user for permission, then returns `saved: true`, `action`, updated rack `revision`, and saved `patch` metadata (`id`, `name`, `description`, `visibility`, cloud `revision`, `url`, `previewReady`, `requiresSaveBeforePublish`) |
 | `map_midi_cc` | `expectedRevision`, `channel` (1–16), `cc` (0–127), `moduleId`, `paramId`, optional `min` and `max` | Patch mapping `key`, `mapping` and current `revision` |
 | `perform_controls` | `expectedRevision`, `controls`, optional `caption` and focus `moduleId`. Each move has a panel or MIDI address, target `value`, optional `durationSeconds` and `easing`. | Current `revision` and `controls` with resolved panel IDs and `paramValue` for mapped or directly addressed knobs |
 | `debug_rack` | `{}` | Current `revision`, `moduleCount`, `cableCount`, and structured `issues` |
@@ -209,6 +230,12 @@ For each stage, the agent reads the current rack, extends its source, validates 
 | `invalid-patch` | Correct the returned data error. Patch values must be finite and cannot contain reserved object keys. |
 | `source-limit` or `patch-limit` | Reduce the script or patch size. |
 | `cancelled` | The operation was cancelled. Start again when ready. |
+| `permission-denied` | The user declined or closed the account save confirmation dialog. Do not retry without being asked. |
+| `not-signed-in` | Sign in to your Eurorack account in the rack first, then try saving again. |
+| `account-unavailable` | Account storage is unavailable in this tab or server environment. |
+| `non-core-modules` | Remove browser-local or plugin modules before saving to an account. |
+| `copy-starts-private` | Save this demo, test, or copied patch privately first, then save again to publish. |
+| `account-changed` | The signed-in account changed while saving. Read `get_rack` and try again. |
 | `operation-failed` | Read the returned message for the compiler or evaluator error, then correct the script and validate again. |
 | `audio-not-running` | Press Start in the rack and keep playback running throughout the gesture or measurement. |
 | `analysis-unavailable`, `analysis-failed` | Analysis could not load or run. The rack remains available; retry the measurement. |
@@ -226,11 +253,11 @@ Tools expose the current rack, not account credentials or a general network or f
 
 ## Implementation and tests
 
-The adapter follows Chrome's [imperative API](https://developer.chrome.com/docs/ai/webmcp/imperative-api), using `document.modelContext`, registration AbortSignals and structured JSON results. Read-only tools are annotated separately from validation and application.
+The adapter follows Chrome's [imperative API](https://developer.chrome.com/docs/ai/webmcp/imperative-api), using `document.modelContext`, registration AbortSignals, `requestUserInteraction` when supported, and structured JSON results. Read-only tools are annotated separately from mutations.
 
 The evaluator iframe is prepared before tools are registered. Each evaluation reuses that host and creates a fresh worker, without navigating a child frame during the tool call.
 
-The default browser tests exercise the real isolated evaluator, staged walkthroughs and AudioWorklet → Worker → WASM analysis through a tool registration stub. They measure the output before and after a live fade. The optional native suite uses installed Chrome with WebMCP enabled and calls its actual `WebMCP.enable`, `invokeTool` and `cancelInvocation` CDP commands. It covers tool discovery, exact draft application, diagnostics, MIDI mappings, timed gestures, audio measurement, captions, cancellation, stale edits and timeout recovery.
+The default browser tests exercise the real isolated evaluator, permission-gated account saves, staged walkthroughs and AudioWorklet → Worker → WASM analysis through a tool registration stub. They measure the output before and after a live fade. The optional native suite uses installed Chrome with WebMCP enabled and calls its actual `WebMCP.enable`, `invokeTool` and `cancelInvocation` CDP commands. It covers tool discovery, exact draft application, permission-gated account saving, diagnostics, MIDI mappings, timed gestures, audio measurement, captions, cancellation, stale edits and timeout recovery.
 
 For an isolated native test session, use a recent Chrome with `--enable-features=WebMCP` and a separate user-data directory. Browser and agent support outside the tested setup still needs checking.
 

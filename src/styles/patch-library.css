@@ -24,6 +24,7 @@ body {
 .patch-navigation button:focus-visible, .patch-view-tabs a:focus-visible { outline-offset: -4px; }
 .patch-navigation button:is([aria-current="page"], [aria-pressed="true"], :hover):focus-visible, .patch-view-tabs a[aria-current="page"]:focus-visible, .patch-view-tabs a:hover:focus-visible { outline-color: var(--factory-action-ink); }
 :is(.patch-library, .patch-library-controls, .patch-dialog) button:disabled { opacity: .55; cursor: default; }
+.patch-dialog select:disabled { opacity: .75; cursor: default; }
 #activePatchLabel { padding: 0 10px; flex: 1 0 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; }
 .patch-account-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; padding-left: 6px; border-left: 2px solid var(--library-line); }
 body #toolbar, body.skin-factory #toolbar { top: var(--library-toolbar); height: var(--library-toolbar); }
@@ -119,6 +120,7 @@ body .app-footer .footer-legal-row a, body.skin-factory .app-footer .footer-lega
 .spacer-swatch:has(:checked) span::after { content: '✓'; float: right; font-weight: bold; }
 .spacer-swatch:has(:focus-visible) { outline: 2px dashed var(--library-ink); outline-offset: 2px; }
 .patch-dialog-error { border-left: 4px solid var(--library-accent); padding-left: 10px; }
+.patch-save-agent-note { border: 2px solid var(--library-line); border-left: 6px solid var(--library-accent); padding: 10px 12px; font-size: 13px; }
 .patch-dialog [data-save-help] { font-size: 12px; }
 #midiSetup .midi-setup-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 #midiSetup h2 { margin: 0; }

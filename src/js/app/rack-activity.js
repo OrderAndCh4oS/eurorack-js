@@ -14,6 +14,10 @@ function resultSummary(tool, result) {
     if (tool === 'perform_controls') return `${count(result.controls.length, 'control')} · revision ${result.revision}`;
     if (tool === 'edit_spacer') return `Row ${result.row} · ${result.freeHP} HP free`;
     if (tool === 'apply_draft') return result.applied ? 'Draft applied to the rack.' : 'Draft application cancelled.';
+    if (tool === 'save_patch' && result.patch) {
+        const verb = {created: 'Saved', updated: 'Updated', copied: 'Saved copy'}[result.action] || 'Saved';
+        return `${verb} “${result.patch.name}” (${result.patch.visibility})`;
+    }
     if (tool === 'describe_modules') return count(result.modules.length, 'module definition');
     if (tool === 'measure_audio' && result.capture) return `${result.capture.durationSeconds} s of stereo output · revision ${result.revision}`;
     const wiring = result.diagnostics ?? result;
@@ -59,7 +63,7 @@ export class RackActivity extends EventTarget {
         entry.finishedAt = Date.now();
         if (result.ok) entry.status = result.applied === false ? 'cancelled' : 'complete';
         else {
-            entry.status = result.error.code === 'cancelled' ? 'cancelled' : 'failed';
+            entry.status = ['cancelled', 'permission-denied'].includes(result.error.code) ? 'cancelled' : 'failed';
             entry.error = result.error;
         }
         if (measured) this.lastMeasurement = entry;

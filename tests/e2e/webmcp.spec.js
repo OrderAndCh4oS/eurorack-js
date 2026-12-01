@@ -251,3 +251,207 @@ test('stale tool retries and cancelled or stale manual applies preserve the rack
     await expect(page.locator('#patch-workbench [data-role="status"]')).toContainText('rack changed');
     expect((await invoke(page,'get_rack')).patch.params.osc.coarse).toBe(0.27);
 });
+
+test('WebMCP save_patch requires sign-in, built-in modules, and explicit user approval to save, update, publish, or copy', async ({browser}) => {
+    test.setTimeout(90000);
+    const origin = 'http://127.0.0.1:4176';
+    const installTools = async page => {
+        await page.addInitScript(() => {
+            window.rackTools = {};
+            window.userInteractionCalls = 0;
+            Object.defineProperty(document, 'modelContext', {value: {
+                registerTool: async (tool, {signal}) => {
+                    window.rackTools[tool.name] = tool;
+                    signal.addEventListener('abort', () => { delete window.rackTools[tool.name]; }, {once:true});
+                }
+            }});
+        });
+    };
+    const callWithClient = (page, name, input = {}) => page.evaluate(async ({name, input}) => {
+        return window.rackTools[name].execute(input, {
+            requestUserInteraction: async callback => {
+                window.userInteractionCalls++;
+                return callback();
+            }
+        });
+    }, {name, input});
+
+    const anonContext = await browser.newContext();
+    const aliceContext = await browser.newContext();
+    const bobContext = await browser.newContext();
+    await aliceContext.addCookies([{name: 'eurorack-test-user', value: 'alice', url: origin}]);
+    await bobContext.addCookies([{name: 'eurorack-test-user', value: 'bob', url: origin}]);
+    try {
+        // 1. Signed-out browser rejects without opening any dialog
+        const anonPage = await anonContext.newPage();
+        await installTools(anonPage);
+        await anonPage.goto(origin);
+        await anonPage.waitForFunction(() => window.rackTools.present_step && window.eurorackApp?.patchLibrary?.config?.enabled);
+        const signedOutRack = await invoke(anonPage, 'get_rack');
+        expect(signedOutRack.account).toEqual({available: true, signedIn: false});
+        expect(await invoke(anonPage, 'save_patch', {expectedRevision: signedOutRack.revision, name: 'Blocked'}))
+            .toMatchObject({ok: false, error: {code: 'not-signed-in'}});
+        await expect(anonPage.locator('dialog[open]')).toHaveCount(0);
+
+        // 2. Signed-in user reviews, cancels, aborts, approves create (with edits), and approves update + publish
+        const page = await aliceContext.newPage();
+        await installTools(page);
+        await page.goto(origin);
+        await page.waitForFunction(() => window.rackTools.present_step && window.eurorackApp?.patchLibrary?.user);
+        const initial = await invoke(page, 'get_rack');
+        expect(initial.account).toEqual({available: true, signedIn: true});
+        expect(JSON.stringify(initial)).not.toContain('fixture-alice');
+
+        const draft = await invoke(page, 'validate_script', {
+            expectedRevision: initial.revision,
+            source: `patch().module('vco','osc',{coarse:0.4}).module('out','main',{volume:0.25}).connect('osc.triangle','main.L')`
+        });
+        expect(await invoke(page, 'apply_draft', {draftId: draft.draftId})).toEqual({ok: true, applied: true});
+        await page.getByRole('button', {name: 'Close Code', exact: true}).click();
+
+        // Cancel denies permission and leaves rack unsaved
+        const built = await invoke(page, 'get_rack');
+        const deniedPromise = callWithClient(page, 'save_patch', {
+            expectedRevision: built.revision,
+            name: 'Agent Draft',
+            description: 'Initial agent proposal',
+            visibility: 'private'
+        });
+        let dialog = page.locator('dialog[data-agent-save-dialog]');
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByRole('heading', {name: 'Allow agent to save patch?', exact: true})).toBeVisible();
+        await expect(dialog.getByLabel('Save to', {exact: true})).toBeDisabled();
+        await expect(dialog.getByLabel('Save to', {exact: true})).toHaveValue('cloud');
+        await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+        expect(await deniedPromise).toMatchObject({ok: false, error: {code: 'permission-denied'}});
+        expect(await page.evaluate(() => window.userInteractionCalls)).toBe(1);
+        expect((await invoke(page, 'get_rack')).hasUnsavedChanges).toBe(true);
+
+        // AbortSignal closes open permission dialog cleanly
+        const aborted = page.evaluate(() => {
+            window.saveAbort = new AbortController();
+            return window.rackTools.save_patch.execute({
+                expectedRevision: window.eurorackApp.patchWorkbench.drafts.observe().revision,
+                name: 'Will Abort'
+            }, {signal: window.saveAbort.signal});
+        });
+        await expect(dialog).toBeVisible();
+        await page.evaluate(() => window.saveAbort.abort());
+        expect(await aborted).toMatchObject({ok: false, error: {code: 'cancelled'}});
+        await expect(dialog).toHaveCount(0);
+
+        // Approve creation after user edits the patch name
+        const savedName = `Agent saved ${Date.now()}`;
+        const createPromise = callWithClient(page, 'save_patch', {
+            expectedRevision: built.revision,
+            name: 'Original Suggestion',
+            description: 'Built over WebMCP.',
+            visibility: 'private'
+        });
+        await expect(dialog).toBeVisible();
+        await dialog.getByLabel('Patch name', {exact: true}).fill(savedName);
+        await dialog.getByRole('button', {name: 'Save to account', exact: true}).click();
+        const created = await createPromise;
+        await expect(dialog).toHaveCount(0, {timeout: 30000});
+        expect(created).toMatchObject({
+            ok: true,
+            saved: true,
+            action: 'created',
+            patch: {
+                name: savedName,
+                description: 'Built over WebMCP.',
+                visibility: 'private',
+                revision: 1,
+                previewReady: true,
+                requiresSaveBeforePublish: false
+            }
+        });
+        expect(created.patch.id).toMatch(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+        expect(created.patch.url).toBe(`${origin}/patches/${created.patch.id}`);
+        expect(JSON.stringify(created)).not.toContain('fixture-alice');
+        await expect(page).toHaveURL(`${origin}/patches/${created.patch.id}`);
+        expect((await anonContext.request.get(`${origin}/api/patches/${created.patch.id}`)).status()).toBe(404);
+
+        const afterCreate = await invoke(page, 'get_rack');
+        expect(afterCreate.revision).toBe(created.revision);
+        expect(afterCreate.hasUnsavedChanges).toBe(false);
+        expect(afterCreate.activePatch).toMatchObject({source: 'cloud', id: created.patch.id, name: savedName, visibility: 'private', canEdit: true});
+
+        // Update title, description, and publish over the open cloud patch in place (copy defaults to false)
+        const renamedTitle = `${savedName} v2`;
+        const updatePromise = callWithClient(page, 'save_patch', {
+            expectedRevision: afterCreate.revision,
+            name: renamedTitle,
+            visibility: 'public',
+            description: 'Published with user permission.'
+        });
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByRole('heading', {name: 'Allow agent to update patch?', exact: true})).toBeVisible();
+        await expect(dialog.getByLabel('Patch name', {exact: true})).toHaveValue(renamedTitle);
+        await expect(dialog.getByLabel('Description (optional)', {exact: true})).toHaveValue('Published with user permission.');
+        await dialog.getByRole('button', {name: 'Update and publish', exact: true}).click();
+        const updated = await updatePromise;
+        await expect(dialog).toHaveCount(0, {timeout: 30000});
+        expect(updated).toMatchObject({
+            ok: true,
+            saved: true,
+            action: 'updated',
+            patch: {
+                id: created.patch.id,
+                name: renamedTitle,
+                description: 'Published with user permission.',
+                visibility: 'public',
+                revision: 2,
+                previewReady: true
+            }
+        });
+        expect(updated.revision).toBeGreaterThan(afterCreate.revision);
+        expect((await invoke(page, 'get_rack')).activePatch).toMatchObject({
+            id: created.patch.id,
+            name: renamedTitle,
+            description: 'Published with user permission.',
+            visibility: 'public',
+            canEdit: true
+        });
+        const publicRecord = await (await anonContext.request.get(`${origin}/api/patches/${created.patch.id}`)).json();
+        expect(publicRecord.visibility).toBe('public');
+        expect(publicRecord.name).toBe(renamedTitle);
+        expect(publicRecord.description).toBe('Published with user permission.');
+
+        // 3. Another signed-in user opening Alice's public patch must save as a private copy first
+        const bobPage = await bobContext.newPage();
+        await installTools(bobPage);
+        await bobPage.goto(`${origin}/patches/${created.patch.id}`);
+        await bobPage.waitForFunction(() => window.rackTools.present_step && window.eurorackApp?.patchLibrary?.user && window.eurorackApp?.patchLibrary?.active?.id);
+        const bobRack = await invoke(bobPage, 'get_rack');
+        expect(bobRack.activePatch).toMatchObject({source: 'cloud', id: created.patch.id, canEdit: false});
+        expect(await callWithClient(bobPage, 'save_patch', {expectedRevision: bobRack.revision, visibility: 'public'}))
+            .toMatchObject({ok: false, error: {code: 'copy-starts-private'}});
+        await expect(bobPage.locator('dialog[open]')).toHaveCount(0);
+
+        const copyPromise = callWithClient(bobPage, 'save_patch', {
+            expectedRevision: bobRack.revision,
+            name: `${savedName} remix`
+        });
+        const bobDialog = bobPage.locator('dialog[data-agent-save-dialog]');
+        await expect(bobDialog).toBeVisible();
+        await expect(bobDialog.getByRole('heading', {name: 'Allow agent to save a copy?', exact: true})).toBeVisible();
+        await expect(bobDialog.getByLabel('Visibility', {exact: true})).toBeDisabled();
+        await bobDialog.getByRole('button', {name: 'Save copy', exact: true}).click();
+        const copied = await copyPromise;
+        await expect(bobDialog).toHaveCount(0, {timeout: 30000});
+        expect(copied).toMatchObject({
+            ok: true,
+            saved: true,
+            action: 'copied',
+            patch: {
+                name: `${savedName} remix`,
+                visibility: 'private',
+                requiresSaveBeforePublish: true
+            }
+        });
+        expect(copied.patch.id).not.toBe(created.patch.id);
+    } finally {
+        await Promise.all([anonContext.close(), aliceContext.close(), bobContext.close()]);
+    }
+});

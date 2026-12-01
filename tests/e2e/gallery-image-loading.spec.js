@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 
 test('fetches a signed-in gallery once and retains decoded images when profile credits change', async ({ page }) => {
+    const patchId = '01K00000000000000000000000';
     let publicName = 'Before';
     let lists = 0, images = 0;
     const png = await sharp({ create: { width: 120, height: 80, channels: 3, background: '#eeeade' } }).png().toBuffer();
@@ -13,7 +14,7 @@ test('fetches a signed-in gallery once and retains decoded images when profile c
     await page.route('**/api/public-patches?**', route => {
         lists++;
         return route.fulfill({ json: { patches: [{
-            id: '01K00000000000000000000000', name: 'Existing rack', authorName: publicName,
+            id: patchId, name: 'Existing rack', authorName: publicName,
             visibility: 'public', moduleCount: 2, canEdit: false, provenance: {},
             images: { thumbnail: '/gallery-image.png' }
         }], nextCursor: null, previousCursor: null } });
@@ -23,9 +24,9 @@ test('fetches a signed-in gallery once and retains decoded images when profile c
         return route.fulfill({ body: png, contentType: 'image/png', headers: { 'Cache-Control': 'private, no-store' } });
     });
     await page.goto('/patches');
-    const image = page.locator('.patch-entry img');
+    const image = page.locator(`.patch-entry[data-patch-id="${patchId}"] img`);
     await expect.poll(() => image.evaluate(node => node.complete && node.naturalWidth > 0)).toBe(true);
-    await page.evaluate(() => { window.originalGalleryImage = document.querySelector('.patch-entry img'); });
+    await image.evaluate(node => { window.originalGalleryImage = node; });
     expect(lists).toBe(1);
     expect(images).toBe(1);
 
@@ -34,7 +35,7 @@ test('fetches a signed-in gallery once and retains decoded images when profile c
     await page.getByRole('button', { name: 'Save profile', exact: true }).click();
     await expect(page.getByText('By After', { exact: true })).toBeVisible();
     expect(lists).toBe(2);
-    expect(await page.evaluate(() => window.originalGalleryImage === document.querySelector('.patch-entry img'))).toBe(true);
+    expect(await image.evaluate(node => window.originalGalleryImage === node)).toBe(true);
     await expect.poll(() => image.evaluate(node => node.complete && node.naturalWidth > 0)).toBe(true);
     expect(images).toBe(1);
 });

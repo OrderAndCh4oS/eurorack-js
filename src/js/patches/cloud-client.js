@@ -76,7 +76,7 @@ export class CloudClient {
         for (const controller of this.pending) controller.abort();
         this.pending.clear();
     }
-    async request(path, { method = 'GET', body, signal, priority } = {}) {
+    async request(path, { method = 'GET', body, signal, priority, cache = 'no-store', changesCatalogue = false } = {}) {
         const controller = new AbortController(); this.pending.add(controller);
         const abort = () => controller.abort(); signal?.addEventListener('abort', abort, { once: true });
         if (signal?.aborted) controller.abort();
@@ -92,7 +92,7 @@ export class CloudClient {
                 controller.signal.addEventListener('abort', cancelAttempt, { once: true });
                 const timer = method === 'GET' ? setTimeout(() => { timedOut = true; attemptController.abort(); }, READ_TIMEOUT_MS) : null;
                 try {
-                    const response = await this.fetch(path, { method, credentials: 'same-origin', cache: 'no-store', signal: attemptController.signal,
+                    const response = await this.fetch(path, { method, credentials: 'same-origin', cache, signal: attemptController.signal,
                         ...(priority ? { priority } : {}),
                         ...(body === undefined ? {} : { headers: multipart ? {} : { 'Content-Type': 'application/json' }, body: multipart ? body : JSON.stringify(body) }) });
                     let data; try { data = await response.json(); } catch (error) {
@@ -101,6 +101,7 @@ export class CloudClient {
                     }
                     if (controller.signal.aborted) throw aborted(controller.signal);
                     if (!response.ok) throw new CloudError(data.error?.message || 'The request could not be completed.', response.status, data.error?.code);
+                    if (changesCatalogue && !data?.pending) globalThis.document?.dispatchEvent(new Event('public-catalogue-changed'));
                     return data;
                 } catch (error) {
                     if (controller.signal.aborted) throw aborted(controller.signal);
@@ -115,14 +116,14 @@ export class CloudClient {
     }
     async configuration() {
         try { return await this.request('/api/config'); }
-        catch (error) { if (error.name === 'AbortError') throw error; return { enabled: false, authEnabled: false, imagesEnabled: false }; }
+        catch (error) { if (error.name === 'AbortError') throw error; return { enabled: false, authEnabled: false, imagesEnabled: false, unavailable: true }; }
     }
     me() { return this.request('/api/me'); }
-    updateProfile(name) { return this.request('/api/me', { method: 'PATCH', body: { name } }); }
+    updateProfile(name) { return this.request('/api/me', { method: 'PATCH', body: { name }, changesCatalogue: true }); }
     list({ publicOnly = false, cursor, query = '', sort = 'newest', period = 'all' } = {}, { signal } = {}) {
         const params = new URLSearchParams(); if (cursor) params.set('cursor', cursor); if (query) params.set('q', query);
         if (publicOnly) { params.set('sort', sort); params.set('period', period); }
-        return this.request(`/api/${publicOnly ? 'public-patches' : 'patches'}?${params}`, { signal });
+        return this.request(`/api/${publicOnly ? 'public-patches' : 'patches'}?${params}`, { signal, cache: publicOnly ? 'no-cache' : 'no-store' });
     }
     preloadPatch(location) {
         if (location.pathname !== '/' && !/^\/patches\/[^/]+\/?$/.test(location.pathname)) return;
@@ -216,13 +217,13 @@ export class CloudClient {
         this.openingPatches.set(id, result);
         return result;
     }
-    ensurePreviews(id, signal) { return this.request(`/api/patches/${id}/previews`, { method: 'POST', signal }); }
-    create(body) { return this.request('/api/patches', { method: 'POST', body }); }
-    update(id, body) { this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}`, { method: 'PUT', body }); }
+    ensurePreviews(id, signal) { return this.request(`/api/patches/${id}/previews`, { method: 'POST', signal, changesCatalogue: true }); }
+    create(body) { return this.request('/api/patches', { method: 'POST', body, changesCatalogue: body.visibility === 'public' }); }
+    update(id, body) { this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}`, { method: 'PUT', body, changesCatalogue: true }); }
     copy(id, body) { return this.request(`/api/patches/${id}/copies`, { method: 'POST', body }); }
-    visibility(id, body) { this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}/visibility`, { method: 'PUT', body }); }
-    remove(id, expectedRevision) { this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}`, { method: 'DELETE', body: { expectedRevision } }); }
-    like(id, liked) { this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}/like`, { method: 'PUT', body: { liked } }); }
+    visibility(id, body) { this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}/visibility`, { method: 'PUT', body, changesCatalogue: true }); }
+    remove(id, expectedRevision) { this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}`, { method: 'DELETE', body: { expectedRevision }, changesCatalogue: true }); }
+    like(id, liked) { this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}/like`, { method: 'PUT', body: { liked }, changesCatalogue: true }); }
     uploadPreview(state, blob, { darkImage, theme = 'industrial-light', rendererVersion = 'rack-v1' } = {}) {
         const body = new FormData(); body.append('image', blob, 'rack.png'); body.append('state', JSON.stringify(state));
         if (darkImage) body.append('darkImage', darkImage, 'rack-dark.png');

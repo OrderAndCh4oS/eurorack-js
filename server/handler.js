@@ -4,6 +4,7 @@ import { patchHtml } from './html.js';
 import { rackPage } from './rack-page.js';
 import { readConfig } from './config.js';
 import { timingSafeEqual } from 'node:crypto';
+import { publicCatalogueResponse } from './catalogue-cache.js';
 
 const securityHeaders = { 'Cache-Control': 'private, no-store, max-age=0', 'Vercel-CDN-Cache-Control': 'no-store',
     'CDN-Cache-Control': 'no-store', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' };
@@ -55,10 +56,16 @@ export function createHandler({ store, authenticate = async () => null, authHand
             const user = await authenticate(request);
             if (path === '/api/me' && method === 'GET') return json({ configured: true, user: await service.me(user) });
             if (path === '/api/me' && method === 'PATCH') return json({ user: await service.updateProfile(user, await readJson(request)) });
-            if ((path === '/api/public-patches' || path === '/api/patches') && method === 'GET') return json(await service.list({
-                user, publicOnly: path === '/api/public-patches', query: url.searchParams.get('q') || '', before: url.searchParams.get('cursor'),
-                sort: url.searchParams.get('sort') || 'newest', period: url.searchParams.get('period') || 'all', limit: Number(url.searchParams.get('limit') || LIMITS.pageSize)
-            }));
+            const publicList = path === '/api/public-patches';
+            if ((publicList || path === '/api/patches') && (method === 'GET' || (publicList && method === 'HEAD'))) {
+                const page = await service.list({
+                    user, publicOnly: publicList, query: url.searchParams.get('q') || '', before: url.searchParams.get('cursor'),
+                    sort: url.searchParams.get('sort') || 'newest', period: url.searchParams.get('period') || 'all', limit: Number(url.searchParams.get('limit') || LIMITS.pageSize)
+                });
+                return publicList ? publicCatalogueResponse(request, JSON.stringify(page), page, {
+                    ...securityHeaders, 'Content-Type': 'application/json; charset=utf-8'
+                }) : json(page);
+            }
             if (path === '/api/patches' && method === 'POST') return json(await service.create(user, await readJson(request)), 201);
             if (path === '/api/patch-previews' && method === 'POST') {
                 assert(user, 'Sign in to upload a rack preview.', 401, 'sign_in_required');

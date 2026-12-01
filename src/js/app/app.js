@@ -12,6 +12,7 @@ import { LocalModuleStore } from '../local-modules/store.js';
 import { LocalModuleRuntime } from '../local-modules/runtime.js';
 import { parsePatchLocation } from '../patches/cloud-client.js';
 import { getRackCloud } from './patch-preload.js';
+import { getPublicCatalogue } from '../patches/public-catalogue.js';
 import { createCablePath, getJackCenter, indexCableJacks } from '../cables/cable-manager.js';
 import { createMidiManager } from '../midi/midi-manager.js';
 import { cleanupRenderedModule, renderModule, syncParamToModuleUI, updateModuleLEDs } from '../ui/renderer.js';
@@ -1144,7 +1145,8 @@ export class EurorackApp {
 
     initPatchBank() {
         if (this.document.getElementById('patchLibrary')) {
-            this.patchLibrary = new PatchLibrary({ app: this, local: this.localPatches, cloud: this.cloud }).init();
+            this.patchLibrary = new PatchLibrary({ app: this, local: this.localPatches, cloud: this.cloud,
+                publicCatalogue: getPublicCatalogue(this.document) }).init();
         }
     }
 

@@ -1,6 +1,7 @@
 // The playable rack takes ownership of these same surfaces once its audio UI is ready.
 import { withRackHead } from '../../../../server/rack-page.js';
 import { playerMediaQuery } from '../../../../src/js/ui/rack-player.js';
+import { publicCatalogueResponse } from '../../../../server/catalogue-cache.js';
 
 export function rackHtml(shell, { head, body, origin, view, patchId }) {
     const surface = /(<section id="patchLibrary"[^>]*?) hidden><\/section>/;
@@ -23,25 +24,33 @@ export function rackHtml(shell, { head, body, origin, view, patchId }) {
         .replace('id="rackView">', 'id="rackView" hidden>');
 }
 
-export function rackResponse(shell, route) {
-    return patchResponse(rackHtml(shell, route), route.status);
+export function rackResponse(shell, route, catalogue) {
+    let html = rackHtml(shell, route);
+    if (catalogue && route.view === 'public' && route.status === 200) {
+        const json = JSON.stringify(catalogue.page).replaceAll('<', '\\u003c');
+        html = html.replace(/<script\b[^>]*\bid="patchPreload"/, match =>
+            `<script type="application/json" id="publicCatalogueData">${json}</script>\n${match}`);
+        return publicCatalogueResponse(catalogue.request, html, catalogue.page, patchHeaders());
+    }
+    return patchResponse(html, route.status);
 }
 
 export function patchResponse(html, status = 200, details = false) {
-    return new Response(html, {
-        status,
-        headers: {
-            'Content-Type': 'text/html; charset=utf-8',
-            'Cache-Control': 'private, no-store, max-age=0',
-            'Vercel-CDN-Cache-Control': 'no-store',
-            'CDN-Cache-Control': 'no-store',
-            'X-Content-Type-Options': 'nosniff',
-            'Referrer-Policy': 'same-origin',
-            'Content-Security-Policy': details
-                ? "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
-                : "object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
-        }
-    });
+    return new Response(html, { status, headers: patchHeaders(details) });
+}
+
+function patchHeaders(details) {
+    return {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'private, no-store, max-age=0',
+        'Vercel-CDN-Cache-Control': 'no-store',
+        'CDN-Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'same-origin',
+        'Content-Security-Policy': details
+            ? "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+            : "object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    };
 }
 
 // Construct an anonymous request even when the visiting browser has an owner's session.

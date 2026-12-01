@@ -6,7 +6,7 @@ Software Eurorack modular synthesizer. Modules pass voltages; sound only at outp
 
 - **Audio**: ±5V | **Gates**: 0/10V | **Triggers**: 5-10ms pulse at 5-10V
 - **Pitch CV**: 1V/octave (0V = base, +1V = +1 octave)
-- **Thresholds**: Gates ≥1V, Clock >2.5V, Arp >0.4V, Pause >2V
+- **Thresholds**: Follow the modeled hardware's comparator spec when known (e.g., Arp ≥0.4V, Pause/Granulita >2V, CMOS/Logic >2.5V, Seq/Fold Perc ≥3V); otherwise default to Gates/Triggers ≥1V and Clock >2.5V
 
 ## Architecture
 

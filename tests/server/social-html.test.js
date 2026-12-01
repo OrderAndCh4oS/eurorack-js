@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { patchHtml } from '../../server/rendering/html.js';
 import { withRackHead } from '../../server/rendering/rack-page.js';
-import { renderRackHome } from '../../scripts/build-docs.mjs';
-import { patchHead } from '../../src/js/patches/page-metadata.js';
+import { renderRackHome } from '../../scripts/lib/build-docs.mjs';
+import { patchHead } from '../../src/js/site/page-metadata.js';
 
 const patchId = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
 const baseUrl = 'https://rack.example';

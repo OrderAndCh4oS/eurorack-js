@@ -8,7 +8,7 @@ import {
 import { createPatchUrlHash, parsePatchUrlHash } from '../../src/js/app/patch-format.js';
 import { loadCorePlugin, pluginRegistry, registerPlugin } from '../../src/js/rack/registry.js';
 
-vi.mock('../../src/js/patches/patch-preview.js', () => ({ cacheLocalPatchPreviews: vi.fn() }));
+vi.mock('../../src/js/previews/patch-preview.js', () => ({ cacheLocalPatchPreviews: vi.fn() }));
 
 const testModule = {
     id: 'filetest',

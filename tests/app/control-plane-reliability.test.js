@@ -5,7 +5,7 @@ import { RackState } from '../../src/js/app/rack-state.js';
 import { createMidiManager } from '../../src/js/midi/midi-manager.js';
 import { paginateLocalPatches } from '../../src/js/patches/catalogue-state.js';
 import { CloudClient } from '../../src/js/patches/cloud-client.js';
-import { beginForegroundLoad } from '../../src/js/patches/load-priority.js';
+import { beginForegroundLoad } from '../../src/js/site/load-priority.js';
 import { PluginRegistry } from '../../src/js/rack/registry.js';
 import { GET as sitemapGet } from '../../web/src/routes/sitemap-patches.xml/+server.js';
 

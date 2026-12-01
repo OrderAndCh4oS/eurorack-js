@@ -4,7 +4,7 @@ import { pluginRegistry } from '../rack/registry.js';
 import { LocalModuleStore } from '../local-modules/store.js';
 import { LocalModuleRuntime } from '../local-modules/runtime.js';
 import { renderModule, syncParamToModuleUI, cleanupRenderedModule } from '../ui/renderer.js';
-import { createCablePath, getJackCenter, indexCableJacks } from '../cables/cable-manager.js';
+import { createCablePath, getJackCenter, indexCableJacks } from '../ui/cable-geometry.js';
 import { CABLE_COLORS } from '../config/constants.js';
 import { PATCH_PREVIEW_RENDERER_VERSION, getPreviewDimensions, snapshotPatchPreview } from './patch-preview.js';
 

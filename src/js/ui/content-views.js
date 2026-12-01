@@ -1,5 +1,5 @@
 import { enhanceContentPage } from './content-page.js';
-import { getStaticPages } from '../patches/static-pages.js';
+import { getStaticPages } from '../site/static-pages.js';
 
 const PAGE_METADATA = [
     'link[rel~="canonical"]', 'meta[name="description"]', 'meta[name="robots"]',

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { transform } from 'esbuild';
-import { readRackCss } from '../server/rendering/rack-page.js';
+import { readRackCss } from '../../server/rendering/rack-page.js';
 
 export const STYLE_BUNDLES = {
     theme: {

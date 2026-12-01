@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import sharp from 'sharp';
 import { TEST_PATCHES } from '../src/js/config/test-patches.js';
-import { getThumbnailCacheKey, PATCH_PREVIEW_MODES, PATCH_PREVIEW_RENDERER_VERSION, PATCH_THUMBNAIL_OPTIONS } from '../src/js/patches/patch-preview.js';
+import { getThumbnailCacheKey, PATCH_PREVIEW_MODES, PATCH_PREVIEW_RENDERER_VERSION, PATCH_THUMBNAIL_OPTIONS } from '../src/js/previews/patch-preview.js';
 
 // Run npm run build and a local dev server first. The renderer is the same
 // rack-only DOM/canvas capture used by saved patches; no audio engine starts.

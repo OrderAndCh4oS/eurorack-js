@@ -262,34 +262,39 @@ See **[Codebase Architecture and Schemas](docs/architecture.md)** for the operat
 ```
 src/js/
 ├── index.js              # Public exports
-├── app/                  # Browser app state/controllers
+├── app/                  # Browser app state, format/URL codec, and controllers
 │   ├── app.js            # App bootstrap and event orchestration
 │   ├── rack-host.js      # Authoritative rack/plugin/audio host
 │   ├── rack-state.js     # Modules, rows, params, cables, patch state
-│   └── patch-format.js   # Strict v3 patch validation
+│   ├── patch-format.js   # Strict v3 patch validation
+│   └── patch-url-codec.js # Compact gzip/base64url shared link codec
 ├── audio/
 │   ├── graph.js          # Compiled routing graph and feedback delays
 │   ├── worklet-engine.js # Main-thread AudioWorklet controller
-│   └── worklet/          # Audio-thread processor and plugin registry
-├── cables/
-│   └── cable-manager.js  # Cable path and jack-position helpers used by the app
+│   └── worklet/          # Audio-thread processor, MIDI service, telemetry, plugin registry
 ├── config/
 │   ├── constants.js      # System constants
 │   ├── test-patches.js    # Test patches shown in the app
 │   ├── factory-patches.js # Complete regression/archive exports
 │   └── patches/           # Retained test and example source files
+├── midi/                 # MIDI manager, note output, standalone MIDI tool pages
 ├── modules/              # Module definitions
 │   └── {moduleId}/
 │       └── index.js      # DSP + UI
-├── patches/              # Serialization, account API client, catalogue URL state
+├── patch-library/        # Patch gallery views, routing, dialogs, and account flows
+├── patch-script/         # Patch Script compiler, sandbox evaluator, and workbench
+├── patches/              # Account API client, local patch store, catalogue URL state
+├── previews/             # Offscreen rack preview renderer and preview cache
 ├── rack/                 # Rack infrastructure
 │   ├── module-manifest.js # Module order, category taxonomy, dynamic imports
 │   ├── core-definitions.js # Static core imports for the audio worklet
 │   ├── module-contract.js # Port and DSP contract validation
 │   └── registry.js       # Atomic trusted-plugin registry
+├── site/                 # SEO/social page metadata, playable demos, preloading
 ├── ui/
-│   ├── renderer.js       # Module UI generation
-│   ├── patch-library.js  # Patch browsing, saving, sharing, and profiles
+│   ├── renderer.js       # Module panel lifecycle and bound toolkit
+│   ├── declarative-panel.js # Declarative control and jack-grid rendering
+│   ├── cable-geometry.js # Cable path and jack-position helpers
 │   └── toolkit/          # UI components
 └── utils/                # Utility functions
     ├── fft.js            # Preallocated, calibrated real FFT

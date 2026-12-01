@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 import { TEST_PATCHES } from '../../src/js/config/test-patches.js';
 import { TEST_PATCH_PREVIEWS } from '../../src/js/config/test-patch-previews.js';
-import { getTestPatchPreview } from '../../src/js/patches/patch-preview.js';
+import { getTestPatchPreview } from '../../src/js/previews/patch-preview.js';
 
 describe('pre-rendered test rack thumbnails', () => {
     it.each(['light', 'dark'])('ships a current, bounded %s WebP for every test patch', async mode => {

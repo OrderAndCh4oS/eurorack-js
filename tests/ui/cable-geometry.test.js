@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createCablePath, getJackCenter } from '../../src/js/cables/cable-manager.js';
+import { createCablePath, getJackCenter } from '../../src/js/ui/cable-geometry.js';
 
 describe('cable-manager geometry helpers', () => {
     describe('createCablePath', () => {

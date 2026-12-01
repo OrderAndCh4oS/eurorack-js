@@ -9,7 +9,7 @@ import {
     fitPreviewRackWidth,
     renderPatchPreview,
     validateRackStyles
-} from '../../src/js/patches/patch-preview-frame.js';
+} from '../../src/js/previews/patch-preview-frame.js';
 
 const indexHtml = readFileSync('src/index.html', 'utf8');
 const rackCss = RACK_CSS_PARTIALS.map(file => readFileSync(`src/styles/rack/${file}`, 'utf8').trimEnd()).join('\n\n') + '\n';

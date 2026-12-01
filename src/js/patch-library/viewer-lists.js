@@ -1,4 +1,4 @@
-import { isFirstPublicPage } from '../patches/public-catalogue.js';
+import { isFirstPublicPage } from '../site/public-catalogue.js';
 import { updateNewestPage } from '../patches/catalogue-state.js';
 import { LIBRARY_VIEWS, defaultList, listKey } from './helpers.js';
 

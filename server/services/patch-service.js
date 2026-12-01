@@ -11,7 +11,7 @@ import {
     safeName,
     signedIn
 } from './patch-read-service.js';
-import { PATCH_PREVIEW_MODES, PATCH_PREVIEW_RENDERER_VERSION } from '../../src/js/patches/patch-preview.js';
+import { PATCH_PREVIEW_MODES, PATCH_PREVIEW_RENDERER_VERSION } from '../../src/js/previews/patch-preview.js';
 
 let validationPromise;
 function loadValidation() {

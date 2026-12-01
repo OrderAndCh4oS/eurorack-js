@@ -48,8 +48,8 @@ export async function renderPatchPreviews(state, modes) {
         for (const mode of modes) {
             await page.goto(`${origin}/patch-preview.html`);
             const clip = await page.evaluate(async ({ state, mode }) => {
-                const { renderPatchPreview } = await import('/js/patches/patch-preview-frame.js');
-                const { getPreviewDimensions } = await import('/js/patches/patch-preview.js');
+                const { renderPatchPreview } = await import('/js/previews/patch-preview-frame.js');
+                const { getPreviewDimensions } = await import('/js/previews/patch-preview.js');
                 const { element } = await renderPatchPreview(state, { mode });
                 const bounds = element.getBoundingClientRect();
                 const size = getPreviewDimensions(Math.ceil(bounds.width), Math.ceil(bounds.height));

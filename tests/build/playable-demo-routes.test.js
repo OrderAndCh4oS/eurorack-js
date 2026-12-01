@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
-import { playableFile, playableRewrites } from '../scripts/playable-demo-pages.mjs';
-import { playablePatchAt } from '../src/js/patches/playable-demos.js';
+import { playableFile, playableRewrites } from '../../scripts/playable-demo-pages.mjs';
+import { playablePatchAt } from '../../src/js/site/playable-demos.js';
 
 it('routes the same exact query values to static files in Vercel and in the player', async () => {
     const config = JSON.parse(await readFile('vercel.json', 'utf8'));

@@ -1,6 +1,6 @@
 import { createHash, webcrypto } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
-import { getStaticPages } from '../../src/js/patches/static-pages.js';
+import { getStaticPages } from '../../src/js/site/static-pages.js';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 

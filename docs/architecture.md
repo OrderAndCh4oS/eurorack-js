@@ -274,13 +274,17 @@ Modules marked `role: 'audio-output'` are worklet sinks. The processor routes th
 | Area | Responsibility |
 |---|---|
 | `src/js/app/app.js` | Rack bootstrap, audio start/stop UI, and coordination across `rack-dom.js`, `cable-controller.js`, `module-drag-controller.js`, `patch-io.js`, and `midi-controller.js` |
-| `src/js/patch-library/` | Patch gallery views, previews, viewer list caching, save/choice dialogs, account session, and pre-auth draft recovery |
-| `src/styles/` | Industrial palette, rack core stylesheet (minified and inlined into `index.html` at build time), and feature/page stylesheets bundled into content-hashed immutable CSS assets by `scripts/build-styles.mjs` |
-| `scripts/build-rack.mjs` | Builds content-hashed immutable JS chunks (`rack`, `modules`, `sampler-kits`, `demo-patches`, `processor`, `patch-start`, and standalone page scripts) and wires page preloads |
-| `src/midi-*.html`, `src/styles/midi-tools.css` | Standalone MIDI performance tools sharing the app's Industrial light/dark preference |
+| `src/js/patch-library/` | Patch gallery views, navigation/history routing, patch actions, previews, viewer list caching, save/choice dialogs, account session, and pre-auth draft recovery |
+| `src/js/patches/` | Account API client, local patch store, catalogue URL state, patch detail page, and email sign-in |
+| `src/js/previews/` | Offscreen rack preview renderer (`patch-preview-frame.js`, `patch-preview.js`) and preview cache |
+| `src/js/site/` | SEO/social page metadata, playable demos, and background catalogue/guide preloading |
+| `src/styles/` | Industrial palette, rack core stylesheet partials (`src/styles/rack/`, minified and inlined at build time), and feature/page stylesheets bundled into content-hashed immutable CSS assets by `scripts/lib/build-styles.mjs` |
+| `scripts/lib/` | Internal build and audit libraries (`build-rack.mjs`, `build-styles.mjs`, `build-docs.mjs`, `module-guides.mjs`, `static-page-manifest.mjs`, `dsp-audit.js`) |
+| `src/midi-*.html`, `src/js/midi/`, `src/styles/midi-tools.css` | Standalone MIDI performance tools and shared MIDI manager/output modules |
 | `src/js/app/rack-host.js` | Authoritative module, parameter, cable, patch, runtime-state, and audio lifecycle API |
 | `src/js/app/rack-state.js` | Serializable modules, rows, params, cables, and MIDI mappings |
-| `src/js/app/patch-format.js` | Strict patch v3, dependency, parameter, and endpoint validation |
+| `src/js/app/patch-format.js`, `patch-url-codec.js` | Strict patch v3 validation and compact gzip/base64url shared-link codec |
+| `src/js/patch-script/` | Patch Script compiler, sandboxed evaluator, and workbench (`workbench.js`, `workbench-console.js`, `workbench-completions.js`) |
 | `src/js/rack/registry.js` | Atomic trusted-plugin registration and module ownership |
 | `src/js/rack/module-contract.js` | Module, port, buffer, voltage, and telemetry validation |
 | `src/js/rack/module-manifest.js` | Lazy core imports, category taxonomy, and deterministic module order |
@@ -289,7 +293,7 @@ Modules marked `role: 'audio-output'` are worklet sinks. The processor routes th
 | `src/js/audio/worklet/` | Production DSP processor (`processor.js`), MIDI service (`midi-service.js`), telemetry/profiling (`telemetry.js`), and plugin registry |
 | `src/js/audio/graph.js` | Compiled routing, dependency order, input normals, and feedback delays |
 | `src/js/modules/{moduleId}/index.js` | Self-contained module DSP, UI contract, renderer, and optional telemetry/hooks |
-| `src/js/ui/renderer.js` | Declarative and custom module DOM rendering |
+| `src/js/ui/renderer.js`, `declarative-panel.js`, `cable-geometry.js` | Module panel lifecycle, declarative control/jack layout rendering, and SVG cable geometry helpers |
 | `src/js/ui/toolkit/` | Shared controls, layout helpers, and interactions |
 | `src/js/utils/math.js` | Clamp and exponential parameter mapping with explicit range contracts |
 | `src/js/utils/oscillator.js` | Optional normalized phase wrapping and PolyBLEP primitives |

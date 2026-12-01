@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { writeStaticPageManifest, staticPageCacheControl } from '../scripts/static-page-manifest.mjs';
+import { writeStaticPageManifest, staticPageCacheControl } from '../../scripts/lib/static-page-manifest.mjs';
 
 const pagePolicy = 'public, max-age=0, stale-while-revalidate=86400';
 const manifestPolicy = 'public, max-age=0, must-revalidate';

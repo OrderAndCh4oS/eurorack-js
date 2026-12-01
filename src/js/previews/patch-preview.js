@@ -1,5 +1,5 @@
 import { createPersistentPreviewCache, hashPreviewKey } from './preview-cache.js';
-import { PATCH_LIMITS } from './limits.js';
+import { PATCH_LIMITS } from '../patches/limits.js';
 
 export const PATCH_PREVIEW_RENDERER_VERSION = 'rack-industrial-v7';
 export const PATCH_PREVIEW_MODES = Object.freeze(['light', 'dark']);

@@ -4,9 +4,9 @@ import { pathToFileURL } from 'node:url';
 import { TEST_PATCHES } from '../src/js/config/test-patches.js';
 import { TEST_PATCH_PREVIEWS } from '../src/js/config/test-patch-previews.js';
 import introduction from '../src/js/config/patches/demo-introduction.js';
-import { playableHead, playablePage } from '../src/js/patches/playable-demos.js';
+import { playableHead, playablePage } from '../src/js/site/playable-demos.js';
 import { withRackHead } from '../server/rendering/rack-page.js';
-import { writeModuleSocialCard } from './module-guides.mjs';
+import { writeModuleSocialCard } from './lib/module-guides.mjs';
 
 const patches = [introduction, ...Object.values(TEST_PATCHES)];
 export function playableFile(patch) {

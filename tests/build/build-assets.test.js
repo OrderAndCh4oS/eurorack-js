@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { rewriteStylesheetLinks } from '../scripts/build-styles.mjs';
-import { rewriteScriptReferences } from '../scripts/build-rack.mjs';
-import { rackModulePreloadTag, rackPageScripts, rackStyleUrls } from '../server/rendering/rack-assets.js';
-import { patchHtml } from '../server/rendering/html.js';
+import { rewriteStylesheetLinks } from '../../scripts/lib/build-styles.mjs';
+import { rewriteScriptReferences } from '../../scripts/lib/build-rack.mjs';
+import { rackModulePreloadTag, rackPageScripts, rackStyleUrls } from '../../server/rendering/rack-assets.js';
+import { patchHtml } from '../../server/rendering/html.js';
 
 const hex = char => char.repeat(16);
 const sampleAssets = {

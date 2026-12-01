@@ -1,8 +1,8 @@
 import { parsePatchLocation, savedPatchUrl } from '../patches/cloud-client.js';
-import { isFirstPublicPage } from '../patches/public-catalogue.js';
+import { isFirstPublicPage } from '../site/public-catalogue.js';
 import { parseCatalogueLocation, catalogueUrl } from '../patches/catalogue-state.js';
-import { patchHead, catalogueHead } from '../patches/page-metadata.js';
-import { isIntroductionDemoLocation, playableHead, playablePatchAt, testPatchAt } from '../patches/playable-demos.js';
+import { patchHead, catalogueHead } from '../site/page-metadata.js';
+import { isIntroductionDemoLocation, playableHead, playablePatchAt, testPatchAt } from '../site/playable-demos.js';
 import { contentView } from '../ui/content-views.js';
 import { LIBRARY_VIEWS } from './helpers.js';
 

@@ -1,4 +1,4 @@
-import { anonymousCard, CATALOGUE_PAGE_SIZE, parseCatalogueLocation, updateNewestPage } from './catalogue-state.js';
+import { anonymousCard, CATALOGUE_PAGE_SIZE, parseCatalogueLocation, updateNewestPage } from '../patches/catalogue-state.js';
 import { beginForegroundLoad } from './load-priority.js';
 
 const catalogues = new WeakMap();

@@ -19,7 +19,7 @@ for (const mode of ['light', 'dark']) {
         await page.goto('/patch-preview.html');
         const crowded = await page.evaluate(async mode => {
             const { MODULE_MANIFEST } = await import('/js/rack/module-manifest.js');
-            const { renderPatchPreview } = await import('/js/patches/patch-preview-frame.js');
+            const { renderPatchPreview } = await import('/js/previews/patch-preview-frame.js');
             const failures = [];
             const leftOfSeam = [], rightOfSeam = [];
             function compare(a, b) {

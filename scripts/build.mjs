@@ -1,14 +1,14 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { prepareDocs, renderRackHome } from './build-docs.mjs';
+import { prepareDocs, renderRackHome } from './lib/build-docs.mjs';
 import { execFileSync } from 'node:child_process';
 import { rackShell } from '../server/rendering/rack-page.js';
 import { validateAudioAnalysisAssets } from './audio-analysis-assets.mjs';
-import { buildRack, preparePagePreloads, rackEntryHtml } from './build-rack.mjs';
-import { buildStyles } from './build-styles.mjs';
+import { buildRack, preparePagePreloads, rackEntryHtml } from './lib/build-rack.mjs';
+import { buildStyles } from './lib/build-styles.mjs';
 import { writePlayableCards, writePlayablePages } from './playable-demo-pages.mjs';
-import { writeStaticPageManifest } from './static-page-manifest.mjs';
+import { writeStaticPageManifest } from './lib/static-page-manifest.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const out = fileURLToPath(new URL('../dist/', import.meta.url));

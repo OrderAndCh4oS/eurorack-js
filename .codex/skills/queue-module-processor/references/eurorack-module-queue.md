@@ -47,7 +47,7 @@ Coordinator workflow:
 
 Validation:
 - Run `npm test -- tests/dsp/{moduleId}.test.js tests/rack/module-contracts.test.js tests/research/module-queue.test.js`
-- Run `npm test -- tests/config/patch-catalogs.test.js tests/config/factory-patches.test.js tests/app/patch-format.test.js tests/playable-demo-routes.test.js`
+- Run `npm test -- tests/config/patch-catalogs.test.js tests/config/factory-patches.test.js tests/app/patch-format.test.js tests/build/playable-demo-routes.test.js`
 - Run `npm run audit:dsp -- --module {moduleId} --matrix --strict-voltage`
 - Run `npm test` before marking the queue row `done`.
 

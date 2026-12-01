@@ -4,11 +4,11 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
-import { playablePatchAt } from '../src/js/patches/playable-demos.js';
+import { playablePatchAt } from '../src/js/site/playable-demos.js';
 import { playableFile } from './playable-demo-pages.mjs';
 import { isSiteRoute, serveSite } from '../server/rendering/site-handler.js';
 import { productionHandler } from '../server/handlers/dev-handler.js';
-import { staticPageCacheControl, pageDigest } from './static-page-manifest.mjs';
+import { staticPageCacheControl, pageDigest } from './lib/static-page-manifest.mjs';
 
 const port = Number(process.env.PORT || 4176);
 const origin = `http://127.0.0.1:${port}`;

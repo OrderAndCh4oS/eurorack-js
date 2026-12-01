@@ -5,7 +5,7 @@ import { LocalModuleStore } from '../local-modules/store.js';
 import { LocalModuleRuntime } from '../local-modules/runtime.js';
 import { parsePatchLocation } from '../patches/cloud-client.js';
 import { getRackCloud } from './patch-preload.js';
-import { getPublicCatalogue } from '../patches/public-catalogue.js';
+import { getPublicCatalogue } from '../site/public-catalogue.js';
 import { updateModuleLEDs } from '../ui/renderer.js';
 import { RackPlayer } from '../ui/rack-player.js';
 import { RackSelection } from '../ui/rack-selection.js';

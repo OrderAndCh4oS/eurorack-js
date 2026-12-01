@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import sharp from 'sharp';
 import demo from '../src/js/config/patches/demo-introduction.js';
-import { PATCH_PREVIEW_MODES, PATCH_PREVIEW_RENDERER_VERSION } from '../src/js/patches/patch-preview.js';
+import { PATCH_PREVIEW_MODES, PATCH_PREVIEW_RENDERER_VERSION } from '../src/js/previews/patch-preview.js';
 
 // Start npm run dev:previews, then in another terminal run:
 // npm run build:introduction-preview -- http://127.0.0.1:4176
@@ -32,7 +32,7 @@ async function captureRack(browser, mode) {
         if (window.eurorackPatchPreview.version !== rendererVersion) {
             throw new Error('Preview renderer is stale. Rebuild the app and restart the local server.');
         }
-        const { renderPatchPreview } = await import('/js/patches/patch-preview-frame.js');
+        const { renderPatchPreview } = await import('/js/previews/patch-preview-frame.js');
         const preview = await renderPatchPreview(state, { mode });
         if (preview.host.engine) throw new Error('Hero rendering must not start audio');
         const rackBounds = preview.element.getBoundingClientRect();

@@ -158,13 +158,17 @@ function syncParamElement(element, value) {
     const bank = element.matches?.('.button-bank') ? element : element.querySelector?.('.button-bank');
     if (bank) {
         bank.querySelectorAll('.octave-btn').forEach(btn => {
-            btn.classList.toggle('active', Number(btn.dataset.value) === value);
+            const selected = Number(btn.dataset.value) === value;
+            btn.classList.toggle('active', selected);
+            btn.setAttribute('aria-pressed', String(selected));
         });
     }
 
     const toggle = element.matches?.('.toggle-btn, .action-btn') ? element : element.querySelector?.('.toggle-btn, .action-btn');
     if (toggle) {
-        toggle.classList.toggle('active', value === 1 || value === true);
+        const active = value === 1 || value === true;
+        toggle.classList.toggle('active', active);
+        if (toggle.dataset.actionMode !== 'trigger') toggle.setAttribute('aria-pressed', String(active));
     }
 }
 
@@ -342,13 +346,18 @@ function renderDeclarativeUI(container, ui, moduleId, onParamChange, onCleanup) 
             const row = createRow('toggle-row');
             ui.buttons.forEach(btnDef => {
                 const btn = document.createElement('button');
-                btn.className = `toggle-btn${btnDef.default ? ' active' : ''}`;
+                btn.type = 'button';
+                const initialActive = !!btnDef.default;
+                btn.className = `toggle-btn${initialActive ? ' active' : ''}`;
                 btn.dataset.module = moduleId;
                 btn.dataset.param = btnDef.param;
                 btn.dataset.rendererManaged = 'true';
                 btn.title = btnDef.label;
+                btn.setAttribute('aria-label', btnDef.label);
+                btn.setAttribute('aria-pressed', String(initialActive));
                 btn.addEventListener('click', () => {
                     const value = btn.classList.toggle('active') ? 1 : 0;
+                    btn.setAttribute('aria-pressed', String(value === 1));
                     onParamChange(btnDef.param, value);
                 });
                 row.appendChild(btn);

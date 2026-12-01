@@ -162,12 +162,25 @@ export class ContentViews {
                 if (current()) display(source);
             } else if (!previous) {
                 showLoading();
-                const response = await this.window.fetch(url.pathname, { signal: request.signal });
-                if (!response.ok) throw new Error('Page unavailable');
+                const timeout = this.window.setTimeout(() => request.abort(), 15000);
+                let response;
+                try {
+                    response = await this.window.fetch(url.pathname, { signal: request.signal });
+                } finally {
+                    this.window.clearTimeout(timeout);
+                }
+                if (!response.ok) {
+                    const err = new Error('Page unavailable');
+                    err.status = response.status;
+                    throw err;
+                }
                 const source = await response.text();
                 if (current()) display(source);
             }
         } catch (error) {
+            if (error?.name !== 'AbortError') {
+                console.warn('Could not load content page', { path: url.pathname, status: error?.status, name: error?.name || 'Error' });
+            }
             removed = [404, 410].includes(error.status);
             if (!removed) await cached;
             if (!current()) return;

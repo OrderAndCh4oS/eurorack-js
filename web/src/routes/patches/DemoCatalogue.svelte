@@ -7,6 +7,7 @@
 <script>
     let { state, page, previous, next, status = 200 } = $props();
     const playable = name => '/?' + new URLSearchParams({ test: name }).toString();
+    const plural = (count, singular, many = `${singular}s`) => `${count} ${count === 1 ? singular : many}`;
 </script>
 
 <header class="patch-library-header">
@@ -14,7 +15,7 @@
         <h1>Module demos</h1>
         <p class="patch-library-intro">Explore the <a href="/docs/modules">built-in modules</a> with a listening guide, a panel reference and a patch you can play.</p>
     </div>
-    <form action="/patches" class="patch-library-controls" role="search">
+    <form action="/patches" class="patch-library-controls" role="search" aria-label="Search module demos">
         <input type="hidden" name="view" value="tests" />
         <div class="patch-library-search">
             <input type="search" name="q" aria-label="Search module demos" placeholder="Search module demos" value={state.query} maxlength="100" />
@@ -32,18 +33,18 @@
 <section class="patch-library-section">
     <h2>Guides and demo patches</h2>
     {#if status === 400}
-        <p class="patch-empty">This page link is no longer valid. <a href="/patches/modules">Browse module demos</a></p>
+        <p class="patch-empty" role="alert">This page link is no longer valid. <a href="/patches/modules">Browse module demos</a></p>
     {:else if page.patches.length}
         <div class="patch-grid">
             {#each page.patches as demo}
                 <article class="patch-entry" data-module-guide={demo.guide?.id} data-patch-name={demo.name}>
                     {#if demo.thumbnail}
-                        <a class="patch-preview-frame" href={playable(demo.name)} aria-label={'Open ' + demo.name} tabindex="-1">
-                            <img src={'/patch-previews/' + demo.thumbnail} data-dark-srcset={demo.darkThumbnail && '/patch-previews/' + demo.darkThumbnail} alt={'Rack for ' + demo.name} loading="lazy" decoding="async" />
+                        <a class="patch-preview-frame" href={playable(demo.name)} aria-hidden="true" tabindex="-1">
+                            <img src={'/patch-previews/' + demo.thumbnail} data-dark-srcset={demo.darkThumbnail && '/patch-previews/' + demo.darkThumbnail} alt="" loading="lazy" decoding="async" />
                         </a>
                     {/if}
                     <div class="patch-entry-caption">
-                        <div class="patch-entry-meta"><span>{CATEGORY_LABELS[demo.category] ?? 'Test patch'}</span><span>{demo.moduleCount} modules</span></div>
+                        <div class="patch-entry-meta"><span>{CATEGORY_LABELS[demo.category] ?? 'Module demo'}</span><span>{plural(demo.moduleCount, 'module')}</span></div>
                         <h3><a href={demo.guide ? '/docs/modules/' + demo.guide.id : playable(demo.name)}>{demo.guide?.title ?? demo.name}</a></h3>
                         {#if demo.guide?.intro || demo.description}<p>{demo.guide?.intro ?? demo.description}</p>{/if}
                     </div>

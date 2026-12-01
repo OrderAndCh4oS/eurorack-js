@@ -215,18 +215,27 @@ export function createButtonBank({
 
     const bank = document.createElement('div');
     bank.className = 'button-bank';
+    bank.setAttribute('role', 'group');
+    if (label) bank.setAttribute('aria-label', label);
     bank.dataset.module = moduleId;
     bank.dataset.param = param;
 
     values.forEach(val => {
         const btn = document.createElement('button');
-        btn.className = `octave-btn ${val === defaultValue ? 'active' : ''}`;
+        btn.type = 'button';
+        const selected = val === defaultValue;
+        btn.className = `octave-btn ${selected ? 'active' : ''}`;
+        btn.setAttribute('aria-pressed', String(selected));
         btn.dataset.value = val;
         btn.textContent = val > 0 ? `+${val}` : String(val);
 
         btn.addEventListener('click', () => {
-            bank.querySelectorAll('.octave-btn').forEach(b => b.classList.remove('active'));
+            bank.querySelectorAll('.octave-btn').forEach(b => {
+                b.classList.remove('active');
+                b.setAttribute('aria-pressed', 'false');
+            });
             btn.classList.add('active');
+            btn.setAttribute('aria-pressed', 'true');
             onChange?.(val);
         });
 
@@ -260,7 +269,10 @@ export function createActionButton({
     onCleanup
 }) {
     const button = document.createElement('button');
-    button.className = `action-btn action-${mode}${value ? ' active' : ''}`;
+    button.type = 'button';
+    const initialActive = value === 1 || value === true;
+    button.className = `action-btn action-${mode}${initialActive ? ' active' : ''}`;
+    if (mode !== 'trigger') button.setAttribute('aria-pressed', String(initialActive));
     button.dataset.module = moduleId;
     button.dataset.param = param;
     button.dataset.actionMode = mode;
@@ -269,8 +281,10 @@ export function createActionButton({
     button.textContent = label;
 
     const setActive = nextValue => {
-        button.classList.toggle('active', nextValue === 1 || nextValue === true);
-        onChange?.(nextValue ? 1 : 0);
+        const active = nextValue === 1 || nextValue === true;
+        button.classList.toggle('active', active);
+        if (mode !== 'trigger') button.setAttribute('aria-pressed', String(active));
+        onChange?.(active ? 1 : 0);
     };
 
     let releaseTimer = null;
@@ -281,12 +295,32 @@ export function createActionButton({
     };
 
     if (mode === 'momentary') {
+        let keyHeld = false;
         button.addEventListener('pointerdown', event => {
             event.preventDefault();
             setActive(1);
         });
         ['pointerup', 'pointerleave', 'pointercancel'].forEach(type => {
-            button.addEventListener(type, () => setActive(0));
+            button.addEventListener(type, () => {
+                if (!keyHeld) setActive(0);
+            });
+        });
+        button.addEventListener('keydown', event => {
+            if (event.repeat || (event.key !== ' ' && event.key !== 'Enter')) return;
+            event.preventDefault();
+            keyHeld = true;
+            setActive(1);
+        });
+        button.addEventListener('keyup', event => {
+            if (!keyHeld || (event.key !== ' ' && event.key !== 'Enter')) return;
+            event.preventDefault();
+            keyHeld = false;
+            setActive(0);
+        });
+        button.addEventListener('blur', () => {
+            if (!keyHeld) return;
+            keyHeld = false;
+            setActive(0);
         });
     } else if (mode === 'trigger') {
         button.addEventListener('click', event => {
@@ -369,13 +403,14 @@ export function setupKnobDrag(knobEl, onChange, travel = 150) {
         if (event.button !== 0) return;
         event.preventDefault();
         const startValue = getKnobValue(knobEl);
+        const wasConnected = knobEl.isConnected;
         const range = Number(knobEl.dataset.max) - Number(knobEl.dataset.min);
         const gesture = new doc.defaultView.AbortController();
         const options = { signal: gesture.signal };
         const end = () => gesture.abort();
         const move = next => {
-            // A desktop mouse drag still receives document events after its panel becomes inert.
-            if (knobEl.closest('[inert]')) return end();
+            // A desktop mouse drag still receives document events after its panel becomes inert or detached.
+            if ((wasConnected && !knobEl.isConnected) || knobEl.closest('[inert]')) return end();
             change(startValue + (event.clientY - next.clientY) * range / travel);
         };
         if (event.type === 'mousedown') {

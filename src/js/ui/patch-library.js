@@ -30,6 +30,26 @@ const sourceLabel = record => ({ test: 'Test patch', demo: 'Demo patch', local: 
 const listKey = options => JSON.stringify([options.publicOnly, options.cursor, options.query, options.sort, options.period]);
 const defaultList = publicOnly => ({ publicOnly, cursor: null, query: '', ...(publicOnly ? { sort: 'newest', period: 'all' } : {}) });
 
+const MAX_PREVIEW_BACKFILL_ATTEMPTS = 6;
+const plural = (count, singular, many = `${singular}s`) => `${count} ${count === 1 ? singular : many}`;
+
+// Browser sessionStorage may throw SecurityError or QuotaExceededError in restricted contexts.
+function readSessionItem(win, key) {
+    try { return win?.sessionStorage?.getItem(key) ?? null; }
+    catch { return null; }
+}
+function writeSessionItem(win, key, value) {
+    try { win?.sessionStorage?.setItem(key, value); return true; }
+    catch (error) {
+        console.warn('Could not save draft to sessionStorage', { name: error?.name || 'Error' });
+        return false;
+    }
+}
+function removeSessionItem(win, key) {
+    try { win?.sessionStorage?.removeItem(key); }
+    catch { /* Storage unavailable. */ }
+}
+
 function element(document, tag, text, className) {
     const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node;
 }
@@ -326,12 +346,23 @@ export class PatchLibrary {
     }
     notice(message, actions = []) {
         const node = this.document.getElementById('patchNotice'); if (!node) return;
+        const opener = this.document.activeElement;
         node.replaceChildren(element(this.document, 'p', message)); node.hidden = false;
         for (const [label, action] of actions) node.append(this.button(label, () => this.run(action)));
-        node.append(this.button('Dismiss', () => { node.hidden = true; }));
+        node.append(this.button('Dismiss', () => {
+            const focusedInside = node.contains(this.document.activeElement);
+            node.hidden = true;
+            if (focusedInside && opener?.isConnected && opener !== this.document.body && typeof opener.focus === 'function') opener.focus();
+        }));
     }
     async run(action) {
-        try { return await action(); } catch (error) { if (error.name !== 'AbortError') this.notice(error.message, [['Export rack', () => this.app.exportCurrentPatchToFile()]]); return false; }
+        try { return await action(); } catch (error) {
+            if (error.name !== 'AbortError') {
+                const actions = this.app.state?.modules?.size ? [['Export rack', () => this.app.exportCurrentPatchToFile()]] : [];
+                this.notice(error?.message || 'The action could not be completed. Try again.', actions);
+            }
+            return false;
+        }
     }
     button(label, handler, className) {
         const button = element(this.document, 'button', label, className); button.type = 'button';
@@ -516,7 +547,7 @@ export class PatchLibrary {
     }
     localSection(title, records, kind, cursorKey) {
         try {
-            const page = paginateLocalPatches(records, { query: this.query, cursor: this[cursorKey], kind });
+            const page = paginateLocalPatches(records, { query: this.query, category: kind === 'tests' ? this.category : '', cursor: this[cursorKey], kind });
             this.section(title, page.patches, this.query ? 'No matching patches.' : kind === 'local' ? 'No patches saved in this browser.' : 'No patches found.', page, cursorKey);
             if (kind === 'local' && page.patches.length) void this.cacheLocalListPreviews(page.patches, this.previewAbort.signal);
         } catch (error) {
@@ -593,7 +624,7 @@ export class PatchLibrary {
         card.append(frame);
         const caption = element(this.document, 'div', undefined, 'patch-entry-caption'); const meta = element(this.document, 'div', undefined, 'patch-entry-meta');
         const category = record.guide && this.app.host.registry?.get(record.guide.id)?.category;
-        meta.append(element(this.document, 'span', CATEGORY_LABELS[category] || sourceLabel(record)), element(this.document, 'span', `${record.moduleCount ?? record.state?.modules?.length ?? 0} modules`));
+        meta.append(element(this.document, 'span', CATEGORY_LABELS[category] || sourceLabel(record)), element(this.document, 'span', plural(record.moduleCount ?? record.state?.modules?.length ?? 0, 'module')));
         const title = element(this.document, 'h3');
         if (href) {
             const link = element(this.document, 'a', record.guide?.title || record.name);
@@ -605,11 +636,11 @@ export class PatchLibrary {
         const description = record.guide?.intro || record.description;
         if (description) caption.append(element(this.document, 'p', description));
         if (this.view === 'public' && this.sort === 'popular' && this.period !== 'all' && Number.isInteger(record.popularityCount)) {
-            caption.append(element(this.document, 'p', `${record.popularityCount} thumbs-ups in the past ${this.period}.`, 'patch-popularity'));
+            caption.append(element(this.document, 'p', `${plural(record.popularityCount, 'thumbs-up')} in the past ${this.period}.`, 'patch-popularity'));
         }
         if (record.provenance?.parentId) {
             caption.append(element(this.document, 'p', `Original by ${record.provenance.originalCreatorName}${record.source === 'local' ? ' (imported credit)' : ''}`));
-            if (record.provenance.parentAvailable && record.source === 'cloud') { const link = element(this.document, 'a', 'Source patch'); link.href = `/patches/${record.provenance.parentId}`; caption.append(link); }
+            if (record.provenance.parentAvailable && record.source === 'cloud') { const link = element(this.document, 'a', 'Source patch'); link.href = `/patches/${encodeURIComponent(record.provenance.parentId)}`; caption.append(link); }
         }
         card.append(caption);
         const actions = element(this.document, 'div', undefined, 'patch-entry-actions');
@@ -650,9 +681,10 @@ export class PatchLibrary {
                 frame.replaceChildren(element(this.document, 'span', 'Preview unavailable', 'patch-preview-placeholder'));
                 return;
             }
-            this.window.setTimeout(() => {
+            const timer = this.window.setTimeout(() => {
                 if (!signal.aborted && img.parentNode === frame && img.onerror === failed) img.src = next;
             }, 750);
+            signal.addEventListener('abort', () => this.window.clearTimeout(timer), { once: true });
         };
         img.onerror = failed;
         if (img.getAttribute('src') !== images.thumbnail) img.src = images.thumbnail;
@@ -667,7 +699,7 @@ export class PatchLibrary {
         const status = this.surface.querySelector('.patch-preview-status');
         if (status) { status.textContent = message; status.hidden = !message; }
     }
-    async fillCloudPreviews(records, signal, retryDelay = 2000) {
+    async fillCloudPreviews(records, signal, retryDelay = 2000, attempt = 0) {
         if (signal.aborted || !records.some(needsPreviewWork)) return;
         this.setPreviewStatus(records.some(record => !record.images?.dark?.thumbnail) ? 'Generating missing patch previews…' : 'Checking patch previews…');
         const pending = [];
@@ -685,13 +717,19 @@ export class PatchLibrary {
                 const frame = card?.querySelector('.patch-preview-frame');
                 if (frame) this.showCloudPreview(frame, record);
             } catch (error) {
+                if (error?.name !== 'AbortError') {
+                    console.warn('Could not backfill cloud patch preview', { name: error?.name || 'Error', status: error?.status });
+                }
                 // A temporary failure on one rack should not hold up the rest of the page.
-                if (!signal.aborted && retryDelay === 2000 && (error.name === 'TypeError' || error.status >= 500)) pending.push(record);
+                if (!signal.aborted && attempt === 0 && (error.name === 'TypeError' || error.status >= 500)) pending.push(record);
             }
         }
         if (signal.aborted) return;
-        if (pending.length) {
-            this.window.setTimeout(() => { void this.fillCloudPreviews(pending, signal, Math.min(10000, retryDelay * 2)); }, retryDelay);
+        if (pending.length && attempt + 1 < MAX_PREVIEW_BACKFILL_ATTEMPTS) {
+            const timer = this.window.setTimeout(() => {
+                void this.fillCloudPreviews(pending, signal, Math.min(10000, retryDelay * 2), attempt + 1);
+            }, retryDelay);
+            signal.addEventListener('abort', () => this.window.clearTimeout(timer), { once: true });
         } else {
             const page = this.view === 'public' ? this.publicPatches : this.accountPatches;
             this.setPreviewStatus(page.some(needsPreviewWork) ? 'Some previews are unavailable. This page will retry on your next visit.' : '');
@@ -1010,15 +1048,21 @@ export class PatchLibrary {
     choose(title, message, choices, { signal } = {}) {
         if (signal?.aborted) return Promise.resolve('cancel');
         return new Promise(resolve => {
+            const opener = this.document.activeElement;
             const dialog = element(this.document, 'dialog', undefined, 'patch-dialog'); const heading = element(this.document, 'h2', title); heading.id = 'patch-choice-title'; dialog.setAttribute('aria-labelledby', heading.id);
             const onAbort = () => finish('cancel');
-            const finish = value => { signal?.removeEventListener('abort', onAbort); dialog.close?.(); dialog.remove(); resolve(value); };
+            const finish = value => {
+                signal?.removeEventListener('abort', onAbort);
+                dialog.close?.(); dialog.remove();
+                if (opener?.isConnected && typeof opener.focus === 'function') opener.focus();
+                resolve(value);
+            };
             signal?.addEventListener('abort', onAbort, { once: true });
             const actions = element(this.document, 'div', undefined, 'patch-dialog-actions'); choices.forEach(([value, label]) => actions.append(this.button(label, () => finish(value), value === 'save' ? 'primary' : '')));
             dialog.append(heading, element(this.document, 'p', message), actions); dialog.addEventListener('cancel', event => { event.preventDefault(); finish('cancel'); }); this.document.body.append(dialog); dialog.showModal();
         });
     }
-    async openSave({ copy = false, record = this.active, fromEditor = true, destination, publish = false, stateOverride } = {}) {
+    async openSave({ copy = false, record = this.active, fromEditor = true, destination, publish = false, stateOverride, initialFields = null } = {}) {
         const generation = this.accountGeneration; const loadGeneration = this.loadGeneration; const accountId = this.user?.id;
         const assertAccount = () => { if (generation !== this.accountGeneration || accountId !== this.user?.id) throw new Error('Your account changed. Close this window and save again.'); };
         if (!fromEditor && record?.source === 'cloud' && !record.state) record = { ...await this.cloud.get(record.id), source: 'cloud' };
@@ -1026,8 +1070,9 @@ export class PatchLibrary {
         const state = clone(stateOverride || (fromEditor ? this.app.host.serializePatch() : record.state));
         copy = copy || ['test', 'demo'].includes(record?.source) || (record?.source === 'cloud' && !record.canEdit) || (destination === 'cloud' && record?.source === 'local' && !!record.provenance?.parentId);
         const originalName = fromEditor ? this.app.getCurrentPatchName() : record?.name;
-        const suggested = `${originalName || 'Untitled'}${copy ? ' (copy)' : ''}`;
+        const suggested = initialFields?.name || `${originalName || 'Untitled'}${copy ? ' (copy)' : ''}`;
         return new Promise(resolve => {
+            const opener = this.document.activeElement;
             const dialog = element(this.document, 'dialog', undefined, 'patch-dialog'); const form = element(this.document, 'form');
             const title = element(this.document, 'h2', publish ? 'Save and publish' : copy ? 'Save a copy' : 'Save patch'); title.id = 'patch-save-title'; dialog.setAttribute('aria-labelledby', title.id);
             const field = (labelText, node) => { node.setAttribute('aria-label', labelText); const label = element(this.document, 'label', labelText); label.append(node); form.append(label); return node; };
@@ -1038,25 +1083,36 @@ export class PatchLibrary {
             target.value = destination || (this.user && record?.source === 'cloud' ? 'cloud' : 'local');
             const visibility = field('Visibility', element(this.document, 'select')); visibility.name = 'visibility';
             for (const value of ['private', 'public']) { const option = element(this.document, 'option', value === 'private' ? 'Private — only you' : 'Public — anyone can view'); option.value = value; visibility.append(option); }
-            visibility.value = copy ? 'private' : publish ? 'public' : record?.visibility || 'private'; visibility.disabled = copy;
-            const description = field('Description (optional)', element(this.document, 'textarea')); description.name = 'description'; description.maxLength = 1000; description.value = record?.description || '';
+            visibility.value = copy ? 'private' : publish ? 'public' : initialFields?.visibility || record?.visibility || 'private'; visibility.disabled = copy;
+            const description = field('Description (optional)', element(this.document, 'textarea')); description.name = 'description'; description.maxLength = 1000; description.value = initialFields?.description ?? record?.description ?? '';
             const author = element(this.document, 'p', this.user ? `By ${this.user.name}` : '', 'patch-save-author'); author.dataset.profileName = ''; form.append(author);
             const help = element(this.document, 'p', '', 'patch-save-help'); help.dataset.saveHelp = ''; form.append(help);
+            const clearRecoveryActions = () => {
+                form.querySelector('[data-preview-fallback]')?.remove();
+                form.querySelector('[data-conflict]')?.remove();
+            };
             const updateFields = () => { const cloud = target.value === 'cloud'; visibility.parentElement.hidden = !cloud; description.parentElement.hidden = !cloud; author.hidden = !cloud;
                 help.textContent = cloud ? copy ? 'Copies start private. Save again before publishing. The original creator stays credited.' : visibility.value === 'public' ? 'Anyone can open and copy this patch.' : 'Only you can open this patch.' : 'Saved in this browser only.'; };
-            target.addEventListener('change', updateFields); visibility.addEventListener('change', updateFields); updateFields();
+            target.addEventListener('change', () => { clearRecoveryActions(); updateFields(); }); visibility.addEventListener('change', updateFields); updateFields();
             if (!this.user && this.config.enabled) form.append(this.button('Sign in to save to your account', () => this.run(async () => {
-                if (await this.signIn({ action: 'save', copy }) === 'email') finish(false);
+                const draftFields = { name: name.value.trim(), description: description.value.trim(), visibility: copy ? 'private' : visibility.value };
+                if (await this.signIn({ action: 'save', copy, fields: draftFields }) === 'email') finish(false);
             })));
             const error = element(this.document, 'p', '', 'patch-dialog-error'); error.hidden = true; error.setAttribute('role', 'alert'); form.append(error);
             const actions = element(this.document, 'div', undefined, 'patch-dialog-actions'); let saving = false;
-            const finish = result => { if (saving) return; dialog.close?.(); dialog.remove(); resolve(result); };
+            const finish = result => {
+                if (saving) return;
+                dialog.close?.(); dialog.remove();
+                if (opener?.isConnected && typeof opener.focus === 'function') opener.focus();
+                resolve(result);
+            };
             const cancel = this.button('Cancel', () => finish(false)); const submit = element(this.document, 'button', publish ? 'Save and publish' : copy ? 'Save copy' : 'Save', 'primary'); submit.type = 'submit'; actions.append(cancel, submit); form.append(actions); dialog.append(form);
             dialog.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
             let attempt;
             let saveWithoutPreview = false;
             form.addEventListener('submit', async event => {
                 event.preventDefault(); if (saving) return; saving = true; submit.disabled = true; cancel.disabled = true; error.hidden = true;
+                clearRecoveryActions();
                 const fields = { name: name.value.trim(), description: description.value.trim(), visibility: copy ? 'private' : visibility.value };
                 try {
                     let saved;
@@ -1127,7 +1183,7 @@ export class PatchLibrary {
                     this.notice(notice, fromEditor ? [] : [['Open copy', () => this.open(saved)]]);
                     saving = false; finish(true);
                 } catch (failure) {
-                    error.textContent = failure.message; error.hidden = false;
+                    error.textContent = failure?.message || 'Could not save this patch. Try again.'; error.hidden = false;
                     if (attempt?.previewFailed && !form.querySelector('[data-preview-fallback]')) {
                         const fallback = this.button('Save privately without preview', () => {
                             visibility.value = 'private'; updateFields(); saveWithoutPreview = true; form.requestSubmit();
@@ -1140,7 +1196,10 @@ export class PatchLibrary {
                             saving = false; finish(false); void this.openSave({ copy: true, record: latest, fromEditor, stateOverride: state });
                         })), this.button('Load saved version', () => { saving = false; finish(false); void this.run(() => this.open(record)); })); form.append(conflict);
                     }
-                } finally { saving = false; submit.disabled = false; cancel.disabled = false; submit.textContent = publish ? 'Save and publish' : copy ? 'Save copy' : 'Save'; }
+                } finally {
+                    saving = false; submit.disabled = false; cancel.disabled = false; submit.textContent = publish ? 'Save and publish' : copy ? 'Save copy' : 'Save';
+                    if (dialog.isConnected && !error.hidden) name.focus();
+                }
             });
             this.document.body.append(dialog); dialog.showModal(); name.focus(); name.select();
         });
@@ -1185,7 +1244,7 @@ export class PatchLibrary {
                 if (target?.source === 'cloud') pendingPatchId = target.id;
             } catch { /* Drafts from invalid links can still be recovered on the rack homepage. */ }
         }
-        this.window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ state: this.app.host.serializePatch(), name: this.app.getCurrentPatchName(), active: this.active, baseline: this.baseline, pendingPatchId, intent, createdAt: Date.now() }));
+        writeSessionItem(this.window, DRAFT_KEY, JSON.stringify({ state: this.app.host.serializePatch(), name: this.app.getCurrentPatchName(), active: this.active, baseline: this.baseline, pendingPatchId, intent, createdAt: Date.now() }));
     }
     async signIn(intent = null) {
         if (!this.config.enabled) { this.notice('Sign-in is unavailable. Try again later.'); return; }
@@ -1205,12 +1264,18 @@ export class PatchLibrary {
         return method;
     }
     async resumeSignInIntent(intent) {
-        if (intent?.action === 'save') void this.openSave({ copy: intent.copy, destination: 'cloud' });
+        if (intent?.action === 'save') void this.openSave({ copy: intent.copy, destination: 'cloud', initialFields: intent.fields || null });
         if (intent?.action === 'like') await this.run(async () => { await this.cloud.like(intent.id, true); this.notice('Liked.'); });
     }
     async restoreDraft() {
-        const raw = this.window.sessionStorage.getItem(DRAFT_KEY); if (!raw) return false;
-        let draft; try { draft = JSON.parse(raw); } catch { return false; }
+        const raw = readSessionItem(this.window, DRAFT_KEY); if (!raw) return false;
+        let draft;
+        try { draft = JSON.parse(raw); }
+        catch (error) {
+            console.warn('Discarded unreadable sign-in draft from sessionStorage', { name: error?.name || 'Error' });
+            removeSessionItem(this.window, DRAFT_KEY);
+            return false;
+        }
         if (Date.now() - draft.createdAt > 86400000) return false;
         let target;
         try { target = parsePatchLocation(this.window.location.hash, this.window.location.pathname); } catch { /* Normal route loading reports invalid links. */ }
@@ -1219,10 +1284,10 @@ export class PatchLibrary {
             // Keep other racks' drafts recoverable, including older drafts saved without a return path.
             if (draftId && draftId !== target.id) return false;
             if (!draft.active && draft.state?.modules?.length === 0 && snapshot(draft.state) === draft.baseline) {
-                if (!draft.intent) { this.window.sessionStorage.removeItem(DRAFT_KEY); return false; }
+                if (!draft.intent) { removeSessionItem(this.window, DRAFT_KEY); return false; }
                 if (draftId !== target.id && draft.intent.id !== target.id) return false;
                 if (!await this.loadLocation()) return false;
-                this.window.sessionStorage.removeItem(DRAFT_KEY);
+                removeSessionItem(this.window, DRAFT_KEY);
                 const generation = this.loadGeneration;
                 await this.ready;
                 if (generation === this.loadGeneration && this.user && this.active?.id === target.id) await this.resumeSignInIntent(draft.intent);
@@ -1234,21 +1299,26 @@ export class PatchLibrary {
         this.setActive(draft.active?.source === 'cloud' ? null : draft.active, draft.baseline);
         // Claim the direct-link GET before displaying the edited rack clears speculative reads.
         const account = this.accountGeneration;
-        const savedIdentity = draft.active?.source === 'cloud' ? this.cloud.get(draft.active.id).catch(() => null) : null;
+        const savedIdentity = draft.active?.source === 'cloud'
+            ? this.cloud.get(draft.active.id).then(record => ({ ok: true, record }), error => ({ ok: false, error }))
+            : null;
         const name = this.document.getElementById('patchName'); if (name) name.value = draft.name;
         if (this.view === 'rack' && this.surface.dataset.serverPatch) this.show('rack');
         this.updateDocumentTitle();
-        this.window.sessionStorage.removeItem(DRAFT_KEY);
+        removeSessionItem(this.window, DRAFT_KEY);
         this.notice('Rack restored.');
         const restoredGeneration = this.loadGeneration; const restoredActive = this.active;
         void this.ready.then(async () => {
             if (restoredGeneration !== this.loadGeneration || restoredActive !== this.active || account !== this.accountGeneration) return;
             if (savedIdentity) {
-                const saved = await savedIdentity;
+                const outcome = await savedIdentity;
                 if (restoredGeneration !== this.loadGeneration || account !== this.accountGeneration || restoredActive !== this.active) return;
-                if (saved) {
-                    this.setActive({ ...saved, source: 'cloud' }, draft.baseline);
-                    this.setLocation(saved.id);
+                if (outcome.ok && outcome.record) {
+                    this.setActive({ ...outcome.record, source: 'cloud' }, draft.baseline);
+                    this.setLocation(outcome.record.id);
+                } else if (!outcome.ok && outcome.error?.status !== 404 && outcome.error?.name !== 'AbortError') {
+                    console.warn('Could not reattach restored draft to saved cloud patch', { name: outcome.error?.name || 'Error', status: outcome.error?.status });
+                    this.notice('Rack restored, but the cloud patch link could not be rechecked. Save when ready.');
                 }
             }
             if (!this.user || restoredGeneration !== this.loadGeneration || account !== this.accountGeneration) return;

@@ -19,9 +19,10 @@ export function emailReturnUrl(window) {
 export async function chooseSignIn({ document, methods, google, email }) {
     if (!methods?.magicLink) { await google(); return 'google'; }
     return new Promise(resolve => {
+        const opener = document.activeElement;
         const dialog = document.createElement('dialog');
-        dialog.className = 'patch-dialog'; dialog.setAttribute('aria-label', 'Sign in');
-        dialog.innerHTML = `<h2>Sign in</h2>
+        dialog.className = 'patch-dialog'; dialog.setAttribute('aria-labelledby', 'sign-in-dialog-title');
+        dialog.innerHTML = `<h2 id="sign-in-dialog-title">Sign in</h2>
             <button type="button" data-google>Continue with Google</button>
             <form><label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
             <p role="alert" class="patch-dialog-error" hidden></p>
@@ -31,7 +32,11 @@ export async function chooseSignIn({ document, methods, google, email }) {
         const error = dialog.querySelector('[role="alert"]'), googleButton = dialog.querySelector('[data-google]');
         googleButton.hidden = !methods.google;
         let pending = false;
-        function finish(result) { dialog.close(); dialog.remove(); resolve(result); }
+        function finish(result) {
+            dialog.close(); dialog.remove();
+            if (opener?.isConnected && typeof opener.focus === 'function') opener.focus();
+            resolve(result);
+        }
         async function submit(method) {
             if (pending) return;
             pending = true; error.hidden = true;
@@ -44,7 +49,8 @@ export async function chooseSignIn({ document, methods, google, email }) {
             } catch (failure) {
                 pending = false; form.removeAttribute('aria-busy');
                 for (const node of dialog.querySelectorAll('input,button')) node.disabled = false;
-                error.textContent = failure.message || 'Could not sign in. Try again.'; error.hidden = false;
+                error.textContent = failure?.message || 'Could not sign in. Try again.'; error.hidden = false;
+                (method === 'google' && !googleButton.hidden ? googleButton : input).focus();
             }
         }
         googleButton.addEventListener('click', () => void submit('google'));

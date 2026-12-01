@@ -13,6 +13,7 @@ export function enhanceContentPage(root) {
     if (win.matchMedia?.('(max-width: 1200px)').matches) {
         root.querySelectorAll('.docs-toc details').forEach(menu => { menu.open = false; });
     }
+    const resetTimers = new WeakMap();
     root.addEventListener('click', async event => {
         const button = event.target.closest('[data-copy-code]');
         if (!button || !root.contains(button)) return;
@@ -22,7 +23,8 @@ export function enhanceContentPage(root) {
             await win.navigator.clipboard.writeText(code.textContent);
             button.textContent = 'Copied';
         } catch { button.textContent = 'Select code to copy'; }
-        win.setTimeout(() => { button.textContent = 'Copy'; }, 2200);
+        win.clearTimeout(resetTimers.get(button));
+        resetTimers.set(button, win.setTimeout(() => { button.textContent = 'Copy'; }, 2200));
     });
 }
 

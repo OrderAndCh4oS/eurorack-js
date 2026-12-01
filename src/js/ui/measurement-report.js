@@ -85,9 +85,20 @@ function spectrum(doc, spectral) {
 
 export function renderMeasurement(container, entry) {
     const doc = container.ownerDocument;
-    const result = JSON.parse(entry.response);
-    const {capture, report} = result;
-    const {levels, spectral, loudness, stereo} = report;
+    let result;
+    try {
+        result = JSON.parse(entry.response);
+    } catch (error) {
+        console.warn('Could not parse measurement report', { name: error?.name || 'Error' });
+        container.replaceChildren(node(doc, 'p', 'Could not display the last measurement. Run a new measurement.'));
+        return null;
+    }
+    const {capture, report} = result || {};
+    const {levels, spectral, loudness, stereo} = report || {};
+    if (!capture || !levels || !spectral || !loudness || !stereo) {
+        container.replaceChildren(node(doc, 'p', 'The measurement report was incomplete. Run a new measurement.'));
+        return null;
+    }
     const fragment = doc.createDocumentFragment();
     const edited = node(doc, 'p', 'Captured before the last rack edit.');
     edited.className = 'analysis-edited';

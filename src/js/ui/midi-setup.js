@@ -13,10 +13,10 @@ export function initMidiSetup(app) {
     const note = activity.querySelector('[data-note]');
     const clock = activity.querySelector('[data-clock]');
 
-    function fill(select, ports, selected, placeholder) {
+    function fill(select, ports, selected, placeholder, disconnectedLabel) {
         const entries = [{ id: '', name: placeholder }, ...ports];
         if (selected && !ports.some(port => port.id === selected)) {
-            entries.push({ id: selected, name: 'Disconnected input' });
+            entries.push({ id: selected, name: disconnectedLabel });
         }
         select.replaceChildren(...entries.map(({ id, name }) => new Option(name, id)));
         select.value = selected;
@@ -25,8 +25,8 @@ export function initMidiSetup(app) {
 
     function refresh() {
         if (!dialog.open) return;
-        fill(input, midi.getInputs(), midi.inputId, 'All inputs');
-        fill(output, midi.getOutputs(), midi.outputId, 'Off');
+        fill(input, midi.getInputs(), midi.inputId, 'All inputs', 'Disconnected input');
+        fill(output, midi.getOutputs(), midi.outputId, 'Off', 'Disconnected output');
         retry.hidden = midi.accessState !== 'unavailable';
         activity.hidden = !midi.isConnected;
         if (midi.accessState === 'unsupported') {
@@ -55,18 +55,20 @@ export function initMidiSetup(app) {
             clock.textContent = `Clock received${portName ? ` from ${portName}` : ''}`;
         }
     }
-    input.addEventListener('change', () => { resetActivity(); midi.setInput(input.value); });
-    output.addEventListener('change', () => { resetActivity(); midi.setOutput(output.value); });
-    retry.addEventListener('click', () => app.connectMidiIfNeeded({ retry: true }));
+    const listenerController = new AbortController();
+    const listen = { signal: listenerController.signal };
+    input.addEventListener('change', () => { resetActivity(); midi.setInput(input.value); }, listen);
+    output.addEventListener('change', () => { resetActivity(); midi.setOutput(output.value); }, listen);
+    retry.addEventListener('click', () => app.connectMidiIfNeeded({ retry: true }), listen);
     doc.getElementById('midiSetupBtn').addEventListener('click', () => {
         resetActivity();
         if (!midi.getInputs().length && !midi.getOutputs().length) doc.getElementById('midiConnectionHelp').open = true;
         dialog.showModal();
         refresh();
-    });
+    }, listen);
     doc.getElementById('midiStarter').addEventListener('click', () => {
         dialog.close();
         void app.patchLibrary.run(() => app.patchLibrary.open({ ...midiStarter, key: midiStarter.name, source: 'test' }));
-    });
-    return { refresh, observe };
+    }, listen);
+    return { refresh, observe, dispose: () => listenerController.abort() };
 }

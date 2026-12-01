@@ -3,9 +3,11 @@ import { MEASUREMENT_CHANGES } from '../audio/audio-analysis.js';
 
 const TOOL_NAMES = {
     get_rack: 'Read rack', describe_modules: 'Inspect modules', validate_script: 'Validate patch',
-    apply_draft: 'Apply patch', edit_spacer: 'Edit spacer', map_midi_cc: 'Map MIDI control', perform_controls: 'Perform controls',
+    apply_draft: 'Apply patch', edit_spacer: 'Edit spacer', edit_gate_velocity: 'Edit gate velocity',
+    map_midi_cc: 'Map MIDI control', perform_controls: 'Perform controls',
     debug_rack: 'Check wiring', measure_audio: 'Measure audio', present_step: 'Present step'
 };
+const toolLabel = tool => TOOL_NAMES[tool] || tool || 'Action';
 const PHASES = {loading: 'Loading analyser', capturing: 'Capturing audio', analysing: 'Analysing audio', presenting: 'Showing caption', performing: 'Moving controls'};
 const STATUS = {running: 'In progress', complete: 'Complete', cancelled: 'Cancelled', failed: 'Failed'};
 const actor = entry => entry.source === 'agent' ? 'Agent' : 'You';
@@ -20,7 +22,7 @@ function activityRow(doc, entry) {
     details.innerHTML = `<summary><span class="activity-title"></span><span class="activity-time"></span>
         <span class="activity-state"></span><span class="activity-summary"></span></summary>
         <div class="activity-payload"><code></code><h4>Request</h4><pre></pre><h4>Response</h4><pre></pre></div>`;
-    details.querySelector('.activity-title').textContent = `${actor(entry)} · ${TOOL_NAMES[entry.tool]}`;
+    details.querySelector('.activity-title').textContent = `${actor(entry)} · ${toolLabel(entry.tool)}`;
     details.querySelector('.activity-time').textContent = new Date(entry.startedAt).toLocaleTimeString();
     details.querySelector('code').textContent = entry.tool;
     const [request, response] = details.querySelectorAll('pre');
@@ -150,9 +152,9 @@ export function initRackAnalysis({document: doc, host, analysis, activity, redra
         if (capture) message = `${actor(capture)} · ${PHASES[capture.phase]}`;
         else if (performance) message = 'Agent · Moving controls';
         else if (step) message = 'Agent · Presenting a walkthrough step';
-        else if (agent) message = `Agent · ${TOOL_NAMES[agent.tool]}`;
+        else if (agent) message = `Agent · ${toolLabel(agent.tool)}`;
         else if (latest?.error && !(running && latest.error.code === 'audio-not-running')) message = `${actor(latest)} · ${STATUS[latest.status]}. ${latest.error.message}`;
-        else if (showingActivity) message = latest ? `${actor(latest)} · ${TOOL_NAMES[latest.tool]} · ${STATUS[latest.status]}` : 'Waiting for activity.';
+        else if (showingActivity) message = latest ? `${actor(latest)} · ${toolLabel(latest.tool)} · ${STATUS[latest.status]}` : 'Waiting for activity.';
         else if (!running) message = 'Press Start in the rack to measure audio.';
         else message = 'Ready to measure.';
         write(status, message);
@@ -187,27 +189,29 @@ export function initRackAnalysis({document: doc, host, analysis, activity, redra
         redrawCables();
     }
 
-    toggle.addEventListener('click', () => setOpen(panel.hidden));
-    panel.querySelector('[data-action="close"]').addEventListener('click', () => setOpen(false));
+    const listenerController = new AbortController();
+    const listen = { signal: listenerController.signal };
+    toggle.addEventListener('click', () => setOpen(panel.hidden), listen);
+    panel.querySelector('[data-action="close"]').addEventListener('click', () => setOpen(false), listen);
     panel.addEventListener('keydown', event => {
         if (event.key === 'Escape') { event.preventDefault(); setOpen(false); }
-    });
+    }, listen);
     for (const [index, tab] of tabs.entries()) {
-        tab.addEventListener('click', () => selectTab(tab));
+        tab.addEventListener('click', () => selectTab(tab), listen);
         tab.addEventListener('keydown', event => {
             const next = {ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1}[event.key];
             if (next === undefined) return;
             event.preventDefault();
             selectTab(tabs[next]);
             tabs[next].focus();
-        });
+        }, listen);
     }
     form.addEventListener('submit', event => {
         event.preventDefault();
         const input = {durationSeconds: duration.valueAsNumber};
         void activity.run('user', 'measure_audio', input, onPhase => analysis.measure({...input, onPhase}));
-    });
-    cancel.addEventListener('click', () => analysis.cancel());
+    }, listen);
+    cancel.addEventListener('click', () => analysis.cancel(), listen);
     activity.addEventListener('change', refresh);
     function syncPlayback() {
         audioContext?.removeEventListener('statechange', refresh);
@@ -230,6 +234,7 @@ export function initRackAnalysis({document: doc, host, analysis, activity, redra
     });
     observer?.observe(workbench);
     return {dispose() {
+        listenerController.abort();
         activity.removeEventListener('change', refresh);
         showStep();
         showMovingControls();

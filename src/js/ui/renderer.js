@@ -40,7 +40,7 @@ function injectModuleCSS(moduleType, css) {
     injectedModuleCSS.add(moduleType);
 }
 
-function createBoundToolkit(moduleId, onParamChange, onCleanup, registerParamControl, preview = false, onPreviewError = null) {
+function createBoundToolkit(moduleId, onParamChange, onCleanup, registerParamControl, preview = false, onPreviewError = null, getPanel = null) {
     const toolkit = createModuleToolkit();
     return {
         ...toolkit,
@@ -117,7 +117,10 @@ function createBoundToolkit(moduleId, onParamChange, onCleanup, registerParamCon
             let running = true;
             const tick = () => {
                 if (!running) return;
-                draw();
+                const panel = getPanel?.();
+                const ownerDoc = panel?.ownerDocument || (typeof document !== 'undefined' ? document : null);
+                const isHidden = Boolean(ownerDoc?.hidden || panel?.closest?.('[hidden]'));
+                if (!isHidden) draw();
                 frameId = requestAnimationFrame(tick);
             };
 
@@ -210,8 +213,6 @@ export function renderModule(definition, moduleId, context) {
         if (!paramControls.has(param)) paramControls.set(param, []);
         paramControls.get(param).push({ element, sync });
     };
-    const toolkit = createBoundToolkit(moduleId, handleParamChange, onCleanup, registerParamControl, context.preview === true, context.onPreviewError);
-
     // Create module panel
     const panel = createPanel({
         id: moduleId,
@@ -221,6 +222,7 @@ export function renderModule(definition, moduleId, context) {
     });
     panel[CLEANUPS_KEY] = cleanups;
     panel[PARAM_CONTROLS_KEY] = paramControls;
+    const toolkit = createBoundToolkit(moduleId, handleParamChange, onCleanup, registerParamControl, context.preview === true, context.onPreviewError, () => panel);
 
     // Add module label
     const panelLabel = definition.ui?.panelLabel;

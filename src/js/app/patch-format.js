@@ -440,6 +440,9 @@ export function normalizePatch(rawPatchOrState, options = {}) {
     }
     const midiMappings = {};
     for (const [key, rawMapping] of mappingEntries) {
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+            throw new Error(`Patch MIDI mapping "${key}" is invalid`);
+        }
         if (!isPlainObject(rawMapping) ||
             (rawMapping.moduleId !== undefined && typeof rawMapping.moduleId !== 'string') ||
             (rawMapping.paramId !== undefined && typeof rawMapping.paramId !== 'string')) {
@@ -449,6 +452,11 @@ export function normalizePatch(rawPatchOrState, options = {}) {
             throw new Error(`Patch MIDI mapping "${key}" has a non-finite range`);
         }
         const mapping = clone(rawMapping);
+        if (options.registry && mapping.moduleId !== undefined && mapping.paramId !== undefined) {
+            if (!modulesById.has(mapping.moduleId)) {
+                throw new Error(`Patch MIDI mapping "${key}" references missing module "${mapping.moduleId}"`);
+            }
+        }
         // The old binary switch advertised 0..1 when learning an ARP Oct CC.
         if (modulesById.get(mapping.moduleId)?.type === 'arp' && mapping.paramId === 'octaves' &&
             mapping.min === 0 && mapping.max === 1) {
@@ -518,7 +526,7 @@ function createCompactPatchUrlPayload(patch, options = {}) {
     const references = createReferenceTables(options);
     const definitionsById = createDefinitionsById(options);
     const moduleIndexById = new Map(state.modules.map((mod, index) => [mod.id, index]));
-    const typeCounts = {};
+    const typeCounts = Object.create(null);
     const modules = state.modules.map((mod, position) => {
         typeCounts[mod.type] = (typeCounts[mod.type] || 0) + 1;
         const row = mod.row || 1;
@@ -609,7 +617,7 @@ function parseCompactPatchUrlPayload(payload, options = {}) {
         !Array.isArray(midiMappings) || !Array.isArray(pluginDependencies)) {
         throw new Error('Unsupported compact patch URL payload');
     }
-    const typeCounts = {};
+    const typeCounts = Object.create(null);
     const reconstructedModules = modules.map((mod, position) => {
         if (!Array.isArray(mod) || mod.length < 1) throw new Error('Shared patch link has an invalid module entry');
         const type = references.resolve(mod[0]);

@@ -1,4 +1,5 @@
 import { BUFFER, SAMPLE_RATE } from '../config/constants.js';
+import { PATCH_LIMITS } from '../patches/limits.js';
 import { createAudioWorkletEngine } from '../audio/worklet-engine.js';
 import { getNestedValue, setNestedValue } from '../utils/nested-access.js';
 import { applyControlEdit, assertModuleParam, getPanelHP } from '../rack/module-contract.js';
@@ -24,7 +25,10 @@ export class RackHost {
         this.audioCtx = null;
         this.engine = null;
         this.topologyActivation = null;
+        this.startingAudio = null;
+        this.startToken = 0;
         this.stoppingAudio = null;
+        this.loadingPatch = null;
         this.listeners = new Set();
         this.onLedUpdate = onLedUpdate;
         this.onModuleError = onModuleError;
@@ -87,7 +91,12 @@ export class RackHost {
 
     addModule(type, options = {}) {
         const moduleState = this.state.addModule(type, this.registry, { ...options, useInsertionDefaults: true });
-        this.createDSP(moduleState);
+        try {
+            this.createDSP(moduleState);
+        } catch (error) {
+            this.state.removeModule(moduleState.id);
+            throw error;
+        }
         if (this.registry.get(type).role !== 'spacer') this.syncTopology();
         this.emit({ type: 'module-added', moduleId: moduleState.id });
         return moduleState;
@@ -102,6 +111,12 @@ export class RackHost {
         const state = this.state;
         if (!state.rows[row]) throw new Error('Choose an existing rack row to paste into.');
         if (!patch.modules.length) return { modules: [], cables: [] };
+        if (state.modules.size + patch.modules.length > PATCH_LIMITS.modules) {
+            throw new Error(`Rack cannot exceed the maximum of ${PATCH_LIMITS.modules} modules.`);
+        }
+        if (state.cables.length + patch.cables.length > PATCH_LIMITS.cables) {
+            throw new Error(`Rack cannot exceed the maximum of ${PATCH_LIMITS.cables} cables.`);
+        }
         const groups = new Map();
         for (const module of patch.modules) {
             if (typeof module.id !== 'string' || !Number.isSafeInteger(module.row) || module.row < 1 ||
@@ -123,6 +138,9 @@ export class RackHost {
                 if (width > state.maxHPPerRow) throw new Error('The copied modules exceed the width of a rack row.');
                 let target = state.getRowNumbers().find(n => n >= nextRow && state.getRowHP(n, this.registry) + width <= state.maxHPPerRow);
                 if (!target) {
+                    if (state.getRowCount() >= PATCH_LIMITS.rows) {
+                        throw new Error(`Rack cannot exceed the maximum of ${PATCH_LIMITS.rows} rows.`);
+                    }
                     target = state.addRow();
                     addedRows.set(target, state.rows[target]);
                 }
@@ -336,11 +354,13 @@ export class RackHost {
         if (this.stoppingAudio) await this.stoppingAudio;
         if (this.engine) return this.engine;
         if (this.startingAudio) return this.startingAudio;
+        const token = ++this.startToken;
         this.startingAudio = (async () => {
             this.audioCtx = audioCtx;
             this.sampleRate = audioCtx.sampleRate;
+            let createdEngine = null;
             try {
-                this.engine = await this.audioEngineFactory({
+                createdEngine = await this.audioEngineFactory({
                     audioCtx,
                     registry: this.registry,
                     onTelemetry: telemetry => this.applyTelemetry(telemetry),
@@ -359,11 +379,21 @@ export class RackHost {
                     onHostError: error => this.emit({ type: 'audio-error', error }),
                     requestTimeoutMs: this.requestTimeoutMs
                 });
+                if (token !== this.startToken) {
+                    createdEngine?.stop();
+                    return null;
+                }
+                this.engine = createdEngine;
                 await this.syncTopology({ throwOnError: true, replace: true });
+                if (token !== this.startToken || this.engine !== createdEngine) {
+                    createdEngine?.stop();
+                    if (this.engine === createdEngine) this.engine = null;
+                    return null;
+                }
             } catch (error) {
-                this.engine?.stop();
-                this.engine = null;
-                this.audioCtx = null;
+                createdEngine?.stop();
+                if (this.engine === createdEngine) this.engine = null;
+                if (this.audioCtx === audioCtx) this.audioCtx = null;
                 throw error;
             }
             this.engine.start();
@@ -374,11 +404,18 @@ export class RackHost {
     }
 
     stopAudio() {
+        this.startToken++;
         this.stoppingAudio ??= this.finishStoppingAudio().finally(() => { this.stoppingAudio = null; });
         return this.stoppingAudio;
     }
 
     async finishStoppingAudio() {
+        if (this.startingAudio) {
+            try { await this.startingAudio; } catch { /* Start failed or was cancelled. */ }
+        }
+        if (this.loadingPatch) {
+            try { await this.loadingPatch; } catch { /* Capture the last active graph. */ }
+        }
         // Snapshot the rack after an in-flight replacement has settled. Capturing
         // its predecessor's media under the new module IDs can corrupt both racks.
         try { await this.topologyActivation; } catch { /* Capture the last active graph. */ }
@@ -408,37 +445,53 @@ export class RackHost {
         return context;
     }
 
-    async loadPatch(rawPatch) {
-        if (this.stoppingAudio) await this.stoppingAudio;
-        const normalized = normalizePatch(rawPatch, { registry: this.registry });
-        const previous = this.state.serializePatch(this.registry);
-        const previousRuntime = new Map([...this.state.modules].map(([id, moduleState]) => [id, moduleState.runtimeState]));
-
-        try {
-            this.state.modules.forEach(moduleState => this.disposeDSP(moduleState));
-            this.state.loadPatch(normalized, this.registry);
-            this.state.modules.forEach(moduleState => this.createDSP(moduleState));
-            await this.syncTopology({ throwOnError: true, replace: true });
-            this.emit({ type: 'patch-loaded' });
-            return normalized;
-        } catch (error) {
-            this.state.modules.forEach(moduleState => this.disposeDSP(moduleState));
-            this.state.loadPatch(previous, this.registry);
-            this.state.modules.forEach((moduleState, id) => {
-                moduleState.runtimeState = previousRuntime.get(id);
-                this.createDSP(moduleState);
-            });
-            // A failed atomic activation leaves the prior worklet instances
-            // intact, so rollback must resynchronize state without replacing
-            // those still-valid instances.
-            try {
-                await this.syncTopology({ throwOnError: true });
-            } catch (rollbackError) {
-                console.error('Failed to resynchronize audio graph after patch rollback', { name: rollbackError?.name || 'Error' });
-                this.emit({ type: 'audio-error', error: rollbackError });
+    loadPatch(rawPatch) {
+        const priorLoad = this.loadingPatch;
+        const run = async () => {
+            if (priorLoad) {
+                try { await priorLoad; } catch { /* Prior failed load rolled back before this load starts. */ }
             }
-            throw error;
-        }
+            if (this.startingAudio) {
+                try { await this.startingAudio; } catch { /* Start failure handled by startAudio caller. */ }
+            }
+            if (this.stoppingAudio) await this.stoppingAudio;
+            const normalized = normalizePatch(rawPatch, { registry: this.registry });
+            const previous = this.state.serializePatch(this.registry);
+            const previousRuntime = new Map([...this.state.modules].map(([id, moduleState]) => [id, moduleState.runtimeState]));
+
+            try {
+                this.state.modules.forEach(moduleState => this.disposeDSP(moduleState));
+                this.state.loadPatch(normalized, this.registry);
+                this.state.modules.forEach(moduleState => this.createDSP(moduleState));
+                await this.syncTopology({ throwOnError: true, replace: true });
+                this.emit({ type: 'patch-loaded' });
+                return normalized;
+            } catch (error) {
+                this.state.modules.forEach(moduleState => this.disposeDSP(moduleState));
+                this.state.loadPatch(previous, this.registry);
+                this.state.modules.forEach((moduleState, id) => {
+                    moduleState.runtimeState = previousRuntime.get(id);
+                    this.createDSP(moduleState);
+                });
+                // A failed atomic activation leaves the prior worklet instances
+                // intact, so rollback must resynchronize state without replacing
+                // those still-valid instances.
+                try {
+                    await this.syncTopology({ throwOnError: true });
+                } catch (rollbackError) {
+                    console.error('Failed to resynchronize audio graph after patch rollback', { name: rollbackError?.name || 'Error' });
+                    this.emit({ type: 'audio-error', error: rollbackError });
+                }
+                throw error;
+            }
+        };
+        const current = run();
+        this.loadingPatch = current;
+        const clear = () => {
+            if (this.loadingPatch === current) this.loadingPatch = null;
+        };
+        current.then(clear, clear);
+        return current;
     }
 
     serializePatch() {

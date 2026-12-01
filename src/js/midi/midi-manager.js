@@ -260,6 +260,7 @@ export function createMidiManager({ bufferEvents = true } = {}) {
         get isConnected() { return isConnected; },
         get isLearnMode() { return learnMode; },
         get isLearning() { return learningKnob !== null; },
+        get learningModuleId() { return learningKnob?.moduleId || null; },
         getDeviceNames,
 
         // Learn mode

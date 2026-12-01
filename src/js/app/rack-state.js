@@ -364,11 +364,17 @@ export class RackState {
         }, this.defaultRowCount);
         this.clear({ rowCount: maxPatchRow });
 
-        (patchState.modules || []).forEach((mod, index) => {
+        const orderedModules = (patchState.modules || [])
+            .map((mod, position) => ({ mod, position }))
+            .sort((a, b) => (a.mod.row ?? 1) - (b.mod.row ?? 1)
+                || (a.mod.index ?? a.position) - (b.mod.index ?? b.position)
+                || a.position - b.position);
+
+        orderedModules.forEach(({ mod, position }) => {
             this.addModule(mod.type, registry, {
                 id: mod.id,
                 row: mod.row,
-                index: mod.index ?? index,
+                index: mod.index ?? position,
                 params: patchState.params?.[mod.id] || {},
                 releaseTransientActions: true
             });

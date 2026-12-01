@@ -491,7 +491,16 @@ export class EurorackApp {
             return null;
         }
 
-        this.renderModule(moduleState.id);
+        try {
+            this.renderModule(moduleState.id);
+        } catch (error) {
+            console.warn('Could not render module', { type, id: moduleState.id, name: error?.name || 'Error', message: error?.message });
+            cleanupRenderedModule(moduleState.element);
+            moduleState.element?.remove();
+            this.host.removeModule(moduleState.id);
+            this.patchLibrary?.notice?.(error.message || 'Could not render this module on the rack.');
+            return null;
+        }
         this.markEmptyRows();
         this.engine = this.host.engine;
         if (type === 'spacer') this.renderAllCables();
@@ -610,9 +619,16 @@ export class EurorackApp {
 
         if (id === this.draggedModule || this.pendingModuleDrag?.element === mod.element) this.cancelModuleDrag();
         this.selection.remove(id);
+        const hadMidiMapping = Object.values(this.state.midiMappings || {}).some(mapping => mapping?.moduleId === id);
+        if (this.midiManager?.learningModuleId === id) {
+            this.midiManager.cancelLearning();
+            this.document.querySelectorAll('.midi-learning').forEach(control => control.classList.remove('midi-learning'));
+        }
         cleanupRenderedModule(mod.element);
         mod.element?.remove();
         this.host.removeModule(id);
+        this.updateMidiMappedIndicators();
+        if (hadMidiMapping) this.host.emit({ type: 'midi-mappings-changed' });
         this.visualCables
             .filter(cable => cable.fromModule === id || cable.toModule === id)
             .forEach(cable => cable.pathEl?.remove());
@@ -678,6 +694,9 @@ export class EurorackApp {
     }
 
     updateLEDs(ledStates) {
+        if (this.document?.hidden) return;
+        const rackView = this.rackViewEl?.isConnected ? this.rackViewEl : (this.rackViewEl = this.document?.getElementById?.('rackView') || null);
+        if (rackView?.hidden) return;
         Object.entries(ledStates).forEach(([moduleId, leds]) => updateModuleLEDs(moduleId, leds));
     }
 

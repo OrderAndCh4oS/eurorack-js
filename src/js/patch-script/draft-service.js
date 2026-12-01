@@ -70,6 +70,10 @@ export class PatchDraftService {
         Object.assign(this, {app, registry, document: documentRef, evaluate, createId, now, ttlMs, maxDrafts});
     }
 
+    get isBusy() {
+        return this.#busy;
+    }
+
     observe() {
         const patch = this.app.host.serializePatch();
         const record = this.app.patchLibrary?.active;

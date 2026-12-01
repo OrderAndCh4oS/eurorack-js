@@ -22,7 +22,8 @@ import { clamp } from '../../utils/math.js';
 
 // Default GM drum mapping
 const DEFAULT_NOTES = [36, 38, 42, 46, 41, 47, 39, 51];
-const PAD_NAMES = ['Kick', 'Snare', 'CHat', 'OHat', 'LTom', 'MTom', 'Clap', 'Ride'];
+const NOTE_PARAMS = ['note1', 'note2', 'note3', 'note4', 'note5', 'note6', 'note7', 'note8'];
+const PAD_LEDS = ['pad1', 'pad2', 'pad3', 'pad4', 'pad5', 'pad6', 'pad7', 'pad8'];
 
 export default {
     id: 'midi-drum',
@@ -68,8 +69,9 @@ export default {
         };
 
         // Trigger state (samples remaining for each trigger pulse)
-        const triggerSamples = [0, 0, 0, 0, 0, 0, 0, 0];
-        const velocities = [0, 0, 0, 0, 0, 0, 0, 0];
+        const triggerSamples = new Int32Array(8);
+        const velocities = new Float64Array(8);
+        const noteAssignments = new Int16Array(8);
 
         // Trigger pulse length (~5ms)
         const TRIGGER_LENGTH = Math.max(1, Math.floor(sampleRate * 0.005));
@@ -104,12 +106,12 @@ export default {
                 const channelParam = Number.isFinite(this.params.channel)
                     ? Math.floor(clamp(this.params.channel, 0, 16))
                     : 0;
-                const noteAssignments = DEFAULT_NOTES.map((fallback, index) => {
-                    const value = this.params[`note${index + 1}`];
-                    return Number.isFinite(value)
+                for (let index = 0; index < 8; index++) {
+                    const value = this.params[NOTE_PARAMS[index]];
+                    noteAssignments[index] = Number.isFinite(value)
                         ? Math.floor(clamp(value, 0, 127))
-                        : fallback;
-                });
+                        : DEFAULT_NOTES[index];
+                }
 
                 // Get note events from MIDI manager
                 const events = channelParam === 0
@@ -128,11 +130,11 @@ export default {
                             const velocityValue = Number.isFinite(event.velocity)
                                 ? clamp(event.velocity, 0, 127) / 127
                                 : 0;
-                            for (let padIndex = 0; padIndex < noteAssignments.length; padIndex++) {
+                            for (let padIndex = 0; padIndex < 8; padIndex++) {
                                 if (noteAssignments[padIndex] !== note) continue;
                                 triggerSamples[padIndex] = TRIGGER_LENGTH;
                                 velocities[padIndex] = velocityValue;
-                                leds[`pad${padIndex + 1}`] = 1;
+                                leds[PAD_LEDS[padIndex]] = 1;
                             }
                         }
                     }
@@ -155,9 +157,10 @@ export default {
                 }
 
                 // Decay LEDs
-                for (let p = 1; p <= 8; p++) {
-                    leds[`pad${p}`] *= ledDecay;
-                    if (leds[`pad${p}`] < 0.01) leds[`pad${p}`] = 0;
+                for (let p = 0; p < 8; p++) {
+                    const key = PAD_LEDS[p];
+                    leds[key] *= ledDecay;
+                    if (leds[key] < 0.01) leds[key] = 0;
                 }
             },
 
@@ -166,11 +169,9 @@ export default {
                     trigOutputs[p].fill(0);
                     triggerSamples[p] = 0;
                     velocities[p] = 0;
+                    leds[PAD_LEDS[p]] = 0;
                 }
                 velocity.fill(0);
-                for (let p = 1; p <= 8; p++) {
-                    leds[`pad${p}`] = 0;
-                }
             }
         };
     },

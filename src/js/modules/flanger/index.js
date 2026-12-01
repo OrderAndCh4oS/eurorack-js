@@ -21,6 +21,14 @@ const BASE_DELAY_MS = 2;    // Base delay time in ms
 const MOD_DEPTH_MS = 5;     // Maximum modulation depth in ms
 const MAX_DELAY_MS = 10;    // Maximum total delay
 
+function finite(value, fallback = 0) {
+    return Number.isFinite(value) ? value : fallback;
+}
+
+function quiet(value) {
+    return Math.abs(value) < 1e-24 ? 0 : value;
+}
+
 export default {
     id: 'flanger',
     name: 'FLANGER',
@@ -70,9 +78,13 @@ export default {
             },
 
             process() {
-                const { rate, depth, feedback, mix } = this.params;
+                const rate = Math.max(0, Math.min(1, finite(this.params.rate, 0.3)));
+                const depth = Math.max(0, Math.min(1, finite(this.params.depth, 0.5)));
+                const feedback = Math.max(0, Math.min(1, finite(this.params.feedback, 0.5)));
+                const mix = Math.max(0, Math.min(1, finite(this.params.mix, 0.5)));
                 const inL = this.inputs.inL;
                 const inR = this.inputs.inR;
+                if (!Number.isFinite(lfoPhase)) lfoPhase = 0;
 
                 // Map rate to Hz (0.05-2 Hz, slower sweep than chorus)
                 const lfoFreq = 0.05 + rate * 1.95;
@@ -87,8 +99,8 @@ export default {
                 const fb = (feedback * 2 - 1) * 0.9;
 
                 for (let i = 0; i < bufferSize; i++) {
-                    const inputL = inL[i];
-                    const inputR = rightInputConnected ? inR[i] : inputL;
+                    const inputL = finite(inL[i]);
+                    const inputR = rightInputConnected ? finite(inR[i]) : inputL;
 
                     // Calculate LFO values with stereo offset
                     const lfoL = Math.sin(lfoPhase);
@@ -103,8 +115,8 @@ export default {
                     const wetR = readDelayR(writeIndex - delayR);
 
                     // Write input + feedback to delay buffers
-                    delayBufferL[writeIndex] = softLimitVoltage(inputL + wetL * fb, 5);
-                    delayBufferR[writeIndex] = softLimitVoltage(inputR + wetR * fb, 5);
+                    delayBufferL[writeIndex] = quiet(softLimitVoltage(inputL + wetL * fb, 5));
+                    delayBufferR[writeIndex] = quiet(softLimitVoltage(inputR + wetR * fb, 5));
 
                     // Mix dry and wet
                     outL[i] = softLimitVoltage(inputL * (1 - mix) + wetL * mix, 5);

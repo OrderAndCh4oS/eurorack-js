@@ -186,3 +186,15 @@ The proposed settled-fade shortcut changed two Float32 samples by rounding near 
 The final implementation preserves the complete sine and Brass crossfade, including its original Float32 intermediate and arithmetic order. It saves repeated scale searches when only pitch is moving and keeps the cheaper exact fold and 49-tap FIR operations. Every one of 1,016,832 output samples, including signed zeros, matched `7fc027d` at 44.1 and 48 kHz/128 frames and 96 kHz/512 frames. The two formerly different samples now have explicit regression assertions. All 38 oscillator tests and 324 strict-voltage cases passed. [Crossfade and FM regressions](../../tests/dsp/ensemble-vco.test.js)
 
 In the final same-run A/B on an Apple M2 Max with Node 22.22.2, the original six-voice Brass patch averaged 133.2 µs per 128-frame block in the median batch, and the revised patch averaged 112.8 µs (15.3% less thread CPU). Seven alternating warm batches of 256 blocks used identical precomputed pitch and Pulsar Twist CV, with sample rate 48 kHz and drift 0.38. Each timed batch included copying those input voltages.
+
+
+## 2026-12-01 Chebyshev warp optimization
+
+### Plan and results
+
+Baseline reference is `3385884` on Apple M2 Max (Node v26.13.0, 48 kHz, 128 frames). `warpSample()` mode 1 evaluated `Math.cos(order * Math.acos(clamp(value, -1, 1)))` for integer orders 1–16 on every active voice sample (and twice per voice in oversampled Brass mode). Replacing that trig pair with the exact three-term Chebyshev recurrence `T_k(x) = 2x T_{k-1}(x) - T_{k-2}(x)` eliminates `Math.cos`/`Math.acos` without changing the waveform or public patch contract. A candidate shortcut skipping the sine path when `waveMix` approached 1 was rejected because it shifted the existing 96 kHz Float32 Brass interpolation boundary test by 1 ULP; keeping only the recurrence preserved both rounding-boundary assertions bit-for-bit.
+
+Measured over 2,000 warmed 128-frame blocks at 48 kHz (16 voices, `warpMode = 1`):
+- Brass + Chebyshev (`warp = 0.65`, `twist = 0.35`): **570.8 → 386.1 µs/block (1.48× faster)**, `maxDiff = 0.000e+0`
+- Sine + Chebyshev + FM (`warp = 0.72`, `crossFm = 0.4`): **190.0 → 115.2 µs/block (1.65× faster)**, `maxDiff = 0.000e+0`
+- All 38 unit tests in `tests/dsp/ensemble-vco.test.js` and the strict `audit:dsp` matrix pass.

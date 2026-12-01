@@ -238,3 +238,15 @@ The v6 Chromium panel capture measured knob-body edges 2 px apart and jack bodie
 Both Industrial captures retained 13 targets at 4 HP. The closest painted knob edges measured 8.45 px apart, and the closest jack edges measured 8 px apart. The Studio switch begins 5 px below the Drive caption. The staggered knob rows fit within 4 HP. Both colors passed the panel-boundary, collision and target-center checks.
 
 The supported rack and preview use the same panel layout in Industrial light and dark. The panel inherits its content gap from the rack in both modes.
+
+
+## 2026-12-01 Formant coefficient caching and log-table precomputation
+
+### Plan and results
+
+Baseline reference is `3385884` on Apple M2 Max (Node v26.13.0, 48 kHz, 128 frames). Every sample recomputed eight `Math.log` calls against constant `VOWEL_TARGETS` and four biquad coefficient sets (`Math.exp`, `Math.sin`, `Math.cos`, `Math.pow`) even when smoothed `vowel`, `shift`, `resonance`, and `studio` were unchanged. Precomputing `LOG_VOWEL_TARGETS` at module load and caching `(b0, a1, a2)` in fixed `Float64Array(4)` buffers across unchanged smoothed control tuples avoids redundant transcendentals with zero audio change and zero hot-path allocations.
+
+Measured over 2,000 warmed 128-frame blocks at 48 kHz:
+- Stereo Studio steady (`vowel = 0.37`, `shift = 0.58`, `resonance = 0.62`, `quality = 1`): **76.9 → 39.5 µs/block (1.95× faster)**, `maxDiff = 0.000e+0`
+- Modulated (`vowelCV` + `shiftCV` active): **74.1 → 49.9 µs/block (1.48× faster)**, `maxDiff = 0.000e+0`
+- All 21 tests in `tests/dsp/formant.test.js` and the strict `audit:dsp` matrix pass.

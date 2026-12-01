@@ -401,10 +401,6 @@ export default {
             param: 'freeze',
             value: 0,
             onChange: (value) => {
-                const mod = getModule ? getModule() : null;
-                if (mod && mod.instance) {
-                    mod.instance.params.freeze = value;
-                }
                 onParamChange('freeze', value);
             }
         }));

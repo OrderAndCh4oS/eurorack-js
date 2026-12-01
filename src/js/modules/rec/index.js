@@ -13,6 +13,8 @@
 
 import { encodeWav, downloadWav } from '../../audio/wav-encoder.js';
 
+const EMPTY_EVENTS = [];
+
 export default {
     id: 'rec',
     name: 'REC',
@@ -20,7 +22,7 @@ export default {
     color: 'module-color-eight',
     category: 'utility',
     diagnostics: { terminalInputs: ['L', 'R'] },
-    telemetry: { fields: [], methods: ['getRecordingTime', 'getMaxRecordingTime'] },
+    telemetry: { fields: [], methods: ['getRecordingTime', 'getMaxRecordingTime'], params: ['record'] },
 
     css: `
         .rec-container {
@@ -228,6 +230,7 @@ export default {
             },
 
             drainEvents() {
+                if (pendingEvents.length === 0) return EMPTY_EVENTS;
                 const events = pendingEvents;
                 pendingEvents = [];
                 return events;
@@ -306,15 +309,15 @@ export default {
         button.addEventListener('click', (e) => {
             e.stopPropagation();
             isRecording = !isRecording;
-            const mod = getModule ? getModule() : null;
-            if (mod && mod.instance) {
-                mod.instance.params.record = isRecording ? 1 : 0;
-            }
             onParamChange('record', isRecording ? 1 : 0);
             updateUI();
         });
         toolkit.registerParamControl('record', button, value => {
-            button.classList.toggle('recording', value === 1 || value === true);
+            isRecording = value === 1 || value === true;
+            button.classList.toggle('recording', isRecording);
+            led.classList.toggle('recording', isRecording);
+            timeDisplay.classList.toggle('recording', isRecording);
+            if (!isRecording) timeDisplay.textContent = '0:00';
         });
 
         buttonArea.appendChild(button);

@@ -135,7 +135,18 @@ function warpSample(value, amount, mode) {
     }
     if (mode === 1) {
         const order = Math.max(1, Math.round(1 + amount * 15));
-        return Math.cos(order * Math.acos(clamp(value, -1, 1)));
+        const x = clamp(value, -1, 1);
+        // Exact Chebyshev polynomial T_n(x) = cos(n * acos(x)) via three-term recurrence.
+        if (order === 1) return x;
+        let prev = 1;
+        let curr = x;
+        const twoX = 2 * x;
+        for (let k = 2; k <= order; k++) {
+            const next = twoX * curr - prev;
+            prev = curr;
+            curr = next;
+        }
+        return curr;
     }
     const segments = Math.max(2, Math.round(2 + amount * 6));
     const stepped = Math.round(value * segments) / segments;

@@ -343,7 +343,8 @@ export default {
                     }
                     lastReverseTrigHigh = reverseHigh;
 
-                    const inputSample = clamp(input[i], -AUDIO_LIMIT, AUDIO_LIMIT);
+                    const rawInput = Number.isFinite(input[i]) ? input[i] : 0;
+                    const inputSample = clamp(rawInput, -AUDIO_LIMIT, AUDIO_LIMIT);
 
                     if (!hasLoop && recording) {
                         const recordingLimit = getRecordingLimitSamples(this);

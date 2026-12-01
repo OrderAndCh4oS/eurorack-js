@@ -372,3 +372,20 @@ All renders below used Node 22, 48 kHz, 128 frames, mono into the normalled ster
 | 3 V peak, 32 aligned grains, Verb 0 | 4.603 → 3.151 | 24.052 → 6.421 | 74.83% → 18.21% |
 
 The corrected default cloud had 0.644 V RMS left-minus-right signal and the triggered cloud had 0.334 V. A room-free steady two-grain render and a separate fully dry render each matched every released float32 output in both channels for 3 seconds. With 8 kHz audio, Count set to zero and a silent input after a one-second tone, the residual Verb .3 tail fell from 30.9 mV RMS during 128–384 ms to 0.407 µV during 2.816–3.072 s. The focused suite passes 70 cases. The strict audit passes 126 scenarios across 44.1, 48 and 96 kHz at 128 and 512 frames with stable buffers, finite output and no voltage flags. [GRANULITA regressions](../../tests/dsp/granulita.test.js)
+
+
+## 2026-12-01 Hot-path allocation removal, NaN protection, Hann LUT, and denormal flushing
+
+### Plan and results
+
+Baseline reference is `3385884` on Apple M2 Max (Node v26.13.0, 48 kHz, 128 frames). `process()` allocated one `{ lengthSamples, intervalSamples, syncScale }` object 1–2× per sample via `getGranulitaGrainTiming()`, allocated a closure per grain spawn via `grains.find()`, computed `Math.cos` per active grain per sample and `16 * Math.pow(250, modLength)` per sample, left CV/param inputs unguarded against `NaN` (crashing `GRANULITA_CHORDS[chordIndex]` or `createLinearCircularReader`), and did not flush subnormal tails in the comb/allpass reverb filters.
+
+Changes:
+- Reused a preallocated `timingScratch` object via internal `computeGranulitaGrainTiming()` while preserving the exported `getGranulitaGrainTiming()` signature; replaced `grains.find()` with a plain loop.
+- Guarded all params, CV inputs, Hit gate, and audio inputs with `Number.isFinite` fallbacks.
+- Flushed values below `1e-24` to `0` in DC bias trackers, comb filters, and `processGranulitaDiffuser()`.
+- Replaced per-grain `Math.cos` with a 1025-point linear-interpolated Hann LUT (`HANN_LUT`, max analytic error `< 2.5e-6`, −112 dB) and cached `grainLengthSamples` when `modLength` is unchanged.
+
+Measured over 2,000 warmed 128-frame blocks at 48 kHz (seeded LCG grain schedule, `count = 0.85`, `verb = 0.45`, `hitMode = 1`):
+- SYNC cloud steady-state: **99.7 → 54.9 µs/block (1.82× faster)**, `maxDiff = 3.576e-6`, `rmsDiff = 7.438e-7` (−122 dB).
+- Added NaN-CV crash and subnormal flush regressions in `tests/audio/dsp-audit-fixes.test.js`; all 36 tests in `tests/dsp/granulita.test.js` and the strict `audit:dsp` matrix pass.

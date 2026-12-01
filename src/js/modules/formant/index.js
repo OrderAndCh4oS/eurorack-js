@@ -18,6 +18,7 @@ const VOWEL_TARGETS = [
     [500, 1000, 2600, 3600],  // O
     [320, 800, 2400, 3500]    // U
 ];
+const LOG_VOWEL_TARGETS = VOWEL_TARGETS.map(row => row.map(Math.log));
 
 const BAND_GAINS = [1.0, 0.8, 0.45, 0.25];
 const MIN_FORMANT_HZ = 80;
@@ -29,10 +30,6 @@ const LIMIT_KNEE_WIDTH = 0.2;
 
 function finite(value, fallback = 0) {
     return Number.isFinite(value) ? value : fallback;
-}
-
-function interpolateLogFrequency(a, b, fraction) {
-    return Math.exp(Math.log(a) * (1 - fraction) + Math.log(b) * fraction);
 }
 
 function softLimitVolts(value) {
@@ -92,6 +89,13 @@ export default {
         const mixSlew = createSlew({ sampleRate, timeMs: CONTROL_SLEW_MS });
         const ledDecay = Math.exp(-bufferSize / (sampleRate * 0.1));
         let driveAndMixInitialized = false;
+        const cachedB0 = new Float64Array(4);
+        const cachedA1 = new Float64Array(4);
+        const cachedA2 = new Float64Array(4);
+        let cachedVowel = NaN;
+        let cachedShift = NaN;
+        let cachedResonance = NaN;
+        let cachedStudio = NaN;
 
         vowelSlew.reset(DEFAULT_PARAMS.vowel);
         shiftSlew.reset(0);
@@ -186,26 +190,45 @@ export default {
                     const smoothedVowel = clamp(vowelSlew.process(targetVowel));
                     const smoothedShift = clamp(shiftSlew.process(targetShift), -24, 24);
                     const smoothedResonance = clamp(resonanceSlew.process(targetResonance));
-                    const q = 2 * Math.pow(9, smoothedResonance);
-                    const vowelPosition = smoothedVowel * (VOWEL_TARGETS.length - 1);
-                    const vowelIndex = Math.min(VOWEL_TARGETS.length - 2, Math.floor(vowelPosition));
-                    const linear = vowelPosition - vowelIndex;
-                    const vowelFraction = linear + studio * (linear * linear * (3 - 2 * linear) - linear);
-                    const lower = VOWEL_TARGETS[vowelIndex];
-                    const upper = VOWEL_TARGETS[vowelIndex + 1];
-                    const shiftRatio = 2 ** (smoothedShift / 12);
+                    if (
+                        smoothedVowel !== cachedVowel ||
+                        smoothedShift !== cachedShift ||
+                        smoothedResonance !== cachedResonance ||
+                        studio !== cachedStudio
+                    ) {
+                        const q = 2 * Math.pow(9, smoothedResonance);
+                        const vowelPosition = smoothedVowel * (VOWEL_TARGETS.length - 1);
+                        const vowelIndex = Math.min(VOWEL_TARGETS.length - 2, Math.floor(vowelPosition));
+                        const linear = vowelPosition - vowelIndex;
+                        const vowelFraction = linear + studio * (linear * linear * (3 - 2 * linear) - linear);
+                        const logLower = LOG_VOWEL_TARGETS[vowelIndex];
+                        const logUpper = LOG_VOWEL_TARGETS[vowelIndex + 1];
+                        const invFraction = 1 - vowelFraction;
+                        const shiftRatio = 2 ** (smoothedShift / 12);
+                        const twoPiOverSr = 2 * Math.PI / sampleRate;
+                        const inv2Q = 0.5 / q;
+                        for (let band = 0; band < 4; band++) {
+                            const baseFrequency = Math.exp(logLower[band] * invFraction + logUpper[band] * vowelFraction);
+                            const frequency = clamp(baseFrequency * shiftRatio, MIN_FORMANT_HZ, maxFormantHz);
+                            const omega = twoPiOverSr * frequency;
+                            const alpha = Math.sin(omega) * inv2Q;
+                            const inv = 1 / (1 + alpha);
+                            cachedB0[band] = alpha * inv;
+                            cachedA1[band] = -2 * Math.cos(omega) * inv;
+                            cachedA2[band] = (1 - alpha) * inv;
+                        }
+                        cachedVowel = smoothedVowel;
+                        cachedShift = smoothedShift;
+                        cachedResonance = smoothedResonance;
+                        cachedStudio = studio;
+                    }
                     let wetL = 0;
                     let wetR = 0;
 
                     for (let band = 0; band < 4; band++) {
-                        const baseFrequency = interpolateLogFrequency(lower[band], upper[band], vowelFraction);
-                        const frequency = clamp(baseFrequency * shiftRatio, MIN_FORMANT_HZ, maxFormantHz);
-                        const omega = 2 * Math.PI * frequency / sampleRate;
-                        const alpha = Math.sin(omega) / (2 * q);
-                        const inv = 1 / (1 + alpha);
-                        const b0 = alpha * inv;
-                        const a1 = -2 * Math.cos(omega) * inv;
-                        const a2 = (1 - alpha) * inv;
+                        const b0 = cachedB0[band];
+                        const a1 = cachedA1[band];
+                        const a2 = cachedA2[band];
                         wetL += processBand(channels[0], drivenL, band, b0, a1, a2) * BAND_GAINS[band];
                         wetR += processBand(channels[1], drivenR, band, b0, a1, a2) * BAND_GAINS[band];
                     }
@@ -245,6 +268,7 @@ export default {
                 driveSlew.reset(clamp(finite(this.params.drive, DEFAULT_PARAMS.drive)));
                 mixSlew.reset(clamp(finite(this.params.mix, DEFAULT_PARAMS.mix)));
                 driveAndMixInitialized = true;
+                cachedVowel = NaN;
             }
         };
     },

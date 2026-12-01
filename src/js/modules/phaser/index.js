@@ -18,6 +18,14 @@ import { softLimitVoltage } from '../../utils/voltage.js';
 // Number of allpass stages (more stages = more notches)
 const NUM_STAGES = 6;
 
+function finite(value, fallback = 0) {
+    return Number.isFinite(value) ? value : fallback;
+}
+
+function quiet(value) {
+    return Math.abs(value) < 1e-24 ? 0 : value;
+}
+
 export default {
     id: 'phaser',
     name: 'PHASER',
@@ -74,9 +82,15 @@ export default {
             },
 
             process() {
-                const { rate, depth, feedback, mix } = this.params;
+                const rate = Math.max(0, Math.min(1, finite(this.params.rate, 0.3)));
+                const depth = Math.max(0, Math.min(1, finite(this.params.depth, 0.7)));
+                const feedback = Math.max(0, Math.min(1, finite(this.params.feedback, 0.5)));
+                const mix = Math.max(0, Math.min(1, finite(this.params.mix, 0.5)));
                 const inL = this.inputs.inL;
                 const inR = this.inputs.inR;
+                if (!Number.isFinite(lfoPhase)) lfoPhase = 0;
+                if (!Number.isFinite(feedbackL)) feedbackL = 0;
+                if (!Number.isFinite(feedbackR)) feedbackR = 0;
 
                 // Map rate to Hz (0.1-5 Hz)
                 const lfoFreq = 0.1 + rate * 4.9;
@@ -86,8 +100,8 @@ export default {
                 const fb = feedback * 0.9;
 
                 for (let i = 0; i < bufferSize; i++) {
-                    const inputL = inL[i];
-                    const inputR = rightInputConnected ? inR[i] : inputL;
+                    const inputL = finite(inL[i]);
+                    const inputR = rightInputConnected ? finite(inR[i]) : inputL;
 
                     // Calculate LFO (0 to 1 range)
                     const lfoValue = (Math.sin(lfoPhase) + 1) / 2;
@@ -112,8 +126,8 @@ export default {
                     }
 
                     // Store feedback
-                    feedbackL = softLimitVoltage(wetL, 5);
-                    feedbackR = softLimitVoltage(wetR, 5);
+                    feedbackL = quiet(softLimitVoltage(wetL, 5));
+                    feedbackR = quiet(softLimitVoltage(wetR, 5));
 
                     // Mix dry and wet
                     outL[i] = softLimitVoltage(inputL * (1 - mix) + wetL * mix, 5);
@@ -158,10 +172,13 @@ export default {
 
         // First-order allpass filter
         function processAllpass(x, state, coef) {
-            const y = coef * x + state.x1 - coef * state.y1;
-            state.x1 = x;
-            state.y1 = y;
-            return y;
+            const sx = Number.isFinite(x) ? x : 0;
+            const prevX = Number.isFinite(state.x1) ? state.x1 : 0;
+            const prevY = Number.isFinite(state.y1) ? state.y1 : 0;
+            const y = quiet(coef * sx + prevX - coef * prevY);
+            state.x1 = quiet(sx);
+            state.y1 = Number.isFinite(y) ? y : 0;
+            return state.y1;
         }
     },
 

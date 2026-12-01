@@ -15,6 +15,10 @@ function finiteOr(value, fallback) {
     return Number.isFinite(value) ? value : fallback;
 }
 
+function quiet(value) {
+    return Math.abs(value) < 1e-24 ? 0 : value;
+}
+
 function makeCoefficients(type, frequency, q, sampleRate) {
     const safeFrequency = Math.min(frequency, sampleRate * 0.42);
     const omega = 2 * Math.PI * safeFrequency / sampleRate;
@@ -158,16 +162,16 @@ export default {
                     for (let band = 0; band < BAND_COUNT; band++) {
                         const offset = band * 5;
                         const analysisBand = coefficients[offset] * analysisInput + analysisState1[band];
-                        analysisState1[band] = coefficients[offset + 1] * analysisInput
+                        analysisState1[band] = quiet(coefficients[offset + 1] * analysisInput
                             - coefficients[offset + 3] * analysisBand
-                            + analysisState2[band];
-                        analysisState2[band] = coefficients[offset + 2] * analysisInput
-                            - coefficients[offset + 4] * analysisBand;
+                            + analysisState2[band]);
+                        analysisState2[band] = quiet(coefficients[offset + 2] * analysisInput
+                            - coefficients[offset + 4] * analysisBand);
                         const target = Math.min(Math.abs(analysisBand) * FOLLOWER_SCALE, 2);
                         const followerCoefficient = target > envelopes[band]
                             ? attackCoefficient
                             : releaseCoefficient;
-                        envelopes[band] = followerCoefficient * (envelopes[band] - target) + target;
+                        envelopes[band] = quiet(followerCoefficient * (envelopes[band] - target) + target);
                     }
 
                     const shiftBands = smoothedShift * 4;
@@ -175,11 +179,11 @@ export default {
                     for (let band = 0; band < BAND_COUNT; band++) {
                         const offset = band * 5;
                         const synthesisBand = coefficients[offset] * carrierInput + synthesisState1[band];
-                        synthesisState1[band] = coefficients[offset + 1] * carrierInput
+                        synthesisState1[band] = quiet(coefficients[offset + 1] * carrierInput
                             - coefficients[offset + 3] * synthesisBand
-                            + synthesisState2[band];
-                        synthesisState2[band] = coefficients[offset + 2] * carrierInput
-                            - coefficients[offset + 4] * synthesisBand;
+                            + synthesisState2[band]);
+                        synthesisState2[band] = quiet(coefficients[offset + 2] * carrierInput
+                            - coefficients[offset + 4] * synthesisBand);
 
                         const sourceIndex = band - shiftBands;
                         let shiftedEnvelope = 0;
@@ -195,13 +199,13 @@ export default {
                     }
 
                     const sibilanceOutput = sibilanceCoefficients[0] * analysisInput + sibilanceState1;
-                    sibilanceState1 = sibilanceCoefficients[1] * analysisInput
+                    sibilanceState1 = quiet(sibilanceCoefficients[1] * analysisInput
                         - sibilanceCoefficients[3] * sibilanceOutput
-                        + sibilanceState2;
-                    sibilanceState2 = sibilanceCoefficients[2] * analysisInput
-                        - sibilanceCoefficients[4] * sibilanceOutput;
+                        + sibilanceState2);
+                    sibilanceState2 = quiet(sibilanceCoefficients[2] * analysisInput
+                        - sibilanceCoefficients[4] * sibilanceOutput);
 
-                    const wet = bandSum * BANK_GAIN + 0.35 * smoothedSibilance * sibilanceOutput;
+                    const wet = quiet(bandSum * BANK_GAIN + 0.35 * smoothedSibilance * sibilanceOutput);
                     const outputSample = softLimitVoltage(
                         (dry * (1 - smoothedMix) + wet * smoothedMix) * 5,
                         5

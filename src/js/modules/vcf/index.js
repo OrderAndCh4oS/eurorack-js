@@ -9,6 +9,14 @@ import { clamp } from '../../utils/math.js';
 import { softLimitVoltage } from '../../utils/voltage.js';
 import { createSlew } from '../../utils/slew.js';
 
+function finite(value, fallback = 0) {
+    return Number.isFinite(value) ? value : fallback;
+}
+
+function quiet(value) {
+    return Math.abs(value) < 1e-24 ? 0 : value;
+}
+
 export default {
     id: 'vcf',
     name: 'VCF',
@@ -46,17 +54,17 @@ export default {
                 const cutoffCV = this.inputs.cutoffCV;
                 const resCV = this.inputs.resCV;
 
-                const cutoffKnob = clamp(this.params.cutoff);
+                const cutoffKnob = clamp(finite(this.params.cutoff, 0.5));
                 const cutoffHz = 20 * Math.pow(1000, cutoffKnob);
-                const baseRes = this.params.resonance;
+                const baseRes = finite(this.params.resonance, 0.3);
 
                 for (let i = 0; i < bufferSize; i++) {
                     // Per-sample CV tracking for audio-rate filter modulation
-                    const cvModVal = cutoffCV[i] || 0;
+                    const cvModVal = finite(cutoffCV[i]);
                     const cvMod = clamp(cvModVal, 0, 5) / 5;
                     const modulatedHz = cutoffHz * Math.pow(4, cvMod);
 
-                    const resCVVal = resCV[i] || 0;
+                    const resCVVal = finite(resCV[i]);
                     const res = clamp(baseRes + resCVVal / 10, 0, 1.1);
                     const k = res * 4;
 
@@ -68,23 +76,26 @@ export default {
 
                     // Resonance gain compensation - boost input to maintain level at high resonance
                     const compensation = 1 + k * 0.5;
-                    let input = (audioIn[i] / 5) * compensation;
+                    let input = (finite(audioIn[i]) / 5) * compensation;
                     if (res >= 0.98 && !selfOscillationSeeded) {
                         input += 1e-9;
                         selfOscillationSeeded = true;
                     } else if (res < 0.9) {
                         selfOscillationSeeded = false;
                     }
-                    const feedback = delay[3];
+                    const feedback = Number.isFinite(delay[3]) ? delay[3] : 0;
 
                     const clipFeedback = Math.tanh(feedback * k);
                     const u = input - clipFeedback;
 
                     for (let p = 0; p < 4; p++) {
                         const prevStage = p === 0 ? u : stage[p - 1];
-                        const v = G * (prevStage - delay[p]);
-                        stage[p] = v + delay[p];
-                        delay[p] = stage[p] + v;
+                        const prevDelay = Number.isFinite(delay[p]) ? delay[p] : 0;
+                        const v = G * (prevStage - prevDelay);
+                        const nextStage = v + prevDelay;
+                        const nextDelay = nextStage + v;
+                        stage[p] = Number.isFinite(nextStage) ? quiet(nextStage) : 0;
+                        delay[p] = Number.isFinite(nextDelay) ? quiet(nextDelay) : 0;
                     }
 
                     lpf[i] = softLimitVoltage(stage[3] * 5, 5);

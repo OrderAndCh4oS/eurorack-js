@@ -4,6 +4,7 @@ import { createLinearCircularReader } from '../../utils/interpolation.js';
 import { createOversampler2x } from '../../utils/oversampling.js';
 
 const finite = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
+const quiet = value => Math.abs(value) < 1e-24 ? 0 : value;
 
 const defaults = {
     root: 0.4, spread: 0.35, morph: 0.3, scan: 0.35, seed: 7,
@@ -32,7 +33,7 @@ function createSpace(sampleRate, side) {
             lastForm = NaN;
         },
         process(input, vca, cutoff, echo, period, engine, form, feedback, mix, level) {
-            toneState += cutoff * (input - toneState);
+            toneState = quiet(toneState + cutoff * (input - toneState));
             const dry = toneState * vca;
             const updateTaps = form !== lastForm || echo !== lastEcho || engine !== lastEngine || (engine !== 0 && period !== lastPeriod);
             lastForm = form; lastEcho = echo; lastPeriod = period; lastEngine = engine;
@@ -50,23 +51,23 @@ function createSpace(sampleRate, side) {
                 }
                 line.delay += glide * (line.target - line.delay);
                 const delayed = line.read(write - line.delay);
-                line.loss += cutoff * (delayed - line.loss);
-                line.dc += dcRate * (line.loss - line.dc);
-                line.memory[write] = dry + feedback * (line.loss - line.dc);
+                line.loss = quiet(line.loss + cutoff * (delayed - line.loss));
+                line.dc = quiet(line.dc + dcRate * (line.loss - line.dc));
+                line.memory[write] = quiet(dry + feedback * (line.loss - line.dc));
                 wet += delayed * 0.25;
             }
             write = (write + 1) % lines[0].memory.length;
             const delayed = diffuser[diffuseIndex];
             const gain = form * 0.64;
-            const diffused = delayed - gain * wet;
-            diffuser[diffuseIndex] = wet + gain * diffused;
+            const diffused = quiet(delayed - gain * wet);
+            diffuser[diffuseIndex] = quiet(wet + gain * diffused);
             diffuseIndex = (diffuseIndex + 1) % diffuser.length;
             wet += form * (diffused - wet);
             const inputV = dry + mix * (wet - dry);
             const even = saturator.up(inputV);
-            const output = saturator.down(4.75 * Math.tanh(even / 4.75), 4.75 * Math.tanh(saturator.odd / 4.75));
-            outDC += dcRate * (output - outDC);
-            return clamp((output - outDC) * level, -5, 5);
+            const output = quiet(saturator.down(4.75 * Math.tanh(even / 4.75), 4.75 * Math.tanh(saturator.odd / 4.75)));
+            outDC = quiet(outDC + dcRate * (output - outDC));
+            return clamp(quiet((output - outDC) * level), -5, 5);
         },
         reset() {
             for (const line of lines) {

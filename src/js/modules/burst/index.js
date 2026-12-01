@@ -81,6 +81,26 @@ export default {
         const minPingSamples = Math.max(1, Math.round(sampleRate * 0.001));
         const rng = typeof random === 'function' ? random : Math.random;
 
+        const MAX_BURST_PULSES = 32;
+        const relativeStarts = new Int32Array(MAX_BURST_PULSES);
+        const pulseStarts = new Float64Array(MAX_BURST_PULSES);
+        const pulseWidths = new Int32Array(MAX_BURST_PULSES);
+        const settingsScratch = {
+            quantity: 4,
+            distribution: 0,
+            probability: 1,
+            windowSamples: 1,
+            includeFirstPulse: true
+        };
+        const burstState = {
+            active: false,
+            startSample: 0,
+            windowSamples: 0,
+            cycleSample: 0,
+            completionSample: 0,
+            pulseCount: 0
+        };
+
         let lastTrigHigh = false;
         let lastPingHigh = false;
         let lastPingSample = null;
@@ -92,7 +112,6 @@ export default {
         let eocPulseSamples = 0;
         let forcedOutUntilSample = 0;
         let sampleClock = 0;
-        let activeBurst = null;
 
         function getBaseWindowSamples(params) {
             return hasPingWindow ? pingWindowSamples : tempoToSamples(params.tempo, sampleRate);
@@ -115,7 +134,7 @@ export default {
             const quantity = Math.round(clamp(
                 (Number.isFinite(params.quantity) ? params.quantity : 4) + quantityOffset,
                 1,
-                32
+                MAX_BURST_PULSES
             ));
 
             const distribution = clamp(
@@ -136,13 +155,12 @@ export default {
             const baseWindowSamples = getBaseWindowSamples(params);
             const windowSamples = Math.max(1, Math.round(baseWindowSamples * timeRatio));
 
-            return {
-                quantity,
-                distribution,
-                probability,
-                windowSamples,
-                includeFirstPulse: normalizeSwitch(params.includeFirstPulse) === 1
-            };
+            settingsScratch.quantity = quantity;
+            settingsScratch.distribution = distribution;
+            settingsScratch.probability = probability;
+            settingsScratch.windowSamples = windowSamples;
+            settingsScratch.includeFirstPulse = normalizeSwitch(params.includeFirstPulse) === 1;
+            return settingsScratch;
         }
 
         function shouldPass(probability) {
@@ -152,38 +170,45 @@ export default {
         }
 
         function buildPulseStarts(settings) {
-            const starts = [];
             const { quantity, distribution, windowSamples, includeFirstPulse } = settings;
 
             if (includeFirstPulse) {
                 if (quantity === 1) {
-                    starts.push(0);
+                    relativeStarts[0] = 0;
                 } else {
                     for (let pulse = 0; pulse < quantity; pulse++) {
                         const t = pulse / (quantity - 1);
-                        starts.push(Math.round(curvePosition(t, distribution) * windowSamples));
+                        relativeStarts[pulse] = clamp(Math.round(curvePosition(t, distribution) * windowSamples), 0, windowSamples);
                     }
                 }
             } else {
                 for (let pulse = 0; pulse < quantity; pulse++) {
                     const t = (pulse + 1) / quantity;
-                    starts.push(Math.round(curvePosition(t, distribution) * windowSamples));
+                    relativeStarts[pulse] = clamp(Math.round(curvePosition(t, distribution) * windowSamples), 0, windowSamples);
                 }
             }
 
-            starts.sort((a, b) => a - b);
-            return starts.map(start => clamp(start, 0, windowSamples));
+            // In-place insertion sort over at most 32 pulses (zero allocations)
+            for (let i = 1; i < quantity; i++) {
+                const value = relativeStarts[i];
+                let j = i - 1;
+                while (j >= 0 && relativeStarts[j] > value) {
+                    relativeStarts[j + 1] = relativeStarts[j];
+                    j--;
+                }
+                relativeStarts[j + 1] = value;
+            }
+            return quantity;
         }
 
         function buildPulses(settings, startSample) {
-            const starts = buildPulseStarts(settings);
-
-            return starts.map((relativeStart, index) => {
-                const nextStart = starts[index + 1];
+            const count = buildPulseStarts(settings);
+            for (let index = 0; index < count; index++) {
+                const relativeStart = relativeStarts[index];
                 let width = triggerPulseSamples;
 
-                if (nextStart !== undefined) {
-                    const gap = nextStart - relativeStart;
+                if (index + 1 < count) {
+                    const gap = relativeStarts[index + 1] - relativeStart;
                     if (gap > 0) {
                         const maxDistinctWidth = Math.max(1, gap - 1);
                         width = gap <= minPulseSamples
@@ -192,40 +217,40 @@ export default {
                     }
                 }
 
-                return {
-                    start: startSample + relativeStart,
-                    width: Math.max(1, Math.round(width))
-                };
-            });
+                pulseStarts[index] = startSample + relativeStart;
+                pulseWidths[index] = Math.max(1, Math.round(width));
+            }
+            return count;
         }
 
         function startBurst(params, inputs, index, startSample) {
             const settings = getEffectiveSettings(params, inputs, index);
             const passesProbability = shouldPass(settings.probability);
-            const pulses = passesProbability ? buildPulses(settings, startSample) : [];
+            const pulseCount = passesProbability ? buildPulses(settings, startSample) : 0;
             let completionSample = startSample + settings.windowSamples;
 
-            pulses.forEach(pulse => {
-                completionSample = Math.max(completionSample, pulse.start + pulse.width);
-            });
+            for (let p = 0; p < pulseCount; p++) {
+                const pulseEnd = pulseStarts[p] + pulseWidths[p];
+                if (pulseEnd > completionSample) completionSample = pulseEnd;
+            }
 
-            activeBurst = {
-                startSample,
-                windowSamples: settings.windowSamples,
-                cycleSample: startSample + settings.windowSamples,
-                completionSample,
-                pulses
-            };
+            burstState.active = true;
+            burstState.startSample = startSample;
+            burstState.windowSamples = settings.windowSamples;
+            burstState.cycleSample = startSample + settings.windowSamples;
+            burstState.completionSample = completionSample;
+            burstState.pulseCount = pulseCount;
         }
 
         function fireEocPulse() {
             eocPulseSamples = Math.max(eocPulseSamples, triggerPulseSamples);
         }
 
-        function completeBurst(params, inputs, index, { forceCycle = false } = {}) {
+        function completeBurst(params, inputs, index, forceCycle = false) {
             fireEocPulse();
             const shouldCycle = normalizeSwitch(params.cycle) === 1;
-            activeBurst = null;
+            burstState.active = false;
+            burstState.pulseCount = 0;
 
             if (shouldCycle || forceCycle) {
                 startBurst(params, inputs, index, sampleClock);
@@ -233,11 +258,11 @@ export default {
         }
 
         function outputIsHighForCurrentSample() {
-            if (!activeBurst) return false;
+            if (!burstState.active) return false;
 
-            for (let i = 0; i < activeBurst.pulses.length; i++) {
-                const pulse = activeBurst.pulses[i];
-                if (sampleClock >= pulse.start && sampleClock < pulse.start + pulse.width) {
+            for (let i = 0; i < burstState.pulseCount; i++) {
+                const start = pulseStarts[i];
+                if (sampleClock >= start && sampleClock < start + pulseWidths[i]) {
                     return true;
                 }
             }
@@ -245,14 +270,14 @@ export default {
         }
 
         function activePulseEndForCurrentSample() {
-            if (!activeBurst) return sampleClock;
+            if (!burstState.active) return sampleClock;
 
             let end = sampleClock;
-            for (let i = 0; i < activeBurst.pulses.length; i++) {
-                const pulse = activeBurst.pulses[i];
-                const pulseEnd = pulse.start + pulse.width;
-                if (sampleClock >= pulse.start && sampleClock < pulseEnd) {
-                    end = Math.max(end, pulseEnd);
+            for (let i = 0; i < burstState.pulseCount; i++) {
+                const start = pulseStarts[i];
+                const pulseEnd = start + pulseWidths[i];
+                if (sampleClock >= start && sampleClock < pulseEnd) {
+                    if (pulseEnd > end) end = pulseEnd;
                 }
             }
             return end;
@@ -331,10 +356,10 @@ export default {
                         lastPingSample = sampleClock;
                     }
 
-                    if (activeBurst) {
+                    if (burstState.active) {
                         const cycleDue = normalizeSwitch(this.params.cycle) === 1 &&
-                            sampleClock >= activeBurst.cycleSample;
-                        const completionDue = sampleClock >= activeBurst.completionSample;
+                            sampleClock >= burstState.cycleSample;
+                        const completionDue = sampleClock >= burstState.completionSample;
 
                         if (cycleDue || completionDue) {
                             if (cycleDue) {
@@ -343,14 +368,14 @@ export default {
                                     activePulseEndForCurrentSample()
                                 );
                             }
-                            completeBurst(this.params, this.inputs, i, { forceCycle: cycleDue });
+                            completeBurst(this.params, this.inputs, i, cycleDue);
                         }
                     }
 
                     forceOutHigh = sampleClock < forcedOutUntilSample;
 
                     if (trigEdge) {
-                        const canStart = !activeBurst || normalizeSwitch(this.params.retrigger) === 1;
+                        const canStart = !burstState.active || normalizeSwitch(this.params.retrigger) === 1;
                         if (canStart) {
                             startBurst(this.params, this.inputs, i, sampleClock);
                         }
@@ -380,7 +405,7 @@ export default {
                     sampleClock++;
                 }
 
-                this.leds.active = activeBurst ? 1 : 0;
+                this.leds.active = burstState.active ? 1 : 0;
                 this.leds.out = outActivity ? 1 : 0;
                 this.leds.tempo = tempoActivity ? 1 : 0;
                 this.leds.eoc = eocActivity ? 1 : 0;
@@ -398,7 +423,8 @@ export default {
                 eocPulseSamples = 0;
                 forcedOutUntilSample = 0;
                 sampleClock = 0;
-                activeBurst = null;
+                burstState.active = false;
+                burstState.pulseCount = 0;
                 trig.fill(0);
                 ping.fill(0);
                 quantityCv.fill(0);

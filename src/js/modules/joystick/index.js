@@ -70,7 +70,7 @@ export default {
     hp: 10,
     color: 'module-color-six',
     category: 'utility',
-    telemetry: { fields: [], methods: [] },
+    telemetry: { fields: [], methods: [], params: ['record', 'play'] },
 
     css: `
         .joystick-container {

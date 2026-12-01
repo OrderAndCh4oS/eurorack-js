@@ -34,7 +34,9 @@ export function createSlew({ sampleRate = 44100, timeMs = 5 } = {}) {
          * @returns {number} Smoothed output value
          */
         process(input) {
+            if (!Number.isFinite(input)) return state;
             state += coeff * (input - state);
+            if (Math.abs(state) < 1e-15 && Math.abs(input) < 1e-15) state = 0;
             return state;
         },
 
@@ -45,7 +47,11 @@ export function createSlew({ sampleRate = 44100, timeMs = 5 } = {}) {
          */
         processBuffer(inputBuf, outputBuf) {
             for (let i = 0; i < inputBuf.length; i++) {
-                state += coeff * (inputBuf[i] - state);
+                const sample = inputBuf[i];
+                if (Number.isFinite(sample)) {
+                    state += coeff * (sample - state);
+                    if (Math.abs(state) < 1e-15 && Math.abs(sample) < 1e-15) state = 0;
+                }
                 outputBuf[i] = state;
             }
         },
@@ -55,13 +61,19 @@ export function createSlew({ sampleRate = 44100, timeMs = 5 } = {}) {
          * @param {number} value - Value to reset to (default: 0)
          */
         reset(value = 0) {
-            state = value;
+            state = Number.isFinite(value) ? value : 0;
         }
     };
 }
 
 /** One-pole panel automation. Static settings and first-block recalls are exact. */
 export function createControlSmoother(sampleRate, names, timeMs = 8) {
+    if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
+        throw new RangeError('Control smoother sampleRate must be a positive finite number');
+    }
+    if (!Number.isFinite(timeMs) || timeMs <= 0) {
+        throw new RangeError('Control smoother timeMs must be a positive finite number');
+    }
     const coefficient = 1 - Math.exp(-1000 / (timeMs * sampleRate));
     const values = Object.create(null);
     const targets = Object.create(null);
@@ -72,7 +84,9 @@ export function createControlSmoother(sampleRate, names, timeMs = 8) {
         prepare(params) {
             count = 0;
             for (const name of names) {
-                const target = params[name];
+                const raw = params[name];
+                const fallback = Number.isFinite(values[name]) ? values[name] : 0;
+                const target = Number.isFinite(raw) ? raw : fallback;
                 targets[name] = target;
                 if (first) values[name] = target;
                 else if (target !== values[name]) moving[count++] = name;

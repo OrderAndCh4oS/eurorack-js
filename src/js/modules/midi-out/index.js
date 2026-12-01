@@ -1,5 +1,7 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+const EMPTY_EVENTS = [];
+
 export default {
     id: 'midi-out',
     name: 'MIDI OUT',
@@ -53,7 +55,7 @@ export default {
                 this.leds.gate = Number(note >= 0);
             },
             drainEvents() {
-                if (!messages) return [];
+                if (!messages) return EMPTY_EVENTS;
                 const event = { type: 'midi-notes', messages };
                 messages = null;
                 return [event];

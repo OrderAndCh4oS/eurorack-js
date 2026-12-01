@@ -20,6 +20,10 @@ const BASE_DELAY_MS = 20;   // Base delay time in ms
 const MOD_DEPTH_MS = 10;    // Maximum modulation depth in ms
 const MAX_DELAY_MS = 50;    // Maximum total delay
 
+function finite(value, fallback = 0) {
+    return Number.isFinite(value) ? value : fallback;
+}
+
 export default {
     id: 'chorus',
     name: 'CHORUS',
@@ -68,9 +72,12 @@ export default {
             },
 
             process() {
-                const { rate, depth, mix } = this.params;
+                const rate = Math.max(0, Math.min(1, finite(this.params.rate, 0.3)));
+                const depth = Math.max(0, Math.min(1, finite(this.params.depth, 0.5)));
+                const mix = Math.max(0, Math.min(1, finite(this.params.mix, 0.5)));
                 const inL = this.inputs.inL;
                 const inR = this.inputs.inR;
+                if (!Number.isFinite(lfoPhase)) lfoPhase = 0;
 
                 // Map rate to Hz (0.1-5 Hz)
                 const lfoFreq = 0.1 + rate * 4.9;
@@ -82,8 +89,8 @@ export default {
                 const modDepthSamples = (MOD_DEPTH_MS / 1000) * sampleRate * depth;
 
                 for (let i = 0; i < bufferSize; i++) {
-                    const inputL = inL[i];
-                    const inputR = rightInputConnected ? inR[i] : inputL;
+                    const inputL = finite(inL[i]);
+                    const inputR = rightInputConnected ? finite(inR[i]) : inputL;
 
                     // Calculate LFO values with stereo offset
                     const lfoL = Math.sin(lfoPhase);

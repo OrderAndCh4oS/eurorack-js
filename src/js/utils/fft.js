@@ -41,8 +41,10 @@ export function createRealFft({ size, referenceVoltage = 5, floorDb = -100 } = {
         if (!(output instanceof Float32Array) || output.length !== size / 2) {
             throw new Error(`FFT output must be a Float32Array of length ${size / 2}`);
         }
+        const sampleCount = samples.length;
+        const baseIndex = ((writeIndex % sampleCount) + sampleCount) % sampleCount;
         for (let index = 0; index < size; index++) {
-            const sourceIndex = (writeIndex + index) % size;
+            const sourceIndex = (baseIndex + index) % sampleCount;
             real[bitReversed[index]] = (Number.isFinite(samples[sourceIndex]) ? samples[sourceIndex] : 0) * window[index];
             imag[bitReversed[index]] = 0;
         }

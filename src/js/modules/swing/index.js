@@ -54,7 +54,10 @@ export default {
         let straightPulseSamples = 0;
         let processedPulseSamples = 0;
         let randomState = RANDOM_SEED;
-        const pendingEvents = [];
+        const MAX_PENDING_EVENTS = 64;
+        const pendingDue = new Float64Array(MAX_PENDING_EVENTS);
+        const pendingWidth = new Int32Array(MAX_PENDING_EVENTS);
+        let pendingCount = 0;
 
         function nextRandom() {
             randomState = (randomState * 1664525 + 1013904223) >>> 0;
@@ -111,24 +114,35 @@ export default {
         }
 
         function scheduleProcessedPulse(delaySamples, pulseWidthSamples) {
-            pendingEvents.push({
-                dueSample: sampleClock + delaySamples,
-                width: pulseWidthSamples
-            });
+            if (pendingCount >= MAX_PENDING_EVENTS) {
+                for (let i = 1; i < MAX_PENDING_EVENTS; i++) {
+                    pendingDue[i - 1] = pendingDue[i];
+                    pendingWidth[i - 1] = pendingWidth[i];
+                }
+                pendingCount = MAX_PENDING_EVENTS - 1;
+            }
+            pendingDue[pendingCount] = sampleClock + delaySamples;
+            pendingWidth[pendingCount] = pulseWidthSamples;
+            pendingCount++;
         }
 
         function fireDueEvents() {
-            for (let i = pendingEvents.length - 1; i >= 0; i--) {
-                const event = pendingEvents[i];
-                if (event.dueSample <= sampleClock) {
-                    processedPulseSamples = Math.max(processedPulseSamples, event.width);
-                    pendingEvents.splice(i, 1);
+            for (let i = pendingCount - 1; i >= 0; i--) {
+                if (pendingDue[i] <= sampleClock) {
+                    if (pendingWidth[i] > processedPulseSamples) {
+                        processedPulseSamples = pendingWidth[i];
+                    }
+                    pendingCount--;
+                    if (i < pendingCount) {
+                        pendingDue[i] = pendingDue[pendingCount];
+                        pendingWidth[i] = pendingWidth[pendingCount];
+                    }
                 }
             }
         }
 
-        function clearScheduledState({ resetPattern = true } = {}) {
-            pendingEvents.length = 0;
+        function clearScheduledState(resetPattern = true) {
+            pendingCount = 0;
             straightPulseSamples = 0;
             processedPulseSamples = 0;
             if (resetPattern) patternStep = 0;
@@ -173,7 +187,7 @@ export default {
                     const clockEdge = clockHigh && !lastClockHigh;
 
                     if (resetEdge) {
-                        clearScheduledState({ resetPattern: true });
+                        clearScheduledState(true);
                         swungOut[i] = 0;
                         straightOut[i] = 0;
                         lastResetHigh = resetHigh;
@@ -228,7 +242,7 @@ export default {
             reset() {
                 swungOut.fill(0);
                 straightOut.fill(0);
-                clearScheduledState({ resetPattern: true });
+                clearScheduledState(true);
                 lastClockHigh = false;
                 lastResetHigh = false;
                 hasClockReference = false;

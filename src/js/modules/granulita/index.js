@@ -52,15 +52,31 @@ const BUFFER_DURATION = 4;
 const DEFAULT_SYNC_PERIOD_SECONDS = 0.5;
 const MIN_SYNC_SCALE = 0.125;
 const MAX_SYNC_SCALE = 8;
+const HANN_LUT_SIZE = 1024;
+const HANN_LUT = new Float32Array(HANN_LUT_SIZE + 1);
+for (let i = 0; i <= HANN_LUT_SIZE; i++) {
+    HANN_LUT[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / HANN_LUT_SIZE));
+}
 
-export function getGranulitaGrainTiming(
+function finite(value, fallback = 0) {
+    return Number.isFinite(value) ? value : fallback;
+}
+
+function quiet(value) {
+    return Math.abs(value) < 1e-24 ? 0 : value;
+}
+
+function computeGranulitaGrainTiming(
+    target,
     grainLengthSamples,
     grainCount,
     syncPeriodSamples,
     sampleRate
 ) {
-    const baseLength = Math.max(1, Math.floor(grainLengthSamples));
-    const count = Math.max(0, Math.min(MAX_GRAINS, Math.floor(grainCount)));
+    const safeLength = Number.isFinite(grainLengthSamples) ? grainLengthSamples : 1;
+    const safeCount = Number.isFinite(grainCount) ? grainCount : 0;
+    const baseLength = Math.max(1, Math.floor(safeLength));
+    const count = Math.max(0, Math.min(MAX_GRAINS, Math.floor(safeCount)));
     const defaultPeriod = Math.max(1, sampleRate * DEFAULT_SYNC_PERIOD_SECONDS);
     const hasClock = Number.isFinite(syncPeriodSamples) && syncPeriodSamples > 0;
     const syncScale = hasClock
@@ -68,21 +84,35 @@ export function getGranulitaGrainTiming(
         : 1;
     const lengthSamples = Math.max(1, Math.floor(baseLength * syncScale));
 
-    return {
-        lengthSamples,
-        intervalSamples: count > 0 ? Math.max(1, Math.floor(lengthSamples / count)) : 0,
-        syncScale
-    };
+    target.lengthSamples = lengthSamples;
+    target.intervalSamples = count > 0 ? Math.max(1, Math.floor(lengthSamples / count)) : 0;
+    target.syncScale = syncScale;
+    return target;
+}
+
+export function getGranulitaGrainTiming(
+    grainLengthSamples,
+    grainCount,
+    syncPeriodSamples,
+    sampleRate
+) {
+    return computeGranulitaGrainTiming(
+        { lengthSamples: 1, intervalSamples: 0, syncScale: 1 },
+        grainLengthSamples,
+        grainCount,
+        syncPeriodSamples,
+        sampleRate
+    );
 }
 
 // The delay holds the input plus its feedback. The Schroeder output therefore
 // subtracts the scaled new write from the old delayed value.
 export function processGranulitaDiffuser(stage, input) {
     const delayed = stage.buffer[stage.index];
-    const write = input + 0.5 * delayed;
+    const write = quiet(input + 0.5 * delayed);
     stage.buffer[stage.index] = write;
     stage.index = (stage.index + 1) % stage.buffer.length;
-    return delayed - 0.5 * write;
+    return quiet(delayed - 0.5 * write);
 }
 
 export default {
@@ -137,6 +167,7 @@ export default {
         let hasSyncEdge = false;
         let hitHighSamples = 0;
         let lastHitMode = 1;
+        const timingScratch = { lengthSamples: 1, intervalSamples: 0, syncScale: 1 };
 
         // Simple reverb (allpass chain + comb filters)
         const reverbDelays = [1557, 1617, 1491, 1422, 1277, 1356];
@@ -186,16 +217,29 @@ export default {
 
         // Gate state for edge detection
         let lastGate = 0;
+        let lastModLength = NaN;
+        let cachedGrainLengthSamples = 1;
 
-        // Hanning window for grain envelope
+        // Hanning window LUT with linear interpolation (<2.5e-6 error, trig-free)
         function hanningEnvelope(phase) {
-            return 0.5 * (1 - Math.cos(2 * Math.PI * phase));
+            const clamped = phase <= 0 ? 0 : (phase >= 1 ? 1 : phase);
+            const scaled = clamped * HANN_LUT_SIZE;
+            const index = scaled | 0;
+            if (index >= HANN_LUT_SIZE) return HANN_LUT[HANN_LUT_SIZE];
+            const frac = scaled - index;
+            return HANN_LUT[index] + (HANN_LUT[index + 1] - HANN_LUT[index]) * frac;
         }
 
         // Spawn a new grain
         function spawnGrain(grainLengthSamples, pitchSemitones, direction, chordIntervals, rootVoice) {
-            // Find inactive grain
-            const grain = grains.find(g => !g.active);
+            // Find inactive grain without allocating a closure
+            let grain = null;
+            for (let g = 0; g < grains.length; g++) {
+                if (!grains[g].active) {
+                    grain = grains[g];
+                    break;
+                }
+            }
             if (!grain) return;
 
             grain.active = true;
@@ -310,6 +354,8 @@ export default {
             hitHighSamples = 0;
             lastGate = 0;
             lastHitMode = 1;
+            lastModLength = NaN;
+            cachedGrainLengthSamples = 1;
         }
 
         return {
@@ -348,7 +394,15 @@ export default {
             },
 
             process() {
-                const { blend, pitch, chord, voice, verb, count, length, direction, hitMode } = this.params;
+                const blend = Math.max(0, Math.min(1, finite(this.params.blend, 0.5)));
+                const pitch = Math.max(0, Math.min(1, finite(this.params.pitch, 0.5)));
+                const chord = Math.max(0, Math.min(1, finite(this.params.chord, 0)));
+                const voice = Math.max(0, Math.min(1, finite(this.params.voice, 0)));
+                const verb = Math.max(0, Math.min(1, finite(this.params.verb, 0.3)));
+                const count = Math.max(0, Math.min(1, finite(this.params.count, 0.5)));
+                const length = Math.max(0, Math.min(1, finite(this.params.length, 0.3)));
+                const direction = Math.max(0, Math.min(2, Math.round(finite(this.params.direction, 1))));
+                const hitMode = Math.max(0, Math.min(2, Math.round(finite(this.params.hitMode, 1))));
                 const inL = this.inputs.inL;
                 const inR = this.inputs.inR;
                 const hit = this.inputs.hit;
@@ -364,30 +418,35 @@ export default {
 
                 for (let i = 0; i < bufferSize; i++) {
                     // Get modulated parameters (CV is 0-5V, normalized to 0-1)
-                    const modBlend = Math.max(0, Math.min(1, blend + blendCV[i] / 5));
-                    const modPitch = Math.max(0, Math.min(1, pitch + pitchCV[i] / 5));
-                    const modChord = Math.max(0, Math.min(1, chord + chordCV[i] / 5));
-                    const modVoice = Math.max(0, Math.min(1, voice + voiceCV[i] / 5));
-                    const modVerb = Math.max(0, Math.min(1, verb + verbCV[i] / 5));
-                    const modCount = Math.max(0, Math.min(1, count + countCV[i] / 5));
-                    const modLength = Math.max(0, Math.min(1, length + lengthCV[i] / 5));
+                    const modBlend = Math.max(0, Math.min(1, blend + finite(blendCV[i]) / 5));
+                    const modPitch = Math.max(0, Math.min(1, pitch + finite(pitchCV[i]) / 5));
+                    const modChord = Math.max(0, Math.min(1, chord + finite(chordCV[i]) / 5));
+                    const modVoice = Math.max(0, Math.min(1, voice + finite(voiceCV[i]) / 5));
+                    const modVerb = Math.max(0, Math.min(1, verb + finite(verbCV[i]) / 5));
+                    const modCount = Math.max(0, Math.min(1, count + finite(countCV[i]) / 5));
+                    const modLength = Math.max(0, Math.min(1, length + finite(lengthCV[i]) / 5));
 
                     // Convert parameters
                     const pitchSemitones = (modPitch - 0.5) * 24; // -12 to +12
                     const chordIndex = Math.min(15, Math.floor(modChord * 16));
                     const rootVoice = Math.min(3, Math.floor(modVoice * 4));
                     const grainCount = Math.floor(modCount * MAX_GRAINS);
-                    // Exponential length scaling: 16ms to 4000ms
-                    const grainLengthMs = 16 * Math.pow(250, modLength);
-                    const grainLengthSamples = Math.floor(grainLengthMs * sampleRate / 1000);
+                    // Exponential length scaling: 16ms to 4000ms (cached on modLength)
+                    if (modLength !== lastModLength) {
+                        const grainLengthMs = 16 * Math.pow(250, modLength);
+                        cachedGrainLengthSamples = Math.max(1, Math.floor(grainLengthMs * sampleRate / 1000));
+                        lastModLength = modLength;
+                    }
+                    const grainLengthSamples = cachedGrainLengthSamples;
 
                     // Get chord intervals
                     const chordIntervals = GRANULITA_CHORDS[chordIndex];
 
                     // Handle gate input (threshold >2V)
-                    const gateHigh = hit[i] > 2;
+                    const hitVal = finite(hit[i]);
+                    const gateHigh = hitVal > 2;
                     const gateRising = gateHigh && lastGate <= 2;
-                    lastGate = hit[i];
+                    lastGate = hitVal;
 
                     if (hitMode !== lastHitMode) {
                         frozen = false;
@@ -429,13 +488,14 @@ export default {
                             hitHighSamples = 0;
                         }
 
-                        const timing = getGranulitaGrainTiming(
+                        computeGranulitaGrainTiming(
+                            timingScratch,
                             grainLengthSamples,
                             grainCount,
                             syncPeriodSamples,
                             sampleRate
                         );
-                        scheduledLengthSamples = timing.lengthSamples;
+                        scheduledLengthSamples = timingScratch.lengthSamples;
                     } else if (hitMode === 2) {
                         frozen = false;
                         if (gateRising && grainCount > 0) {
@@ -451,13 +511,14 @@ export default {
                     }
 
                     if (hitMode !== 2) {
-                        const timing = getGranulitaGrainTiming(
+                        computeGranulitaGrainTiming(
+                            timingScratch,
                             scheduledLengthSamples,
                             grainCount,
                             null,
                             sampleRate
                         );
-                        grainInterval = timing.intervalSamples;
+                        grainInterval = timingScratch.intervalSamples;
 
                         if (grainInterval > 0) {
                             samplesSinceLastGrain++;
@@ -479,12 +540,12 @@ export default {
                         grainInterval = 0;
                     }
 
-                    const inputL = inL[i];
-                    const inputR = rightInputConnected ? inR[i] : inputL;
-                    const centeredL = (Number.isFinite(inputL) ? inputL : 0) - biasL;
-                    const centeredR = (Number.isFinite(inputR) ? inputR : 0) - biasR;
-                    biasL += biasTracking * centeredL;
-                    biasR += biasTracking * centeredR;
+                    const inputL = finite(inL[i]);
+                    const inputR = rightInputConnected ? finite(inR[i]) : inputL;
+                    const centeredL = quiet(inputL - biasL);
+                    const centeredR = quiet(inputR - biasR);
+                    biasL = quiet(biasL + biasTracking * centeredL);
+                    biasR = quiet(biasR + biasTracking * centeredR);
 
                     // Write to audio buffer (unless frozen)
                     if (!frozen) {
@@ -562,16 +623,16 @@ export default {
                         // Left comb
                         const combL = reverbCombs[c];
                         const combOutL = combL.buffer[combL.index];
-                        combL.filterStore = combOutL * damp2 + combL.filterStore * damp1;
-                        combL.buffer[combL.index] = reverbInput + combL.filterStore * feedback;
+                        combL.filterStore = quiet(combOutL * damp2 + combL.filterStore * damp1);
+                        combL.buffer[combL.index] = quiet(reverbInput + combL.filterStore * feedback);
                         combL.index = (combL.index + 1) % combL.buffer.length;
                         reverbL += combOutL;
 
                         // Right comb
                         const combR = reverbCombsR[c];
                         const combOutR = combR.buffer[combR.index];
-                        combR.filterStore = combOutR * damp2 + combR.filterStore * damp1;
-                        combR.buffer[combR.index] = reverbInput + combR.filterStore * feedback;
+                        combR.filterStore = quiet(combOutR * damp2 + combR.filterStore * damp1);
+                        combR.buffer[combR.index] = quiet(reverbInput + combR.filterStore * feedback);
                         combR.index = (combR.index + 1) % combR.buffer.length;
                         reverbR += combOutR;
                     }

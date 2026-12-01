@@ -13,6 +13,7 @@ const DIODE_ZERO = DIODE_BIAS * (1 / Math.sqrt(1 + DIODE_BIAS ** 2));
 const DIODE_SCALE = (1 + DIODE_BIAS ** 2) ** 1.5;
 const ports = ['inL', 'inR', 'cutoffCV', 'resCV', 'driveCV'];
 const finite = value => Number.isFinite(value) ? value : 0;
+const quiet = value => Math.abs(value) < 1e-24 ? 0 : value;
 
 function createChannel(sampleRate, factor) {
     const resampler = createOversampler2x();
@@ -55,8 +56,8 @@ function createChannel(sampleRate, factor) {
             const candidate = u - residual / (1 + feedback * derivative);
             u = candidate >= lo && candidate <= hi ? candidate : (lo + hi) * .5;
         }
-        for (let j = 0; j < 4; j++) state[j] = 2 * stages[j] - state[j];
-        memory.lastLow = stages[3];
+        for (let j = 0; j < 4; j++) state[j] = quiet(2 * stages[j] - state[j]);
+        memory.lastLow = quiet(stages[3]);
         return memory.lastLow;
     }
 
@@ -81,8 +82,8 @@ function createChannel(sampleRate, factor) {
         }
         const low = memory.low + g * band;
         const previousBand = memory.band;
-        memory.band = 2 * band - previousBand;
-        memory.low = 2 * low - memory.low;
+        memory.band = quiet(2 * band - previousBand);
+        memory.low = quiet(2 * low - memory.low);
         if (response === 0) return low;
         const high = (band - previousBand) / g;
         if (response <= .75) return low + (high - low) * response / .75;
@@ -90,7 +91,7 @@ function createChannel(sampleRate, factor) {
     }
 
     function nonlinearSample(input, mode, g, pole, firstPole, resonance, gain, response) {
-        memory.inputLow += inputTracking * (input - memory.inputLow);
+        memory.inputLow = quiet(memory.inputLow + inputTracking * (input - memory.inputLow));
         if (mode === 2) return Math.tanh(sem(Math.tanh(memory.inputLow), g, resonance, response) * gain);
         return Math.tanh(ladder(memory.inputLow, pole, firstPole, resonance, mode === 0) * gain);
     }
@@ -113,15 +114,15 @@ function createChannel(sampleRate, factor) {
             const even = resampler.up(volts / 5 * drive);
             const a = processHalf(even, mode, g, pole, firstPole, resonance, gain, response);
             const b = processHalf(resampler.odd, mode, g, pole, firstPole, resonance, gain, response);
-            let shaped = 4 * resampler.down(a, b);
+            let shaped = quiet(4 * resampler.down(a, b));
             if (wideband) {
                 const low = b0 * shaped + memory.output1;
-                memory.output1 = 2 * b0 * shaped - a1 * low + memory.output2;
-                memory.output2 = b0 * shaped - a2 * low;
-                shaped = low;
+                memory.output1 = quiet(2 * b0 * shaped - a1 * low + memory.output2);
+                memory.output2 = quiet(b0 * shaped - a2 * low);
+                shaped = quiet(low);
             }
-            memory.dc += dcTracking * (shaped - memory.dc);
-            return clamp(shaped - memory.dc, -5, 5);
+            memory.dc = quiet(memory.dc + dcTracking * (shaped - memory.dc));
+            return clamp(quiet(shaped - memory.dc), -5, 5);
         },
         reset() {
             state.fill(0);

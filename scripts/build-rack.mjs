@@ -86,7 +86,8 @@ export async function buildRack(root, out, playableCards) {
     const contentPage = await bundle(root, out, 'content-page', ['ui/content-page'], { plugins: [sharedStartup] });
     const patchDetail = await bundle(root, out, 'patch-detail', ['patches/patch-detail'], { plugins: [sharedStartup, sharedDemoPatches] });
     const emailSignIn = await bundle(root, out, 'email-sign-in', ['patches/email-sign-in'], { plugins: [sharedStartup] });
-    const midiKnobs = await bundle(root, out, 'midi-knobs', ['midi/midi-tool-knobs']);
+    const midiController = await bundle(root, out, 'midi-controller', ['midi/midi-controller-page']);
+    const midiDrumController = await bundle(root, out, 'midi-drum-controller', ['midi/midi-drum-controller-page']);
 
     // Native imports by embedders, plugins and the editor share the same
     // registry, evaluator iframe and public API objects as the running rack.
@@ -97,7 +98,7 @@ export async function buildRack(root, out, playableCards) {
     }
     return {
         rack, startup, modules, samplerKits, demoPatches, processor,
-        themeMode, tooltip, contentPage, patchDetail, emailSignIn, midiKnobs
+        themeMode, tooltip, contentPage, patchDetail, emailSignIn, midiController, midiDrumController
     };
 }
 
@@ -111,7 +112,8 @@ export function rewriteScriptReferences(html, assets) {
     if (assets.contentPage) output = output.replaceAll('src="/js/ui/content-page.js"', `src="${assets.contentPage}"`);
     if (assets.emailSignIn) output = output.replaceAll('src="/js/patches/email-sign-in.js"', `src="${assets.emailSignIn}"`);
     if (assets.patchDetail) output = output.replaceAll('src="/js/patches/patch-detail.js"', `src="${assets.patchDetail}"`);
-    if (assets.midiKnobs) output = output.replaceAll("'./js/midi/midi-tool-knobs.js'", `'${assets.midiKnobs}'`);
+    if (assets.midiController) output = output.replaceAll('src="/js/midi/midi-controller-page.js"', `src="${assets.midiController}"`);
+    if (assets.midiDrumController) output = output.replaceAll('src="/js/midi/midi-drum-controller-page.js"', `src="${assets.midiDrumController}"`);
     return output;
 }
 

@@ -1,5 +1,19 @@
 import { readFile } from 'node:fs/promises';
 
+export const RACK_CSS_PARTIALS = [
+    'controls.css',
+    'layout.css',
+    'industrial-chrome.css',
+    'industrial-hardware.css'
+];
+
+export async function readRackCss() {
+    const parts = await Promise.all(
+        RACK_CSS_PARTIALS.map(file => readFile(new URL(`../../src/styles/rack/${file}`, import.meta.url), 'utf8'))
+    );
+    return parts.map(part => part.trimEnd()).join('\n\n') + '\n';
+}
+
 export function introductionImageSource({ variants, darkVariants }) {
     const path = variant => `/patch-previews/introduction/${variant.file}`;
     const fallback = variants.find(variant => variant.width === 1280);
@@ -30,7 +44,7 @@ export function rackShell(options) {
     }
     shell ||= Promise.all([
         readFile(new URL('../../src/index.html', import.meta.url), 'utf8'),
-        readFile(new URL('../../src/styles/rack.css', import.meta.url), 'utf8'),
+        readRackCss(),
         readFile(new URL('../../src/patch-previews/introduction/manifest.json', import.meta.url), 'utf8')
     ]).then(([html, rackCss, manifest]) => {
         const { attributes } = introductionImageSource(JSON.parse(manifest));

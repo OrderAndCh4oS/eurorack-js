@@ -1,0 +1,267 @@
+/* Shared hardware controls use the Industrial panel palette. */
+body.theme-industrial.theme-light {
+    --hw-face-top: #fbf8ec;
+    --hw-face-bottom: #c9c3b3;
+    --hw-face-hover: #fffdf4;
+    --hw-edge: #0b0b09;
+    --hw-ink: #0b0b09;
+    --hw-muted: #5f5b50;
+    --hw-accent: var(--factory-orange, #ff4a0a);
+    --hw-active-ink: #10110e;
+    --hw-highlight: rgba(255, 255, 255, 0.88);
+    --hw-shadow: rgba(11, 11, 9, 0.42);
+    --hw-well: #aaa393;
+    --hw-track: #201f1a;
+    --hw-radius: 0px;
+    --hw-display-bg: #151813;
+    --hw-display-ink: #bcff9e;
+    --hw-display-muted: #82a979;
+}
+
+body.theme-industrial.theme-dark {
+    --hw-face-top: #3a3c35;
+    --hw-face-bottom: #171813;
+    --hw-face-hover: #474a40;
+    --hw-edge: #b7b3a8;
+    --hw-ink: #f0eee2;
+    --hw-muted: #aaa69b;
+    --hw-accent: var(--factory-orange, #ff4a0a);
+    --hw-active-ink: #10110e;
+    --hw-highlight: rgba(255, 255, 255, 0.14);
+    --hw-shadow: rgba(0, 0, 0, 0.82);
+    --hw-well: #090a08;
+    --hw-track: #050605;
+    --hw-radius: 0px;
+    --hw-display-bg: #070a07;
+    --hw-display-ink: #b8ff9b;
+    --hw-display-muted: #78a46e;
+}
+
+body .module .hardware-button {
+    appearance: none;
+    border: 1px solid var(--hw-edge);
+    border-radius: var(--hw-radius);
+    background: linear-gradient(to bottom, var(--hw-face-top), var(--hw-face-bottom));
+    color: var(--hw-ink);
+    box-shadow:
+        0 2px 0 var(--hw-shadow),
+        0 3px 5px color-mix(in srgb, var(--hw-shadow) 55%, transparent),
+        inset 0 1px 0 var(--hw-highlight),
+        inset 0 -1px 0 color-mix(in srgb, var(--hw-edge) 35%, transparent);
+    font-family: inherit;
+    font-weight: 800;
+    cursor: pointer;
+    transform: none;
+    transition:
+        background 70ms ease,
+        border-color 70ms ease,
+        box-shadow 70ms ease,
+        color 70ms ease;
+}
+
+body .module .hardware-button:hover {
+    background: linear-gradient(to bottom, var(--hw-face-hover), var(--hw-face-bottom));
+}
+
+.module-type-comp .socket-split { gap: 2px; justify-content: space-evenly; }
+.module-type-comp .socket-grid { gap: 3px 1px; }
+
+.module-type-anvil { --knob-columns: 4; }
+:is(.module-type-clap, .module-type-strip, .module-type-bd9, .module-type-snare-pro) { --knob-columns: 2; }
+.module-type-warm { --knob-columns: 3; }
+:is(.module-type-bd9, .module-type-snare-pro, .module-type-anvil,
+    .module-type-warm, .module-type-clap, .module-type-strip) .jack-row:has(.knob) {
+    display: grid;
+    grid-template-columns: repeat(var(--knob-columns), minmax(0, 1fr));
+    width: 100%;
+    row-gap: 6px;
+}
+:is(.module-type-bd9, .module-type-snare-pro) .knob-sm {
+    width: 28px;
+    height: 28px;
+}
+.module-type-anvil .knob-sm { width: var(--knob-sm); height: var(--knob-sm); }
+:is(.module-type-bd9, .module-type-clap) .jack-row:has(.knob) > :last-child,
+.module-type-snare-pro .socket-grid > :last-child {
+    grid-column: 1 / -1;
+    justify-self: center;
+}
+:is(.module-type-bd9, .module-type-snare-pro, .module-type-clap) .socket-split {
+    justify-content: center;
+}
+.socket-split.socket-rows {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+.socket-rows .socket-grid,
+:is(.module-type-bd9, .module-type-snare-pro, .module-type-clap) .socket-grid { column-gap: 6px; }
+
+body .module .hardware-button:focus-visible,
+body .module .hardware-select:focus-visible,
+body .module input[type="range"]:focus-visible {
+    outline: 2px solid var(--hw-accent);
+    outline-offset: 2px;
+}
+
+body .module .hardware-button:active,
+body .module .hardware-button.active {
+    border-color: color-mix(in srgb, var(--hw-accent) 76%, var(--hw-edge));
+    background: linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--hw-accent) 84%, #fff 8%),
+        color-mix(in srgb, var(--hw-accent) 72%, #000 18%)
+    );
+    color: var(--hw-active-ink);
+    box-shadow:
+        0 0 0 var(--hw-shadow),
+        inset 0 2px 4px color-mix(in srgb, var(--hw-shadow) 66%, transparent),
+        0 0 7px color-mix(in srgb, var(--hw-accent) 46%, transparent);
+    transform: none;
+}
+
+body .module .hardware-button:disabled {
+    cursor: not-allowed;
+    filter: saturate(0.35);
+    opacity: 0.48;
+}
+
+body .module .hardware-select {
+    appearance: none;
+    min-height: 22px;
+    border: 1px solid var(--hw-edge);
+    border-radius: var(--hw-radius);
+    padding: 2px 15px 2px 5px;
+    background:
+        linear-gradient(45deg, transparent 50%, var(--hw-ink) 50%) calc(100% - 8px) 9px / 4px 4px no-repeat,
+        linear-gradient(135deg, var(--hw-ink) 50%, transparent 50%) calc(100% - 4px) 9px / 4px 4px no-repeat,
+        linear-gradient(to bottom, var(--hw-face-top), var(--hw-face-bottom));
+    color: var(--hw-ink);
+    box-shadow:
+        0 2px 0 var(--hw-shadow),
+        inset 0 1px 0 var(--hw-highlight);
+    font: inherit;
+    font-size: 9px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+/* Flat controls match the printed Industrial panels. */
+body.skin-factory .module .hardware-button {
+    border-color: var(--factory-ink);
+    border-radius: 0;
+    background: var(--factory-paper);
+    color: var(--factory-ink);
+    box-shadow: none;
+    font-weight: 900;
+    transform: none;
+}
+
+body.skin-factory .module .hardware-button:hover {
+    background: color-mix(in srgb, var(--factory-paper) 76%, var(--factory-orange));
+}
+
+body.skin-factory .module .hardware-button:active,
+body.skin-factory .module .hardware-button.active {
+    border-color: var(--factory-ink);
+    background: var(--factory-orange);
+    color: var(--factory-action-ink, var(--factory-ink));
+    box-shadow: none;
+    transform: none;
+}
+
+body.skin-factory .module .hardware-select {
+    border-color: var(--factory-ink);
+    border-radius: 0;
+    background:
+        linear-gradient(45deg, transparent 50%, var(--factory-ink) 50%) calc(100% - 8px) 9px / 4px 4px no-repeat,
+        linear-gradient(135deg, var(--factory-ink) 50%, transparent 50%) calc(100% - 4px) 9px / 4px 4px no-repeat,
+        linear-gradient(var(--factory-paper), var(--factory-paper));
+    color: var(--factory-ink);
+    box-shadow: none;
+    font-weight: 900;
+}
+
+body.skin-factory .module .prob-seq-step.selected {
+    border-color: var(--factory-orange);
+    box-shadow: inset 0 0 0 1px var(--factory-orange);
+}
+
+body.skin-factory .module .prob-seq-step.playing {
+    background: color-mix(in srgb, var(--factory-paper) 70%, var(--factory-orange));
+}
+
+/* Recessed rail, metal cap and grip ribs for native range controls. */
+body .module input[type="range"] {
+    appearance: none;
+    width: 100%;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    cursor: ew-resize;
+}
+
+body .module input[type="range"]::-webkit-slider-runnable-track {
+    height: 7px;
+    border: 1px solid var(--hw-edge);
+    border-radius: var(--hw-radius);
+    background: linear-gradient(to bottom, var(--hw-track), var(--hw-well));
+    box-shadow: inset 0 2px 3px var(--hw-shadow), 0 1px 0 var(--hw-highlight);
+}
+
+body .module input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 19px;
+    margin-top: -7px;
+    border: 1px solid var(--hw-edge);
+    border-radius: var(--hw-radius);
+    background:
+        repeating-linear-gradient(90deg, transparent 0 3px, color-mix(in srgb, var(--hw-edge) 28%, transparent) 3px 4px),
+        linear-gradient(to right, var(--hw-face-bottom), var(--hw-face-top), var(--hw-face-bottom));
+    box-shadow: 0 2px 3px var(--hw-shadow), inset 0 1px 0 var(--hw-highlight);
+}
+
+body .module input[type="range"]::-moz-range-track {
+    height: 7px;
+    border: 1px solid var(--hw-edge);
+    border-radius: var(--hw-radius);
+    background: linear-gradient(to bottom, var(--hw-track), var(--hw-well));
+    box-shadow: inset 0 2px 3px var(--hw-shadow), 0 1px 0 var(--hw-highlight);
+}
+
+body .module input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 19px;
+    border: 1px solid var(--hw-edge);
+    border-radius: var(--hw-radius);
+    background: linear-gradient(to right, var(--hw-face-bottom), var(--hw-face-top), var(--hw-face-bottom));
+    box-shadow: 0 2px 3px var(--hw-shadow), inset 0 1px 0 var(--hw-highlight);
+}
+
+@media (max-width: 1500px) {
+    #toolbar {
+        padding-inline: 4px;
+        gap: 4px;
+    }
+
+    #toolbar .toolbar-divider {
+        display: none;
+    }
+
+    #toolbar .toolbar-spacer {
+        display: none;
+    }
+
+    #toolbar button {
+        padding-inline: 6px;
+        font-size: 9px;
+    }
+
+    #toolbar input[type="text"] {
+        padding-inline: 6px;
+        font-size: 10px;
+        width: 84px;
+    }
+}

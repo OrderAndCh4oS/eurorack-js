@@ -1,6 +1,8 @@
 /** Wrap a normalized oscillator phase into the half-open range [0, 1). */
 export function wrapPhase(phase) {
-    return phase - Math.floor(phase);
+    if (!Number.isFinite(phase)) return 0;
+    const wrapped = phase - Math.floor(phase);
+    return wrapped >= 1 ? 0 : wrapped;
 }
 
 /**

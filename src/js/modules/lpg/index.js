@@ -41,6 +41,10 @@ function finite(value, fallback = 0) {
     return Number.isFinite(value) ? value : fallback;
 }
 
+function quiet(value) {
+    return Math.abs(value) < 1e-24 ? 0 : value;
+}
+
 function clampFinite(value, lo = 0, hi = 1, fallback = 0) {
     return clamp(finite(value, fallback), lo, hi);
 }
@@ -79,7 +83,7 @@ function cutoffFromOpen(open, tone) {
     return minHz * Math.pow(maxHz / minHz, position);
 }
 
-function renderModeBank({ moduleId, dsp, onParamChange }) {
+function renderModeBank({ moduleId, dsp, toolkit, onParamChange }) {
     const container = document.createElement('div');
     const label = document.createElement('div');
     const bank = document.createElement('div');
@@ -91,6 +95,13 @@ function renderModeBank({ moduleId, dsp, onParamChange }) {
     bank.dataset.module = moduleId;
     bank.dataset.param = 'mode';
 
+    const syncMode = rawValue => {
+        const activeMode = modeFromParam(rawValue);
+        bank.querySelectorAll('.octave-btn').forEach(btn => {
+            btn.classList.toggle('active', Number(btn.dataset.value) === activeMode);
+        });
+    };
+
     const currentMode = modeFromParam(dsp?.params?.mode ?? 1);
 
     MODE_LABELS.forEach(({ value, label: modeLabel }) => {
@@ -100,14 +111,14 @@ function renderModeBank({ moduleId, dsp, onParamChange }) {
         button.textContent = modeLabel;
 
         button.addEventListener('click', () => {
-            bank.querySelectorAll('.octave-btn').forEach(btn => btn.classList.remove('active'));
-            button.classList.add('active');
-            if (dsp?.params) dsp.params.mode = value;
+            syncMode(value);
             onParamChange?.('mode', value);
         });
 
         bank.appendChild(button);
     });
+
+    toolkit?.registerParamControl?.('mode', bank, syncMode);
 
     container.appendChild(label);
     container.appendChild(bank);
@@ -185,10 +196,10 @@ export default {
             const v1 = (ic1eq + g * (input - ic2eq)) * a1;
             const v2 = ic2eq + g * v1;
 
-            ic1eq = 2 * v1 - ic1eq;
-            ic2eq = 2 * v2 - ic2eq;
+            ic1eq = quiet(2 * v1 - ic1eq);
+            ic2eq = quiet(2 * v2 - ic2eq);
 
-            return v2 * (1 + resonanceAmount * 0.08);
+            return quiet(v2 * (1 + resonanceAmount * 0.08));
         }
 
         return {
@@ -237,12 +248,12 @@ export default {
                     const followMs = openTarget > vactrol ? attackMs : decayMs;
                     const followCoeff = smoothingCoeff(sampleRate, followMs);
 
-                    vactrol += followCoeff * (openTarget - vactrol);
+                    vactrol = quiet(vactrol + followCoeff * (openTarget - vactrol));
 
                     const strikeDecayMs = 45 + Math.pow(1 - dampState, 2) * 850;
                     const memoryDecayMs = 1200 + (1 - dampState) * 1800;
-                    strikeEnvelope *= decayCoeff(sampleRate, strikeDecayMs);
-                    memory *= decayCoeff(sampleRate, memoryDecayMs);
+                    strikeEnvelope = quiet(strikeEnvelope * decayCoeff(sampleRate, strikeDecayMs));
+                    memory = quiet(memory * decayCoeff(sampleRate, memoryDecayMs));
 
                     const gain = Math.pow(clamp(vactrol, 0, 1), 1.35);
                     const cutoffOpen = Math.pow(clamp(vactrol, 0, 1), 0.82);
@@ -321,7 +332,7 @@ export default {
         });
         container.appendChild(knobRowB);
 
-        container.appendChild(renderModeBank({ moduleId, dsp, onParamChange }));
+        container.appendChild(renderModeBank({ moduleId, dsp, toolkit, onParamChange }));
         container.appendChild(toolkit.createSpacer());
 
         container.appendChild(toolkit.createSection('Out'));

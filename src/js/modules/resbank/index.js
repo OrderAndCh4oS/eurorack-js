@@ -5,13 +5,18 @@ const MAX_VOICES = 4;
 const MAX_MODES = 60;
 const TRIGGER_THRESHOLD = 1;
 const MIN_FREQUENCY = 20;
+const VOICE_COUNTS = [1, 2, 4];
 
 function finite(value, fallback = 0) {
     return Number.isFinite(value) ? value : fallback;
 }
 
+function quiet(value) {
+    return Math.abs(value) < 1e-24 ? 0 : value;
+}
+
 function voiceCount(param) {
-    return [1, 2, 4][Math.round(clamp(finite(param), 0, 2))];
+    return VOICE_COUNTS[Math.round(clamp(finite(param), 0, 2))];
 }
 
 function modeCount(polyphony) {
@@ -36,7 +41,16 @@ function createVoice(sampleRate) {
         writes: new Int32Array(4),
         losses: new Float64Array(4),
         dispersions: new Float64Array(4),
-        lastEnergy: 0
+        stringRatios: new Float64Array(4),
+        outOdd: 0,
+        outEven: 0,
+        lastEnergy: 0,
+        coeffFrequency: NaN,
+        coeffStructure: NaN,
+        coeffBrightness: NaN,
+        coeffDamping: NaN,
+        coeffPosition: NaN,
+        coeffResolution: 0
     };
 }
 
@@ -54,7 +68,15 @@ function clearVoice(voice) {
     voice.writes.fill(0);
     voice.losses.fill(0);
     voice.dispersions.fill(0);
+    voice.outOdd = 0;
+    voice.outEven = 0;
     voice.lastEnergy = 0;
+    voice.coeffFrequency = NaN;
+    voice.coeffStructure = NaN;
+    voice.coeffBrightness = NaN;
+    voice.coeffDamping = NaN;
+    voice.coeffPosition = NaN;
+    voice.coeffResolution = 0;
 }
 
 function readDelay(buffer, writeIndex, delaySamples) {
@@ -64,6 +86,27 @@ function readDelay(buffer, writeIndex, delaySamples) {
     const next = (index + 1) % buffer.length;
     const fraction = position - Math.floor(position);
     return buffer[index] + (buffer[next] - buffer[index]) * fraction;
+}
+
+function ensureModalCoefficients(voice, sampleRate, frequency, structure, brightness, damping, position, resolution) {
+    if (
+        voice.coeffResolution === resolution &&
+        voice.coeffFrequency === frequency &&
+        voice.coeffStructure === structure &&
+        voice.coeffBrightness === brightness &&
+        voice.coeffDamping === damping &&
+        voice.coeffPosition === position
+    ) {
+        return voice.modalCount;
+    }
+    voice.coeffFrequency = frequency;
+    voice.coeffStructure = structure;
+    voice.coeffBrightness = brightness;
+    voice.coeffDamping = damping;
+    voice.coeffPosition = position;
+    voice.coeffResolution = resolution;
+    voice.modalCount = modalCoefficients(voice, sampleRate, frequency, structure, brightness, damping, position, resolution);
+    return voice.modalCount;
 }
 
 function modalCoefficients(voice, sampleRate, frequency, structure, brightness, damping, position, resolution) {
@@ -91,62 +134,71 @@ function modalCoefficients(voice, sampleRate, frequency, structure, brightness, 
     return count;
 }
 
-function processModal(voice, input, strike, listening) {
+function processModal(voice, input, strike, listening, energyDecay) {
     let odd = 0;
     let even = 0;
     const difference = input - voice.twoSamplesAgo;
     voice.twoSamplesAgo = voice.previousInput;
     voice.previousInput = input;
     for (let mode = 0; mode < voice.modalCount; mode++) {
-        const y = voice.modalA1[mode] * voice.modalY1[mode] +
+        const y = quiet(finite(
+            voice.modalA1[mode] * voice.modalY1[mode] +
             voice.modalA2[mode] * voice.modalY2[mode] + difference * voice.modalDrive[mode] +
-            (strike ? voice.modalStrike[mode] : 0);
+            (strike ? voice.modalStrike[mode] : 0)
+        ));
         voice.modalY2[mode] = voice.modalY1[mode];
-        voice.modalY1[mode] = finite(y);
+        voice.modalY1[mode] = y;
         if (mode % 2 === 0) odd += y;
         else even += y;
     }
-    voice.lastEnergy = voice.lastEnergy * 0.999 + (odd * odd + even * even) * 0.001;
+    voice.lastEnergy = quiet(voice.lastEnergy * energyDecay + (odd * odd + even * even) * (1 - energyDecay));
     if (!listening && voice.lastEnergy < 1e-10) voice.active = false;
-    return [odd, even];
+    voice.outOdd = odd;
+    voice.outEven = even;
 }
 
-function processStrings(voice, input, sampleRate, structure, brightness, damping, position, sympathetic) {
+function processStrings(voice, input, sampleRate, structure, brightness, damping, position, sympathetic, energyDecay) {
     const strings = sympathetic ? 4 : 1;
+    const invSqrtStrings = sympathetic ? 0.5 : 1;
+    const ratios = voice.stringRatios;
+    ratios[0] = 1;
+    if (sympathetic) {
+        ratios[1] = 1.5 + structure * 0.5;
+        ratios[2] = 2 + structure;
+        ratios[3] = 3 + structure * 2;
+    }
     let left = 0;
     let right = 0;
     for (let index = 0; index < strings; index++) {
-        const ratios = sympathetic
-            ? [1, 1.5 + structure * 0.5, 2 + structure, 3 + structure * 2]
-            : [1];
         const frequency = clamp(voice.frequency * ratios[index], MIN_FREQUENCY, sampleRate * 0.4);
-        const delay = clamp(sampleRate / frequency, 2, voice.delays[index].length - 2);
         const buffer = voice.delays[index];
+        const delay = clamp(sampleRate / frequency, 2, buffer.length - 2);
         const writeIndex = voice.writes[index];
         let delayed = readDelay(buffer, writeIndex, delay);
 
         if (!sympathetic) {
             const dispersion = (structure - 0.5) * 0.75;
-            const allpass = -dispersion * delayed + voice.dispersions[index];
-            voice.dispersions[index] = delayed + dispersion * allpass;
+            const allpass = quiet(-dispersion * delayed + voice.dispersions[index]);
+            voice.dispersions[index] = quiet(delayed + dispersion * allpass);
             delayed = allpass;
         }
 
         const lossCutoff = 0.03 + brightness * 0.45;
-        voice.losses[index] += (delayed - voice.losses[index]) * lossCutoff;
+        voice.losses[index] = quiet(voice.losses[index] + (delayed - voice.losses[index]) * lossCutoff);
         const feedback = 0.86 + clamp(damping) * 0.135;
         const coupled = sympathetic && index > 0 ? left * (0.01 + position * 0.025) : 0;
         const excitation = index === 0 ? input : input * 0.15;
-        buffer[writeIndex] = softLimitVoltage(excitation * 0.35 + voice.losses[index] * feedback + coupled, 5) / 5;
+        buffer[writeIndex] = quiet(softLimitVoltage(excitation * 0.35 + voice.losses[index] * feedback + coupled, 5) / 5);
         voice.writes[index] = (writeIndex + 1) % buffer.length;
 
         const pickupOffset = clamp(delay * (0.15 + position * 0.7), 1, buffer.length - 2);
         const pickup = readDelay(buffer, voice.writes[index], pickupOffset);
-        left += delayed / Math.sqrt(strings);
-        right += (delayed - pickup * 0.7) / Math.sqrt(strings);
+        left += delayed * invSqrtStrings;
+        right += (delayed - pickup * 0.7) * invSqrtStrings;
     }
-    voice.lastEnergy = voice.lastEnergy * 0.999 + (left * left + right * right) * 0.001;
-    return [left, right];
+    voice.lastEnergy = quiet(voice.lastEnergy * energyDecay + (left * left + right * right) * (1 - energyDecay));
+    voice.outOdd = left;
+    voice.outEven = right;
 }
 
 export default {
@@ -214,6 +266,7 @@ export default {
         let lastAudio = 0;
         let externalBias = 0;
         const biasRate = 1 - Math.exp(-2 * Math.PI * 7 / sampleRate);
+        const energyDecay = Math.exp(-1 / (sampleRate * (1 / (44100 * -Math.log(0.999)))));
         let noiseState = 0x13579bdf;
         const excitationDuration = Math.max(1, Math.round(sampleRate * 0.004));
         let excitationSamples = 0;
@@ -232,6 +285,7 @@ export default {
             voice.active = true;
             voice.frequency = frequency;
             voice.lastEnergy = Math.max(voice.lastEnergy, 1e-5);
+            voice.coeffResolution = 0;
             voice.modalCount = 0;
             excitationVoice = activeVoice;
             excitationSamples = model !== 0 && !audioConnected ? excitationDuration : 0;
@@ -296,7 +350,7 @@ export default {
                     for (let voiceIndex = 0; voiceIndex < polyphony; voiceIndex++) {
                         const voice = voices[voiceIndex];
                         if (!voice.active) continue;
-                        voice.modalCount = modalCoefficients(
+                        ensureModalCoefficients(
                             voice, sampleRate, voice.frequency, structure, brightness, damping, position, resolution
                         );
                     }
@@ -318,7 +372,7 @@ export default {
                         allocate(frequency, polyphony, model);
                         if (model === 0) {
                             const voice = voices[activeVoice];
-                            voice.modalCount = modalCoefficients(
+                            ensureModalCoefficients(
                                 voice, sampleRate, voice.frequency, structure, brightness, damping, position, resolution
                             );
                         }
@@ -330,7 +384,7 @@ export default {
 
                     // The modal drive already differentiates its input. Reject steady external
                     // bias before exciting a string so the delay cannot recirculate it.
-                    externalBias += biasRate * (input - externalBias);
+                    externalBias = quiet(externalBias + biasRate * (input - externalBias));
                     let excitation = model === 0 ? input : input - externalBias;
                     if (excitationSamples > 0) {
                         if (model !== 0 && !audioConnected) {
@@ -339,24 +393,24 @@ export default {
                         excitationSamples--;
                     }
 
+                    const invSqrtPoly = 1 / Math.sqrt(polyphony);
                     let oddSample = 0;
                     let evenSample = 0;
                     for (let voiceIndex = 0; voiceIndex < polyphony; voiceIndex++) {
                         const voice = voices[voiceIndex];
                         if (!voice.active) continue;
                         const voiceInput = voiceIndex === excitationVoice ? excitation : 0;
-                        let parts;
                         if (model === 0) {
                             const selected = voiceIndex === excitationVoice;
-                            parts = processModal(voice, voiceInput,
-                                selected && !audioConnected && strumNow, selected && audioConnected);
+                            processModal(voice, voiceInput,
+                                selected && !audioConnected && strumNow, selected && audioConnected, energyDecay);
                         } else {
-                            parts = processStrings(
-                                voice, voiceInput, sampleRate, structure, brightness, damping, position, model === 1
+                            processStrings(
+                                voice, voiceInput, sampleRate, structure, brightness, damping, position, model === 1, energyDecay
                             );
                         }
-                        oddSample += parts[0] / Math.sqrt(polyphony);
-                        evenSample += parts[1] / Math.sqrt(polyphony);
+                        oddSample += voice.outOdd * invSqrtPoly;
+                        evenSample += voice.outEven * invSqrtPoly;
                     }
 
                     odd[i] = softLimitVoltage(oddSample * 4, 5);

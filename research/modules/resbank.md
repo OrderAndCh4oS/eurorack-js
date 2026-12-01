@@ -175,3 +175,20 @@ Chromium measured 180 CSS px at 10 HP. Both Factory and plain skins kept all 27 
 The v6 Chromium panel capture measured knob-body edges 6.56 px apart and jack bodies 2 px apart. The Factory skin adds a 1 px outer rim to knobs and output jacks. Keep all five knob/attenuverter pairs. Try a vertical output bank beside the six modulation jacks and two excitation inputs, with space between the two model-selection banks. Compare circular edge distances, including diagonal neighbors, in the Industrial light and dark themes. Check surrounding controls and captions, detect clipped or blocked targets, and retain the existing port and parameter IDs. [Panel styles](../../src/index.html)
 
 Both Industrial captures retained 27 targets at 10 HP. The closest painted knob edges measured 8.5 px apart, and the closest jack edges measured 9 px apart. Both colors passed the panel-boundary, collision and target-center checks.
+
+
+## 2026-12-01 Zero-allocation voice processing, modal coefficient caching, and denormal/sample-rate hygiene
+
+### Plan and results
+
+Baseline reference is `3385884` on Apple M2 Max (Node v26.13.0, 48 kHz, 128 frames). `processModal()` returned a fresh `[odd, even]` array per active voice per sample, `processStrings()` allocated a fresh `ratios` array inside the 4-string inner loop plus `[left, right]` per sample, `voiceCount()` allocated `[1, 2, 4]` per block, `modalCoefficients()` recomputed up to 60 `Math.exp`/`Math.cos`/`Math.sin` partials every block for steady voices, `lastEnergy` used an unscaled `0.999` per-sample decay, and modal/string state variables lacked denormal flushing.
+
+Changes:
+- Stored `(outOdd, outEven)` and `stringRatios` (`Float64Array(4)`) directly on each preallocated voice object and hoisted `VOICE_COUNTS`.
+- Cached `modalCoefficients()` per voice across `(frequency, structure, brightness, damping, position, resolution)`.
+- Scaled `energyDecay` to `sampleRate` (matching `0.999` at 44.1 kHz) and flushed sub-`1e-24` recursive modal, dispersion, loss, and bias states to exact `0`.
+
+Measured over 2,000 warmed 128-frame blocks at 48 kHz:
+- Poly-4 modal (`model = 0`, `polyphony = 2`): **34.7 → 31.6 µs/block (1.10× faster)**, `maxDiff = 0.000e+0`
+- Mono 60-mode (`model = 0`, `polyphony = 0`): **42.2 → 41.6 µs/block**, `maxDiff = 0.000e+0`
+- Eliminated ~882k–1.9M heap array allocations/sec in active polyphonic/sympathetic modes; all 31 tests in `tests/dsp/resbank.test.js`, subnormal checks in `tests/audio/dsp-audit-fixes.test.js`, and the strict `audit:dsp` matrix pass.

@@ -143,9 +143,12 @@ export default {
 
         const interval = snapshotInterval(sampleRate);
 
-        // Buffers
+        // Buffers (pool of MAX_HISTORY + 1 avoids per-snapshot Float32Array allocations
+        // while keeping every new snapshot a distinct object identity for telemetry)
         const inputBuffer = new Float32Array(FFT_SIZE);
-        const fftOutput = new Float32Array(NUM_BINS);
+        const HISTORY_POOL_SIZE = MAX_HISTORY + 1;
+        const historyPool = Array.from({ length: HISTORY_POOL_SIZE }, () => new Float32Array(NUM_BINS));
+        let poolIndex = 0;
         const analyzer = createRealFft({ size: FFT_SIZE });
 
         // History: array of magnitude arrays
@@ -154,8 +157,10 @@ export default {
         let writeIndex = 0;
 
         function performFFT() {
-            analyzer.analyzeCircular(inputBuffer, writeIndex, fftOutput);
-            return new Float32Array(fftOutput);
+            const slot = historyPool[poolIndex];
+            poolIndex = (poolIndex + 1) % HISTORY_POOL_SIZE;
+            analyzer.analyzeCircular(inputBuffer, writeIndex, slot);
+            return slot;
         }
 
         const ownAudio = new Float32Array(bufferSize);
@@ -248,7 +253,8 @@ export default {
 
             reset() {
                 inputBuffer.fill(0);
-                fftOutput.fill(0);
+                for (let i = 0; i < HISTORY_POOL_SIZE; i++) historyPool[i].fill(0);
+                poolIndex = 0;
                 history.length = 0;
                 samplesUntilSnapshot = Math.min(2048, interval);
                 writeIndex = 0;
@@ -366,10 +372,6 @@ export default {
             param: 'freeze',
             value: 0,
             onChange: (value) => {
-                const mod = getModule ? getModule() : null;
-                if (mod && mod.instance) {
-                    mod.instance.params.freeze = value;
-                }
                 onParamChange('freeze', value);
             }
         }));

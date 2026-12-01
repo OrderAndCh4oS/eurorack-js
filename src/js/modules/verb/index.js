@@ -31,6 +31,7 @@ const EARLY_TAPS_L = [0.011, 0.017, 0.023, 0.031, 0.041, 0.053];
 const EARLY_TAPS_R = [0.013, 0.019, 0.029, 0.037, 0.047, 0.059];
 // Gain per tap (decreasing with time)
 const EARLY_GAINS = [0.35, 0.30, 0.25, 0.20, 0.15, 0.10];
+const quiet = x => Math.abs(x) < 1e-24 ? 0 : x;
 
 export default {
     id: 'verb',
@@ -154,10 +155,10 @@ export default {
                     lowCoeff += smooth * (targetLowCoeff - lowCoeff);
                     preSamples += smooth * (targetPre - preSamples);
                     depth += smooth * (targetDepth - depth);
-                    dcL += lowCoeff * (inputL - dcL);
-                    dcR += lowCoeff * (inputR - dcR);
-                    preL[preIndex] = inputL - dcL;
-                    preR[preIndex] = inputR - dcR;
+                    dcL = quiet(dcL + lowCoeff * (inputL - dcL));
+                    dcR = quiet(dcR + lowCoeff * (inputR - dcR));
+                    preL[preIndex] = quiet(inputL - dcL);
+                    preR[preIndex] = quiet(inputR - dcR);
                     const sendL = readPreL(preIndex - preSamples);
                     const sendR = readPreR(preIndex - preSamples);
                     preIndex = (preIndex + 1) % preL.length;
@@ -195,10 +196,10 @@ export default {
                         const outputL = moving ? combL.read(combL.index + offsetL) : combL.buffer[combL.index];
 
                         // Apply damping (lowpass filter on feedback)
-                        combL.filterStore = (outputL * damp2) + (combL.filterStore * damp1);
+                        combL.filterStore = quiet((outputL * damp2) + (combL.filterStore * damp1));
 
                         // Write to buffer with feedback
-                        combL.buffer[combL.index] = inputScaled + (combL.filterStore * feedback);
+                        combL.buffer[combL.index] = quiet(inputScaled + (combL.filterStore * feedback));
                         combL.index = (combL.index + 1) % bufLenL;
                         wetL += outputL;
 
@@ -207,8 +208,8 @@ export default {
                         const bufLenR = combR.buffer.length;
                         const outputR = moving ? combR.read(combR.index + offsetR) : combR.buffer[combR.index];
 
-                        combR.filterStore = (outputR * damp2) + (combR.filterStore * damp1);
-                        combR.buffer[combR.index] = inputScaled + (combR.filterStore * feedback);
+                        combR.filterStore = quiet((outputR * damp2) + (combR.filterStore * damp1));
+                        combR.buffer[combR.index] = quiet(inputScaled + (combR.filterStore * feedback));
                         combR.index = (combR.index + 1) % bufLenR;
                         wetR += outputR;
                     }
@@ -219,16 +220,16 @@ export default {
                         const apL = allpassL[a];
                         const bufLenL = apL.buffer.length;
                         const bufOutL = apL.buffer[apL.index];
-                        apL.buffer[apL.index] = wetL + (bufOutL * 0.5);
-                        wetL = bufOutL - wetL;
+                        apL.buffer[apL.index] = quiet(wetL + (bufOutL * 0.5));
+                        wetL = quiet(bufOutL - wetL);
                         apL.index = (apL.index + 1) % bufLenL;
 
                         // Right allpass
                         const apR = allpassR[a];
                         const bufLenR = apR.buffer.length;
                         const bufOutR = apR.buffer[apR.index];
-                        apR.buffer[apR.index] = wetR + (bufOutR * 0.5);
-                        wetR = bufOutR - wetR;
+                        apR.buffer[apR.index] = quiet(wetR + (bufOutR * 0.5));
+                        wetR = quiet(bufOutR - wetR);
                         apR.index = (apR.index + 1) % bufLenR;
                     }
 

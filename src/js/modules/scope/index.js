@@ -364,10 +364,6 @@ export default {
             value: 0,
             onChange: () => {
                 currentMode = (currentMode + 1) % 3;
-                const mod = getModule ? getModule() : null;
-                if (mod && mod.instance) {
-                    mod.instance.params.mode = currentMode;
-                }
                 onParamChange('mode', currentMode);
                 const labels = ['SCOPE', 'X-Y', 'TUNE'];
                 currentModeLabel = labels[currentMode];

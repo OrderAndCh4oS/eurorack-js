@@ -283,11 +283,14 @@ export default {
             headModeInitialized = false;
         }
 
+        const crinkleDecay = Math.pow(0.995, 44100 / sampleRate);
+
         function updateCrinkle(crinkle) {
             const amount = clampFinite(crinkle);
 
             if (amount <= 0) {
-                crinkleNoise *= 0.995;
+                crinkleNoise *= crinkleDecay;
+                if (Math.abs(crinkleNoise) < 1e-24) crinkleNoise = 0;
                 dropout = 0;
                 return;
             }

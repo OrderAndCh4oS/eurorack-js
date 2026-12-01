@@ -13,6 +13,9 @@
  * - Smooth slew for value changes
  */
 
+const CC_DEFAULTS = [1, 7, 74, 71];
+const CC_PARAMS = ['cc1', 'cc2', 'cc3', 'cc4'];
+
 export default {
     id: 'midi-cc',
     name: 'MIDI-CC',
@@ -32,12 +35,11 @@ export default {
         const cv2 = new Float32Array(bufferSize);
         const cv3 = new Float32Array(bufferSize);
         const cv4 = new Float32Array(bufferSize);
+        const outputs = [cv1, cv2, cv3, cv4];
 
-        // Current smoothed values
-        let current1 = 0;
-        let current2 = 0;
-        let current3 = 0;
-        let current4 = 0;
+        // Current smoothed values and per-block target scratch
+        const currents = new Float64Array(4);
+        const targets = new Float64Array(4);
 
         // Slew coefficient (for smoothing)
         const slewCoeff = 1 - Math.exp(-1 / (0.005 * sampleRate)); // 5ms slew
@@ -65,26 +67,25 @@ export default {
                 const channel = Number.isFinite(this.params.channel)
                     ? Math.max(0, Math.min(15, Math.floor(this.params.channel)))
                     : 0;
-                const defaults = [1, 7, 74, 71];
-                const ccNums = ['cc1', 'cc2', 'cc3', 'cc4'].map((param, index) => (
-                    Number.isFinite(this.params[param])
-                        ? Math.max(0, Math.min(127, Math.floor(this.params[param])))
-                        : defaults[index]
-                ));
 
                 if (!midi) {
                     cv1.fill(0); cv2.fill(0); cv3.fill(0); cv4.fill(0);
                     return;
                 }
 
-                // Get target values from CC
-                const targets = ccNums.map(cc => {
-                    const raw = midi.getCCValue(channel, cc);
+                // Get target values from CC without per-block allocations
+                let active = 0;
+                for (let c = 0; c < 4; c++) {
+                    const paramVal = this.params[CC_PARAMS[c]];
+                    const ccNum = Number.isFinite(paramVal)
+                        ? Math.max(0, Math.min(127, Math.floor(paramVal)))
+                        : CC_DEFAULTS[c];
+                    const raw = midi.getCCValue(channel, ccNum);
                     const value = Number.isFinite(raw) ? Math.max(0, Math.min(127, raw)) : 0;
-                    return value / 127 * 10;
-                });
-                const currents = [current1, current2, current3, current4];
-                const outputs = [cv1, cv2, cv3, cv4];
+                    const target = value / 127 * 10;
+                    targets[c] = target;
+                    if (target > 0.1) active = 1;
+                }
 
                 // Fill buffers with slewed values
                 for (let i = 0; i < bufferSize; i++) {
@@ -94,18 +95,13 @@ export default {
                     }
                 }
 
-                // Store back
-                current1 = currents[0];
-                current2 = currents[1];
-                current3 = currents[2];
-                current4 = currents[3];
-
                 // LED shows activity (any CC above 0)
-                this.leds.active = targets.some(t => t > 0.1) ? 1 : 0;
+                this.leds.active = active;
             },
 
             reset() {
-                current1 = current2 = current3 = current4 = 0;
+                currents.fill(0);
+                targets.fill(0);
                 cv1.fill(0); cv2.fill(0); cv3.fill(0); cv4.fill(0);
                 this.leds.active = 0;
             }

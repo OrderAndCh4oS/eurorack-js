@@ -36,10 +36,13 @@ export default {
         const velocityOut = new Float32Array(bufferSize);
         const modOut = new Float32Array(bufferSize);
 
-        // Note state
+        // Note state (preallocated fixed stack avoids per-note object allocations)
+        const MAX_HELD_NOTES = 128;
         let currentNote = -1;      // -1 = no note held
         let currentVelocity = 0;
-        let heldNotes = [];        // Stack of held notes for note priority
+        const heldNoteNumbers = new Int16Array(MAX_HELD_NOTES);
+        const heldNoteVelocities = new Float64Array(MAX_HELD_NOTES);
+        let heldCount = 0;
 
         // Gate state for trigger generation
         let gateHigh = false;
@@ -115,20 +118,48 @@ export default {
                             const velocity = Number.isFinite(event.velocity)
                                 ? Math.max(0, Math.min(127, event.velocity))
                                 : 0;
-                            heldNotes.push({ note, velocity });
+                            if (heldCount < MAX_HELD_NOTES) {
+                                heldNoteNumbers[heldCount] = note;
+                                heldNoteVelocities[heldCount] = velocity;
+                                heldCount++;
+                            } else {
+                                for (let s = 1; s < MAX_HELD_NOTES; s++) {
+                                    heldNoteNumbers[s - 1] = heldNoteNumbers[s];
+                                    heldNoteVelocities[s - 1] = heldNoteVelocities[s];
+                                }
+                                heldNoteNumbers[MAX_HELD_NOTES - 1] = note;
+                                heldNoteVelocities[MAX_HELD_NOTES - 1] = velocity;
+                            }
                             const wasPlaying = currentNote >= 0;
                             currentNote = note;
                             currentVelocity = velocity;
                             if (!legato || !wasPlaying) retriggerSamples = retriggerLength;
                             gateHigh = true;
                         } else if (event.type === 'noteOff') {
-                            const index = heldNotes.findIndex(note => note.note === event.note);
-                            if (index >= 0) heldNotes.splice(index, 1);
+                            let index = -1;
+                            for (let s = 0; s < heldCount; s++) {
+                                if (heldNoteNumbers[s] === event.note) {
+                                    index = s;
+                                    break;
+                                }
+                            }
+                            if (index >= 0) {
+                                for (let s = index + 1; s < heldCount; s++) {
+                                    heldNoteNumbers[s - 1] = heldNoteNumbers[s];
+                                    heldNoteVelocities[s - 1] = heldNoteVelocities[s];
+                                }
+                                heldCount--;
+                            }
                             if (event.note === currentNote) {
-                                const previous = heldNotes[heldNotes.length - 1];
-                                currentNote = previous?.note ?? -1;
-                                currentVelocity = previous?.velocity ?? 0;
-                                gateHigh = Boolean(previous);
+                                if (heldCount > 0) {
+                                    currentNote = heldNoteNumbers[heldCount - 1];
+                                    currentVelocity = heldNoteVelocities[heldCount - 1];
+                                    gateHigh = true;
+                                } else {
+                                    currentNote = -1;
+                                    currentVelocity = 0;
+                                    gateHigh = false;
+                                }
                             }
                         }
                     }
@@ -156,7 +187,7 @@ export default {
             reset() {
                 currentNote = -1;
                 currentVelocity = 0;
-                heldNotes = [];
+                heldCount = 0;
                 gateHigh = false;
                 retriggerSamples = 0;
                 pitchOut.fill(0);

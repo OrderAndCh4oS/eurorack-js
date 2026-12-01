@@ -18,6 +18,14 @@ import { softLimitVoltage } from '../../utils/voltage.js';
 // Maximum delay time in seconds
 const MAX_DELAY_TIME = 1.0;
 
+function finite(value, fallback = 0) {
+    return Number.isFinite(value) ? value : fallback;
+}
+
+function quiet(value) {
+    return Math.abs(value) < 1e-24 ? 0 : value;
+}
+
 export default {
     id: 'dly',
     name: 'DLY',
@@ -67,7 +75,9 @@ export default {
             },
 
             process() {
-                const { time, feedback, mix } = this.params;
+                const time = finite(this.params.time, 0.5);
+                const feedback = finite(this.params.feedback, 0.3);
+                const mix = finite(this.params.mix, 0.5);
                 const audioIn = this.inputs.audio;
                 const timeCV = this.inputs.timeCV;
                 const feedbackCV = this.inputs.feedbackCV;
@@ -78,11 +88,11 @@ export default {
                 for (let i = 0; i < bufferSize; i++) {
                     // Calculate modulated parameters
                     // The hardware's 0-5V CV range spans the full knob range.
-                    const modulatedTime = Math.max(0, Math.min(1, time + (timeCV[i] / 5)));
+                    const modulatedTime = Math.max(0, Math.min(1, time + (finite(timeCV[i]) / 5)));
 
-                    const modulatedFeedback = Math.max(0, Math.min(0.99, feedback + (feedbackCV[i] / 5)));
+                    const modulatedFeedback = Math.max(0, Math.min(0.99, feedback + (finite(feedbackCV[i]) / 5)));
 
-                    const modulatedMix = Math.max(0, Math.min(1, mix + (mixCV[i] / 5)));
+                    const modulatedMix = Math.max(0, Math.min(1, mix + (finite(mixCV[i]) / 5)));
 
                     // Convert time to samples (minimum 1 sample delay)
                     const delaySamples = Math.max(1, modulatedTime * sampleRate * MAX_DELAY_TIME);
@@ -91,7 +101,7 @@ export default {
                     const delayedSample = readDelay(writeIndex - delaySamples);
 
                     // Input sample
-                    const inputSample = audioIn[i];
+                    const inputSample = finite(audioIn[i]);
 
                     // Output: mix dry input with wet delayed signal (unfiltered)
                     out[i] = softLimitVoltage(
@@ -100,13 +110,13 @@ export default {
                     );
 
                     // Apply lowpass to feedback path only (darkens repeats, not first echo)
-                    dampState = softLimitVoltage(dampState + dampCoeff * (delayedSample - dampState), 5);
+                    dampState = quiet(softLimitVoltage(dampState + dampCoeff * (delayedSample - dampState), 5));
 
                     // Write to delay buffer: input + damped feedback
-                    delayBuffer[writeIndex] = softLimitVoltage(
+                    delayBuffer[writeIndex] = quiet(softLimitVoltage(
                         inputSample + dampState * modulatedFeedback,
                         5
-                    );
+                    ));
 
                     // Advance write position
                     writeIndex = (writeIndex + 1) % delayBufferSize;

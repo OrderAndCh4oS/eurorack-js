@@ -15,6 +15,8 @@
  * - Pitch bend support (affects all voices)
  */
 
+const VOICE_LEDS = ['v1', 'v2', 'v3', 'v4'];
+
 export default {
     id: 'midi-4',
     name: 'MIDI-4',
@@ -39,6 +41,8 @@ export default {
         const gate2 = new Float32Array(bufferSize);
         const gate3 = new Float32Array(bufferSize);
         const gate4 = new Float32Array(bufferSize);
+        const pitchOuts = [pitch1, pitch2, pitch3, pitch4];
+        const gateOuts = [gate1, gate2, gate3, gate4];
 
         // Voice state
         const voices = [
@@ -158,10 +162,6 @@ export default {
                     : 0;
                 const bendSemitones = (pitchBend / 8192) * bendRange;
 
-                // Calculate CV outputs
-                const pitchOuts = [pitch1, pitch2, pitch3, pitch4];
-                const gateOuts = [gate1, gate2, gate3, gate4];
-
                 for (let i = 0; i < bufferSize; i++) {
                     while (eventIndex < events.length && events[eventIndex].sampleOffset <= i) {
                         const event = events[eventIndex++];
@@ -202,7 +202,7 @@ export default {
                         }
                     }
                 }
-                for (let v = 0; v < 4; v++) this.leds[`v${v + 1}`] = voices[v].note >= 0 ? 1 : 0;
+                for (let v = 0; v < 4; v++) this.leds[VOICE_LEDS[v]] = voices[v].note >= 0 ? 1 : 0;
             },
 
             reset() {

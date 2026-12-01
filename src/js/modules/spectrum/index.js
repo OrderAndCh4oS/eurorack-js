@@ -292,10 +292,6 @@ export default {
             param: 'scale',
             value: 0,
             onChange: (value) => {
-                const mod = getModule ? getModule() : null;
-                if (mod && mod.instance) {
-                    mod.instance.params.scale = value;
-                }
                 onParamChange('scale', value);
             }
         }));

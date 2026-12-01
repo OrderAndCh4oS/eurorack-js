@@ -28,6 +28,7 @@ const value = name => tag(`meta[name="${name}"], meta[property="${name}"]`)?.con
 
 let views;
 let fetch;
+let staticPages;
 beforeEach(() => {
     document.head.innerHTML = `<title>Rack title</title>
         <link rel="canonical" href="${origin}/patches/saved">
@@ -43,7 +44,15 @@ beforeEach(() => {
     document.body.className = '';
     fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
-    views = new ContentViews({ document, surface: document.getElementById('contentView') });
+    staticPages = {
+        cached: vi.fn(async () => null),
+        read: vi.fn(async path => {
+            const response = await fetch(path);
+            if (!response.ok) throw Object.assign(new Error('Unavailable'), { status: response.status });
+            return response.text();
+        })
+    };
+    views = new ContentViews({ document, surface: document.getElementById('contentView'), staticPages });
 });
 afterEach(() => {
     views.hide();
@@ -90,7 +99,7 @@ describe('content view metadata', () => {
         expect(value('og:locale')).toBeUndefined();
         await views.show(location('/docs'));
         expect(value('og:locale')).toBe('en_GB');
-        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(fetch).toHaveBeenCalledTimes(3);
 
         views.hide();
         await views.show(location('/docs'));
@@ -102,7 +111,7 @@ describe('content view metadata', () => {
         expect(value('og:title')).toBe('Docs');
         expect(document.head.querySelectorAll('link[rel="canonical"]')).toHaveLength(1);
         expect(document.head.querySelectorAll('meta[property="og:image"]')).toHaveLength(1);
-        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(fetch).toHaveBeenCalledTimes(4);
         expect(window.location.href).toBe(originalHref);
     });
 
@@ -110,7 +119,7 @@ describe('content view metadata', () => {
         const pending = deferred();
         fetch.mockImplementation(path => path === '/docs' ? pending.promise : Promise.resolve(response(page(path, 'Introduction'))));
         const older = views.show(location('/docs'));
-        const oldSignal = fetch.mock.calls[0][1].signal;
+        const oldSignal = views.request.signal;
         await views.show(location('/introduction'));
         expect(oldSignal.aborted).toBe(true);
         pending.resolve(response(page('/docs', 'Docs')));
@@ -118,6 +127,84 @@ describe('content view metadata', () => {
         expect(value('og:title')).toBe('Introduction');
         expect(tag('link[rel="canonical"]').href).toBe(`${origin}/introduction`);
         expect(document.title).toBe('Introduction · Eurorack');
+    });
+
+    it('paints a guide warmed elsewhere before revalidation and retains the DOM for identical HTML', async () => {
+        const path = '/docs/modules/vco', html = page(path, 'Oscillator'), fresh = deferred();
+        staticPages.cached.mockResolvedValue(html);
+        fetch.mockReturnValue(fresh.promise);
+        const showing = views.show(location(path));
+        await vi.waitFor(() => expect(views.surface.querySelector('h1')?.textContent).toBe('Oscillator'));
+        const main = views.surface.querySelector('main');
+        expect(tag('link[rel="canonical"]').href).toBe(origin + path);
+        expect(main.dataset.enhanced).toBe('true');
+        expect(staticPages.read).toHaveBeenCalledExactlyOnceWith(path);
+        fresh.resolve(response(html)); await showing;
+        expect(views.surface.querySelector('main')).toBe(main);
+    });
+
+    it('renders a previous guide synchronously, updates changed content, and preserves focus and scroll', async () => {
+        const path = '/docs/modules/vco', fresh = deferred();
+        const guide = name => page(path, name).replace('</main>',
+            '<div class="docs-code"><pre><code>vco</code></pre><button data-copy-code>Copy</button></div></main>');
+        fetch.mockResolvedValueOnce(response(guide('Original')));
+        await views.show(location(path)); views.hide();
+        fetch.mockReturnValue(fresh.promise);
+        const showing = views.show(location(path));
+        expect(views.surface.querySelector('h1').textContent).toBe('Original');
+        views.surface.querySelector('button').focus(); views.surface.scrollTop = 73;
+        fresh.resolve(response(guide('Revised'))); await showing;
+        expect(value('og:title')).toBe('Revised');
+        const button = views.surface.querySelector('button');
+        expect(document.activeElement).toBe(button); expect(views.surface.scrollTop).toBe(73);
+        const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+        const writeText = vi.fn(async () => {});
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+        try {
+            button.click(); await vi.waitFor(() => expect(button.textContent).toBe('Copied'));
+            expect(writeText).toHaveBeenCalledWith('vco');
+        } finally {
+            if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+            else delete navigator.clipboard;
+        }
+    });
+
+    it('keeps a warm guide after transient errors and removes a confirmed missing guide', async () => {
+        const path = '/docs/midi';
+        staticPages.cached.mockResolvedValue(page(path, 'MIDI'));
+        fetch.mockRejectedValueOnce(new TypeError('Offline'));
+        await views.show(location(path)); expect(views.surface.querySelector('h1').textContent).toBe('MIDI');
+        views.hide(); staticPages.cached.mockResolvedValue(null); fetch.mockResolvedValueOnce({ ok: false, status: 404 });
+        await views.show(location(path));
+        expect(views.surface.textContent).toContain('Could not load this page.');
+        expect(value('og:title')).toBeUndefined();
+        fetch.mockResolvedValueOnce(response(page(path, 'Restored MIDI')));
+        views.surface.querySelector('button').click();
+        await vi.waitFor(() => expect(value('og:title')).toBe('Restored MIDI'));
+    });
+
+    it('refreshes the visible guide when restored from history and ignores a late cache lookup', async () => {
+        const path = '/docs/webmcp', cached = deferred();
+        staticPages.cached.mockReturnValue(cached.promise);
+        fetch.mockResolvedValueOnce(response(page(path, 'Fresh')));
+        await views.show(location(path));
+        cached.resolve(page(path, 'Stale')); await Promise.resolve();
+        expect(value('og:title')).toBe('Fresh');
+        fetch.mockResolvedValueOnce(response(page(path, 'Updated')));
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+        await vi.waitFor(() => expect(value('og:title')).toBe('Updated'));
+        views.hide(); window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+        expect(staticPages.read).toHaveBeenCalledTimes(2);
+    });
+
+    it('discards a late browser-cache hit after a definitive 410', async () => {
+        const path = '/docs/midi', cached = deferred();
+        staticPages.cached.mockReturnValue(cached.promise); fetch.mockResolvedValueOnce({ ok: false, status: 410 });
+        await views.show(location(path + '/'));
+        expect(staticPages.read).toHaveBeenCalledExactlyOnceWith(path);
+        cached.resolve(page(path, 'Gone')); await Promise.resolve();
+        expect(views.surface.textContent).toContain('Could not load this page.');
+        expect(value('og:title')).toBeUndefined();
     });
 
     it('restores the rack on hide and ignores a request that completes after it', async () => {

@@ -1,4 +1,5 @@
 import { enhanceContentPage } from './content-page.js';
+import { getStaticPages } from '../patches/static-pages.js';
 
 const PAGE_METADATA = [
     'link[rel~="canonical"]', 'meta[name="description"]', 'meta[name="robots"]',
@@ -10,6 +11,15 @@ function readMetadata(root) {
     return [...root.querySelectorAll(PAGE_METADATA)].map(node => node.cloneNode(true));
 }
 
+function replacementFocus(previous, content, focused) {
+    if (!previous?.contains(focused)) return null;
+    const candidates = [...content.querySelectorAll(focused.localName)];
+    if (focused.id) return candidates.find(node => node.id === focused.id);
+    if (focused.hasAttribute('href')) return candidates.find(node =>
+        node.getAttribute('href') === focused.getAttribute('href') && node.textContent === focused.textContent);
+    return candidates[[...previous.querySelectorAll(focused.localName)].indexOf(focused)];
+}
+
 export function contentView(location) {
     if (/^\/docs(?:\/(?:modules\/)?[a-z0-9-]+)?\/?$/.test(location.pathname)) return 'docs';
     if (/^\/introduction\/?$/.test(location.pathname)) return 'introduction';
@@ -18,20 +28,27 @@ export function contentView(location) {
 
 // Fetch the build-rendered page, keeping the instrument and unsaved work alive.
 export class ContentViews {
-    constructor({ document, surface }) {
+    constructor({ document, surface, staticPages }) {
         this.document = document;
         this.window = document.defaultView;
         this.surface = surface;
+        this.staticPages = staticPages || getStaticPages(document);
         this.pages = new Map();
         this.title = null;
         this.rackMetadata = null;
         const home = document.getElementById('rackHomeMetadata')?.content;
         this.homeMetadata = home ? readMetadata(home) : this.window.location.pathname === '/' ? readMetadata(document.head) : [];
         this.homeTitle = home?.querySelector('title')?.textContent || (this.window.location.pathname === '/' ? document.title : '');
+        this.window.addEventListener('pageshow', event => {
+            if (event.persisted && this.location && contentView(this.location) === 'docs') {
+                void this.show(this.location, { restore: true });
+            }
+        });
     }
     hide() {
         this.request?.abort();
         this.request = null;
+        this.location = null;
         if (this.surface) this.surface.hidden = true;
         if (this.rackMetadata !== null) {
             this.replaceMetadata(this.rackMetadata);
@@ -56,52 +73,103 @@ export class ContentViews {
         if (this.rackMetadata === null) this.rackMetadata = readMetadata(this.document.head);
         this.replaceMetadata(metadata);
     }
-    async show(location) {
+    display(path, source, preservePosition) {
+        let page = this.pages.get(path);
+        if (page?.source !== source) {
+            const html = new this.window.DOMParser().parseFromString(source, 'text/html');
+            const content = html.querySelector('main[data-content-page]');
+            if (!content) throw new Error('Page unavailable');
+            page = { source, content, title: html.title || content.dataset.pageTitle, metadata: readMetadata(html.head) };
+            this.pages.set(path, page);
+        }
+        const previous = this.surface.querySelector('main[data-content-page]');
+        const same = this.rendered === page && previous;
+        if (preservePosition && same) return;
+        const scroll = this.surface.scrollTop;
+        if (!same && !(previous && this.rendered?.content.isEqualNode(page.content))) {
+            const content = this.document.importNode(page.content, true);
+            const focused = this.document.activeElement;
+            const replacement = preservePosition && replacementFocus(previous, content, focused);
+            this.surface.replaceChildren(content);
+            enhanceContentPage(content);
+            if (replacement) {
+                if (focused.hasAttribute('tabindex')) replacement.tabIndex = focused.tabIndex;
+                replacement.focus({ preventScroll: true });
+            }
+        }
+        this.rendered = page;
+        this.applyMetadata(page.metadata);
+        this.title = this.document.title = page.title;
+        this.surface.scrollTop = preservePosition ? scroll : 0;
+        if (!preservePosition) this.scrollToSection(this.location.hash, true);
+        this.surface.removeAttribute('aria-busy');
+    }
+    async show(location, { restore = false } = {}) {
         if (!this.surface) return;
         // Fetch the heading face alongside the page, without charging rack-only visits.
         void this.document.fonts?.load('700 1em "Space Grotesk"').catch(() => {});
         const url = new URL(location.href);
+        const docs = contentView(url) === 'docs';
+        if (docs) url.pathname = url.pathname.replace(/\/$/, '');
+        const samePath = this.location?.pathname === url.pathname;
+        this.location = url;
         this.surface.hidden = false;
-        if (this.path === url.pathname && this.surface.querySelector('[data-content-page]')) {
-            this.applyMetadata(this.pages.get(url.pathname).metadata);
-            this.document.title = this.title;
-            if (!url.hash) this.surface.scrollTop = 0;
-            this.scrollToSection(url.hash, true);
+        if (samePath && !restore) {
+            if (this.surface.querySelector('main[data-content-page]')) {
+                if (!url.hash) this.surface.scrollTop = 0;
+                this.scrollToSection(url.hash, true);
+            }
             return;
         }
         this.request?.abort();
         const request = new this.window.AbortController();
         this.request = request;
-        this.path = null;
-        this.title = `${contentView(url) === 'introduction' ? 'Introduction' : 'Docs'} · Eurorack`;
-        this.document.title = this.title;
-        this.surface.setAttribute('aria-busy', 'true');
-        const loading = this.document.createElement('p');
-        loading.className = 'content-status'; loading.textContent = 'Loading…';
-        this.surface.replaceChildren(loading);
+        const current = () => this.request === request && !request.signal.aborted;
+        let displayed = false;
+        let removed = false;
+        const display = source => {
+            this.display(url.pathname, source, displayed || restore);
+            displayed = true;
+        };
+        const previous = this.pages.get(url.pathname);
+        if (previous) display(previous.source);
+        else {
+            this.title = this.document.title = `${docs ? 'Docs' : 'Introduction'} · Eurorack`;
+            this.surface.setAttribute('aria-busy', 'true');
+            this.surface.replaceChildren();
+        }
+        const showLoading = () => {
+            if (!current() || displayed || removed) return;
+            const loading = this.document.createElement('p');
+            loading.className = 'content-status'; loading.textContent = 'Loading…';
+            this.surface.replaceChildren(loading);
+        };
+        // Only the foreground request may replace already visible content.
+        // A browser-cache hit can paint while its single fresh read is pending.
+        const cached = docs && !previous ? this.staticPages.cached(url.pathname).then(source => {
+            if (!current() || displayed || removed) return;
+            if (source) display(source); else showLoading();
+        }).catch(showLoading) : null;
         try {
-            let page = this.pages.get(url.pathname);
-            if (!page) {
+            if (docs) {
+                const source = await this.staticPages.read(url.pathname);
+                if (current()) display(source);
+            } else if (!previous) {
+                showLoading();
                 const response = await this.window.fetch(url.pathname, { signal: request.signal });
                 if (!response.ok) throw new Error('Page unavailable');
-                const html = new this.window.DOMParser().parseFromString(await response.text(), 'text/html');
-                const content = html.querySelector('main[data-content-page]');
-                if (!content) throw new Error('Page unavailable');
-                page = { content, title: html.title || content.dataset.pageTitle, metadata: readMetadata(html.head) };
-                this.pages.set(url.pathname, page);
+                const source = await response.text();
+                if (current()) display(source);
             }
-            if (request.signal.aborted || this.request !== request) return;
-            const content = this.document.importNode(page.content, true);
-            this.surface.replaceChildren(content);
-            this.applyMetadata(page.metadata);
-            this.path = url.pathname;
-            this.title = page.title;
-            this.document.title = this.title;
-            enhanceContentPage(content);
-            this.surface.scrollTop = 0;
-            this.scrollToSection(url.hash, true);
         } catch (error) {
-            if (request.signal.aborted || this.request !== request) return;
+            removed = [404, 410].includes(error.status);
+            if (!removed) await cached;
+            if (!current()) return;
+            if (displayed && !removed) return;
+            this.pages.delete(url.pathname);
+            this.location = null; this.rendered = null;
+            this.applyMetadata([]);
+            this.title = this.document.title = `${docs ? 'Docs' : 'Introduction'} · Eurorack`;
             const message = this.document.createElement('div'); message.className = 'content-status';
             const title = this.document.createElement('h1'); title.textContent = 'Could not load this page.';
             const button = this.document.createElement('button'); button.type = 'button'; button.textContent = 'Try again';

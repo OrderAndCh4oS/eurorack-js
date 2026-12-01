@@ -1,4 +1,5 @@
 import { CATALOGUE_PAGE_SIZE, parseCatalogueLocation } from './catalogue-state.js';
+import { beginForegroundLoad } from './load-priority.js';
 
 const catalogues = new WeakMap();
 const storageKey = 'eurorack-public-catalogue-v1';
@@ -45,6 +46,7 @@ function createCatalogue(doc) {
         while (queue.length && active.size < 2) {
             const url = queue.shift();
             const image = new win.Image();
+            const finished = beginForegroundLoad(doc);
             active.add(url);
             image.fetchPriority = 'low';
             image.decoding = 'async';
@@ -52,6 +54,7 @@ function createCatalogue(doc) {
                 active.delete(url);
                 if (event.type === 'load' && imageUrls.has(url)) loaded.add(url);
                 loadImages();
+                finished();
             };
             image.src = url;
         }
@@ -106,6 +109,7 @@ function createCatalogue(doc) {
         const json = isFirstPublicPage(parseCatalogueLocation(win.location));
         direct = false;
         const controller = new AbortController();
+        const finished = beginForegroundLoad(doc);
         const timer = win.setTimeout(() => controller.abort(), 15000);
         const promise = (async () => {
             const response = await win.fetch(json ? '/api/public-patches?sort=newest&period=all' : '/patches', {
@@ -121,6 +125,7 @@ function createCatalogue(doc) {
             controller.signal.throwIfAborted();
             return remember(page);
         })().finally(() => {
+            finished();
             win.clearTimeout(timer);
             if (pending?.controller === controller) pending = null;
         });

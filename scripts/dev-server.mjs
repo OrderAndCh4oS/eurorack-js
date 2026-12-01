@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { isSiteRoute, serveSite } from '../server/site-handler.js';
 import { productionHandler } from '../server/handler.js';
+import { staticPageCacheControl, pageDigest } from './static-page-manifest.mjs';
 
 const port = Number(process.env.PORT || 4176);
 const origin = `http://127.0.0.1:${port}`;
@@ -48,10 +49,21 @@ createServer(async (incoming, outgoing) => {
                 ? path + '.html' : decodeURIComponent(path);
         const file = resolve(root, `.${pathname}`);
         if (!file.startsWith(`${resolve(root)}${sep}`) || !(await stat(file)).isFile()) { outgoing.writeHead(404); outgoing.end(); return; }
+        const pagePolicy = staticPageCacheControl(url);
+        let body;
+        if (pagePolicy) {
+            body = await readFile(file);
+            const tag = '"' + pageDigest(body) + '"';
+            outgoing.setHeader('ETag', tag);
+            outgoing.setHeader('Cache-Control', pagePolicy);
+            const matched = incoming.headers['if-none-match']?.split(',').some(value =>
+                value.trim() === '*' || value.trim().replace(/^W\//, '') === tag);
+            if (matched) { outgoing.writeHead(304); outgoing.end(); return; }
+        }
         const cacheControl = /^\/js\/app\/(?:rack|patch-start|modules|processor)-[a-f0-9]{16}\.js$/.test(pathname) || /^\/fonts\/[^/]+\.[a-f0-9]{8}\.woff2$/.test(pathname) || /^\/patch-previews\/(?:introduction\/)?[a-f0-9]{64}\.webp$/.test(pathname) || /^\/social-cards\/[a-f0-9]{64}\.png$/.test(pathname) || /^\/wasm\/audio-analysis\/audio-analysis-[a-f0-9]{64}\.(?:wasm|js)$/.test(pathname)
-            ? 'public, max-age=31536000, immutable' : 'no-store';
+            ? 'public, max-age=31536000, immutable' : (pagePolicy ?? 'no-store');
         outgoing.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': cacheControl, 'X-Content-Type-Options': 'nosniff' });
-        outgoing.end(incoming.method === 'HEAD' ? undefined : await readFile(file));
+        outgoing.end(incoming.method === 'HEAD' ? undefined : body ?? await readFile(file));
     } catch (error) {
         outgoing.writeHead(error.code === 'ENOENT' ? 404 : 500);
         outgoing.end(error.code === 'ENOENT' ? 'Not found.' : 'Unable to serve request.');

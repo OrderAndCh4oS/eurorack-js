@@ -1,4 +1,4 @@
-import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { prepareDocs, renderRackHome } from './build-docs.mjs';
@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { rackShell } from '../server/rack-page.js';
 import { validateAudioAnalysisAssets } from './audio-analysis-assets.mjs';
 import { buildRack, preparePagePreloads, rackEntryHtml } from './build-rack.mjs';
+import { writeStaticPageManifest } from './static-page-manifest.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const out = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -17,7 +18,8 @@ const assets = await buildRack(root, out);
 const raw = rackEntryHtml(await rackShell(), assets);
 // Preview regeneration must work when the demo source has changed but its
 // committed image manifest is stale. Normal builds keep that validation strict.
-if (process.argv.includes('--instrument-only')) {
+const instrumentOnly = process.argv.includes('--instrument-only');
+if (instrumentOnly) {
     await writeFile(out + '/index.html', raw);
     await writeFile(out + '/patches.html', raw);
 } else {
@@ -61,4 +63,8 @@ const sandbox = await build({
 const policy = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
 const sandboxScript = sandbox.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 await writeFile(`${out}/patch-script-sandbox.html`, `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><title>Patch evaluator</title></head><body><script>${sandboxScript}</script></body></html>`);
+if (!instrumentOnly) {
+    const demos = JSON.parse(await readFile(root + 'web/.generated/demo-catalogue.json', 'utf8'));
+    await writeStaticPageManifest(out, demos);
+}
 console.log('Built Eurorack into dist/');

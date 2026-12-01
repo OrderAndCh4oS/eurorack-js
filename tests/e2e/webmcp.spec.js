@@ -320,6 +320,13 @@ test('WebMCP save_patch requires sign-in, built-in modules, and explicit user ap
         let dialog = page.locator('dialog[data-agent-save-dialog]');
         await expect(dialog).toBeVisible();
         await expect(dialog.getByRole('heading', {name: 'Allow agent to save patch?', exact: true})).toBeVisible();
+        const audition = dialog.getByRole('button', {name: '▶ Start audio', exact: true});
+        await expect(audition).toBeVisible();
+        await audition.click();
+        await expect(dialog.getByRole('button', {name: 'Stop audio', exact: true})).toBeVisible();
+        expect(await page.evaluate(() => Boolean(window.eurorackApp.host.engine?.running))).toBe(true);
+        await dialog.getByRole('button', {name: 'Stop audio', exact: true}).click();
+        await expect(dialog.getByRole('button', {name: '▶ Start audio', exact: true})).toBeVisible();
         await expect(dialog.getByLabel('Save to', {exact: true})).toBeDisabled();
         await expect(dialog.getByLabel('Save to', {exact: true})).toHaveValue('cloud');
         await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();

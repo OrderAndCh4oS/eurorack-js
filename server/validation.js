@@ -32,9 +32,10 @@ export function visibility(value = 'private') {
 export function revision(value) {
     assert(Number.isSafeInteger(value) && value > 0, 'expectedRevision is required.'); return value;
 }
-function stableJson(value) {
-    if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
-    if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${stableJson(value[k])}`).join(',')}}`;
+function stableJson(value, depth = 0) {
+    assert(depth <= 28, 'Request nesting is too deep.');
+    if (Array.isArray(value)) return `[${value.map(item => stableJson(item, depth + 1)).join(',')}]`;
+    if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${stableJson(value[k], depth + 1)}`).join(',')}}`;
     return JSON.stringify(value);
 }
 export const hash = value => createHash('sha256').update(stableJson(value)).digest('hex');

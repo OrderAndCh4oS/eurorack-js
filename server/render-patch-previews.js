@@ -29,10 +29,18 @@ export async function renderPatchPreviews(state, modes) {
     const runtimeKeys = ['PATH', 'HOME', 'TMPDIR', 'LD_LIBRARY_PATH', 'FONTCONFIG_PATH', 'LANG', 'TZ'];
     options.env = Object.fromEntries(runtimeKeys.filter(key => process.env[key]).map(key => [key, process.env[key]]));
     const browser = await chromium.launch(options);
-    const deadline = setTimeout(() => { void browser.close().catch(() => {}); }, 75000);
+    const deadline = setTimeout(() => {
+        console.warn('Rack preview renderer timed out after 75s');
+        void browser.close().catch(error => console.warn('Rack preview browser close failed after timeout', { name: error?.name || 'Error' }));
+    }, 75000);
     try {
         const page = await browser.newPage({ viewport: { width: 1600, height: 1600 }, serviceWorkers: 'block' });
-        await page.route('**/*', route => serveRendererFile(route).catch(() => route.abort().catch(() => {})));
+        await page.route('**/*', route => serveRendererFile(route).catch(error => {
+            let path = '/';
+            try { path = new URL(route.request().url()).pathname; } catch { /* Ignore invalid request URL in log. */ }
+            console.warn('Rack preview asset read failed', { path, name: error?.name || 'Error', code: typeof error?.code === 'string' ? error.code : undefined });
+            return route.abort().catch(() => {});
+        }));
         const images = {};
         for (const mode of modes) {
             await page.goto(`${origin}/patch-preview.html`);

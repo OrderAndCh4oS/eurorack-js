@@ -6,7 +6,8 @@ import { createPatchService } from '../server/patch-service.js';
 
 const config = readConfig();
 if (!config.databaseConfigured || !config.imagesEnabled) throw new Error('Configure the database and image storage before cleanup.');
-const pool = new Pool({ connectionString: config.databaseUrl, max: 2 });
+const pool = new Pool({ connectionString: config.databaseUrl, max: 2, connectionTimeoutMillis: 10000 });
+pool.on('error', error => console.error('Cleanup database pool error', { name: error?.name || 'Error', code: typeof error?.code === 'string' ? error.code : undefined }));
 try {
     const service = createPatchService({ store: new PostgresStore(pool), imageStore: await createImageStore(process.env) });
     const result = await service.cleanupPreviews();

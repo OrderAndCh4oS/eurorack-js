@@ -28,8 +28,21 @@ export default { async fetch(request) {
             : productionHandler(forwarded));
     }
     catch (error) {
-        if (!(error instanceof HttpError)) throw error;
-        return Response.json({ error: { code: error.code, message: error.message } }, { status: error.status,
-            headers: { 'Cache-Control': 'private, no-store', 'Vercel-CDN-Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+        if (error instanceof HttpError) {
+            return Response.json({ error: { code: error.code, message: error.message } }, { status: error.status,
+                headers: { 'Cache-Control': 'private, no-store', 'Vercel-CDN-Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+        }
+        let path = '/';
+        try { path = new URL(request.url).pathname; } catch { /* Invalid URL falls back to root in log. */ }
+        console.error('Application request failed', {
+            method: request.method,
+            path,
+            name: error?.name || 'Error',
+            code: typeof error?.code === 'string' ? error.code : undefined
+        });
+        return Response.json({ error: { code: 'service_unavailable', message: 'This service is temporarily unavailable. Try again later.' } }, {
+            status: 503,
+            headers: { 'Cache-Control': 'private, no-store', 'Vercel-CDN-Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
+        });
     }
 } };

@@ -22,10 +22,10 @@ describe('private Vercel Blob image storage', () => {
         const bytes = Buffer.from('rack PNG fixture'); const sdk = sdkWithBytes(bytes); const path = key();
         const store = createVercelBlobImageStore({ BLOB_READ_WRITE_TOKEN: token }, sdk);
         expect(await store.put(path, bytes)).toBeUndefined();
-        expect(sdk.put).toHaveBeenCalledWith(path, bytes, { token, access: 'private', addRandomSuffix: false, allowOverwrite: false, contentType: 'image/png', cacheControlMaxAge: 31536000 });
+        expect(sdk.put).toHaveBeenCalledWith(path, bytes, { token, access: 'private', addRandomSuffix: false, allowOverwrite: false, contentType: 'image/png', cacheControlMaxAge: 31536000, abortSignal: expect.any(AbortSignal) });
         expect(await store.get(path)).toEqual(bytes);
-        expect(sdk.get).toHaveBeenCalledWith(path, { token, access: 'private', useCache: true });
-        await store.delete(path); expect(sdk.del).toHaveBeenCalledWith(path, { token });
+        expect(sdk.get).toHaveBeenCalledWith(path, { token, access: 'private', useCache: true, abortSignal: expect.any(AbortSignal) });
+        await store.delete(path); expect(sdk.del).toHaveBeenCalledWith(path, { token, abortSignal: expect.any(AbortSignal) });
     });
     it.each(['thumbnail', 'dark-thumbnail'])('stores %s with its actual MIME type', async variant => {
         const bytes = Buffer.from('webp fixture'), sdk = sdkWithBytes(bytes);

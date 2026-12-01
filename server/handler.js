@@ -7,6 +7,24 @@ import { publicCatalogueResponse } from './catalogue-cache.js';
 const securityHeaders = { 'Cache-Control': 'private, no-store, max-age=0', 'Vercel-CDN-Cache-Control': 'no-store',
     'CDN-Cache-Control': 'no-store', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' };
 function json(body, status = 200) { return new Response(JSON.stringify(body), { status, headers: { ...securityHeaders, 'Content-Type': 'application/json; charset=utf-8' } }); }
+function safePathname(url) {
+    try { return new URL(url).pathname; } catch { return '/'; }
+}
+function clientRateKey(request) {
+    for (const header of ['x-vercel-forwarded-for', 'x-real-ip', 'x-forwarded-for']) {
+        const value = request.headers.get(header);
+        if (!value) continue;
+        const candidate = value.split(',')[0].trim();
+        if (candidate && candidate.length <= 64) return `ip:${candidate}`;
+    }
+    return 'ip:unknown';
+}
+function errorSummary(error) {
+    return {
+        name: error?.name || 'Error',
+        code: typeof error?.code === 'string' ? error.code : undefined
+    };
+}
 async function boundedBody(request, maximum) {
     assert(Number(request.headers.get('content-length') || 0) <= maximum, 'Request body is too large.', 413, 'request_too_large');
     const chunks = []; let length = 0; const reader = request.body?.getReader();
@@ -41,7 +59,8 @@ export function createHandler({ store, authenticate = async () => null, authHand
                 assert(request.headers.get('sec-fetch-site') !== 'cross-site', 'Refresh the page and try again.', 403, 'invalid_origin');
             }
             if (path.startsWith('/api/auth/')) {
-                assert(authHandler, 'Sign-in is unavailable. Try again later.', 503, 'auth_unavailable'); return authHandler(request);
+                assert(authHandler, 'Sign-in is unavailable. Try again later.', 503, 'auth_unavailable');
+                return await authHandler(request);
             }
             if (path === '/api/internal/cleanup-previews' && method === 'GET') {
                 const provided = Buffer.from(request.headers.get('authorization') || '');
@@ -86,7 +105,7 @@ export function createHandler({ store, authenticate = async () => null, authHand
                 if (!action && method === 'DELETE') return json(await service.remove(user, patchId, await readJson(request)));
                 if (action === 'previews' && method === 'POST') {
                     await boundedBody(request, 0);
-                    const result = await service.ensurePreviews(user, patchId);
+                    const result = await service.ensurePreviews(user, patchId, { rateKey: user?.id || clientRateKey(request) });
                     return json(result, result.pending ? 202 : 200);
                 }
                 if (action === 'visibility' && method === 'PUT') return json(await service.setVisibility(user, patchId, await readJson(request)));
@@ -114,8 +133,8 @@ export function createHandler({ store, authenticate = async () => null, authHand
             throw new HttpError(404, 'not_found', 'Not found.');
         } catch (error) {
             if (!(error instanceof HttpError)) {
-                // Do not log request bodies, database connection strings, OAuth tokens or email.
-                console.error('Cloud patch request failed', { name: error?.name || 'Error' });
+                // Do not log request bodies, database connection strings, OAuth tokens, query values or email.
+                console.error('Cloud patch request failed', { method, path, ...errorSummary(error) });
                 return json({ error: { code: 'service_unavailable', message: 'Saved patches are unavailable. Try again later.' } }, 503);
             }
             return json({ error: { code: error.code, message: error.message } }, error.status);
@@ -129,14 +148,41 @@ export async function productionHandler(request) {
         const config = readConfig();
         if (!config.enabled) return createHandler({ enabled: false, baseUrl: config.baseUrl || 'http://localhost:3000' });
         const [{ Pool }, { createAuth }, { PostgresStore }, { createImageStore }] = await Promise.all([import('pg'), import('./auth.js'), import('./postgres-store.js'), import('./image-store.js')]);
-        const pool = new Pool({ connectionString: config.databaseUrl, max: 3, idleTimeoutMillis: 20000, connectionTimeoutMillis: 10000 });
-        const auth = createAuth(pool, process.env);
-        const emailHandler = config.emailAuth && (await import('./neon-auth-email.js')).createNeonEmailHandler(config.emailAuth, config.baseUrl);
-        return createHandler({ store: new PostgresStore(pool), baseUrl: config.baseUrl, authMethods: config.authMethods, emailHandler, cleanupSecret: process.env.CRON_SECRET, authHandler: request => auth.handler(request),
-            authenticate: async request => (await auth.api.getSession({ headers: request.headers }))?.user || null,
-            imageStore: config.imagesEnabled ? await createImageStore(process.env) : undefined });
-    })().catch(error => { production = undefined; throw error; });
+        const pool = new Pool({
+            connectionString: config.databaseUrl,
+            max: 3,
+            idleTimeoutMillis: 20000,
+            connectionTimeoutMillis: 10000,
+            query_timeout: 15000,
+            statement_timeout: 15000,
+            lock_timeout: 10000
+        });
+        pool.on('error', error => {
+            console.error('Database pool error', errorSummary(error));
+        });
+        try {
+            const auth = createAuth(pool, process.env);
+            const emailHandler = config.emailAuth && (await import('./neon-auth-email.js')).createNeonEmailHandler(config.emailAuth, config.baseUrl);
+            return createHandler({ store: new PostgresStore(pool), baseUrl: config.baseUrl, authMethods: config.authMethods, emailHandler, cleanupSecret: process.env.CRON_SECRET, authHandler: request => auth.handler(request),
+                authenticate: async request => (await auth.api.getSession({ headers: request.headers }))?.user || null,
+                imageStore: config.imagesEnabled ? await createImageStore(process.env) : undefined });
+        } catch (error) {
+            await pool.end().catch(() => {});
+            throw error;
+        }
+    })().catch(error => {
+        production = undefined;
+        console.error('Cloud patch runtime initialization failed', errorSummary(error));
+        throw error;
+    });
     try { return await (await production)(request); }
-    catch { return json({ error: { code: 'service_unavailable', message: 'Saved patches are unavailable. Try again later.' } }, 503); }
+    catch (error) {
+        console.error('Cloud patch runtime request failed', {
+            method: request.method,
+            path: safePathname(request.url),
+            ...errorSummary(error)
+        });
+        return json({ error: { code: 'service_unavailable', message: 'Saved patches are unavailable. Try again later.' } }, 503);
+    }
 }
 export default productionHandler;

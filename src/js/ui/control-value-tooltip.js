@@ -92,6 +92,7 @@ function positionTooltip(tip, box, width, tipHeight, viewportWidth, occupied) {
 }
 
 function draw() {
+    if (!active || !active.isConnected) { clear(); return; }
     const box = controlBounds(active), width = document.documentElement.clientWidth;
     if (!visibleControl(active, box, active.closest('#rack-container')?.getBoundingClientRect(), width)) { clear(); return; }
     updateContent(tooltip, active, label);
@@ -162,6 +163,11 @@ window.addEventListener('blur', clear);
 // Agent sweeps can drive several controls without any pointer or focus events.
 // Share one animation frame across their tips and release each at its endpoint.
 function drawMoving() {
+    for (const [control, {tip}] of moving) {
+        if (control.isConnected) continue;
+        tip.remove();
+        moving.delete(control);
+    }
     if (!moving.size) return;
     const width = document.documentElement.clientWidth;
     const rack = document.getElementById('rack-container')?.getBoundingClientRect();

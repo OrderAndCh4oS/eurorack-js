@@ -92,7 +92,12 @@ export function openSpacerPicker(app, panel = null) {
         app.patchLibrary?.updateActiveLabel();
         dialog.close();
     }, options);
-    dialog.addEventListener('close', () => events.abort(), { once: true });
+    const opener = doc.activeElement;
+    dialog.addEventListener('close', () => {
+        events.abort();
+        if (opener?.isConnected && typeof opener.focus === 'function') opener.focus();
+    }, { once: true });
     dialog.showModal();
-    if (panel) form.querySelector('[name="artwork"]:checked').focus();
+    if (panel) form.querySelector('[name="artwork"]:checked')?.focus();
+    else if (!hp.disabled) hp.focus();
 }

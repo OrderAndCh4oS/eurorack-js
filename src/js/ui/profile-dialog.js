@@ -10,6 +10,7 @@ export function openProfileDialog(controller) {
     const generation = controller.accountGeneration, accountId = controller.user.id;
     const currentAccount = () => generation === controller.accountGeneration && accountId === controller.user?.id;
     return new Promise(resolve => {
+        const opener = controller.document.activeElement;
         const dialog = element(controller.document, 'dialog', undefined, 'patch-dialog patch-profile-dialog');
         const form = element(controller.document, 'form');
         const title = element(controller.document, 'h2', 'My profile'); title.id = 'patch-profile-title'; dialog.setAttribute('aria-labelledby', title.id);
@@ -23,6 +24,7 @@ export function openProfileDialog(controller) {
         const finish = result => {
             if (closed) return; closed = true; dialog.close?.(); dialog.remove();
             if (controller.profileDialog === dialog) { controller.profileDialog = null; controller.closeProfile = null; }
+            if (opener?.isConnected && typeof opener.focus === 'function') opener.focus();
             resolve(result);
         };
         const cancel = controller.button('Cancel', () => { if (!saving) finish(false); });
@@ -53,9 +55,9 @@ export function openProfileDialog(controller) {
                 finish(true); controller.notice('Profile updated.');
             } catch (failure) {
                 if (!currentAccount() || closed) { finish(false); return; }
-                error.textContent = failure.message; error.hidden = false;
+                error.textContent = failure?.message || 'Could not update your profile. Try again.'; error.hidden = false;
             } finally {
-                if (!closed) { setSaving(false); submit.textContent = 'Save profile'; }
+                if (!closed) { setSaving(false); submit.textContent = 'Save profile'; if (!error.hidden) name.focus(); }
             }
         });
         controller.document.body.append(dialog); dialog.showModal(); name.focus(); name.select();

@@ -188,3 +188,207 @@ describe('safe cloud read retries', () => {
         expect(fetch).toHaveBeenCalledOnce();
     });
 });
+
+describe('confirmed patch writes', () => {
+    const id = '01K00000000000000000000000';
+    const forkId = '01K00000000000000000000001';
+    const record = (revision, fields = {}) => ({
+        id, revision, name: 'Saved ' + revision, visibility: 'public', canEdit: true, likedByMe: true,
+        state: { version: 3, modules: [{ id: 'voice', type: 'vco' }], params: { voice: { coarse: revision } } },
+        stateHash: 'private-state-hash', ...fields
+    });
+    function watchChanges() {
+        const events = [];
+        const controller = new AbortController();
+        document.addEventListener('public-catalogue-changed', e => events.push(e.detail), { signal: controller.signal });
+        return { events, stop: () => controller.abort() };
+    }
+
+    it('serves independent canonical copies across navigation and stale row preloads', async () => {
+        const saved = record(2);
+        const fetch = vi.fn(async () => response(201, saved));
+        const cloud = new CloudClient({ fetch });
+        const watcher = watchChanges();
+        try {
+            const result = await cloud.create({ name: 'client input', visibility: 'public' });
+            result.state.params.voice.coarse = 12;
+            cloud.discardPreloadedPatch();
+            cloud.reconcilePatchList([{ id, revision: 1 }]);
+            cloud.preloadPatchId(id, 1);
+            const first = await cloud.get(id, 1);
+            expect(first.state.params.voice.coarse).toBe(2);
+            first.state.modules.length = 0;
+            const next = await cloud.get(id, 2);
+            expect(next.state.modules).toHaveLength(1);
+            expect(fetch).toHaveBeenCalledOnce();
+            expect(watcher.events).toHaveLength(1);
+            expect(watcher.events[0]).toMatchObject({ type: 'upsert', record: { id, revision: 2, canEdit: false, likedByMe: false } });
+            expect(watcher.events[0].record).not.toHaveProperty('state');
+            expect(watcher.events[0].record).not.toHaveProperty('stateHash');
+        } finally { watcher.stop(); cloud.cancel(); }
+    });
+
+    it('completes an older opening immediately from the write and ignores its delayed network response', async () => {
+        const stalled = Promise.withResolvers();
+        const fetch = vi.fn().mockReturnValueOnce(stalled.promise).mockResolvedValueOnce(response(200, record(2)));
+        const cloud = new CloudClient({ fetch });
+        cloud.preloadPatchId(id, 1);
+        const opening = cloud.get(id, 1);
+        await cloud.update(id, { expectedRevision: 1 });
+        await expect(opening).resolves.toEqual(record(2));
+        expect(fetch.mock.calls[0][1].signal.aborted).toBe(true);
+        stalled.resolve(response(200, record(1)));
+        await vi.waitFor(() => expect(cloud.pending.size).toBe(0));
+        await expect(cloud.get(id)).resolves.toEqual(record(2));
+        expect(fetch).toHaveBeenCalledTimes(2);
+        cloud.cancel();
+    });
+
+    it('keeps later confirmed revisions and suppresses out-of-order public change events', async () => {
+        const earlier = Promise.withResolvers();
+        const removed = Promise.withResolvers();
+        const fetch = vi.fn().mockReturnValueOnce(earlier.promise).mockResolvedValueOnce(response(200, record(3)))
+            .mockReturnValueOnce(removed.promise).mockResolvedValueOnce(response(200, { deleted: true }))
+            .mockResolvedValueOnce(response(404, { error: { code: 'not_found' } }));
+        const cloud = new CloudClient({ fetch });
+        const watcher = watchChanges();
+        try {
+            const saving = cloud.update(id, { expectedRevision: 1 });
+            await cloud.visibility(id, { expectedRevision: 2, visibility: 'public' });
+            earlier.resolve(response(200, record(2)));
+            await expect(saving).resolves.toEqual(record(3));
+            expect(watcher.events.map(e => e.record?.revision)).toEqual([3]);
+            const late = cloud.update(id, { expectedRevision: 3 });
+            await cloud.remove(id, 4);
+            removed.resolve(response(200, record(4)));
+            await expect(late).rejects.toMatchObject({ status: 409 });
+            await expect(cloud.get(id)).rejects.toMatchObject({ status: 404 });
+            expect(watcher.events.slice(1)).toEqual([{ type: 'remove', id, revision: 5 }]);
+        } finally { watcher.stop(); cloud.cancel(); }
+    });
+
+    it('caches a private fork under its new identity and emits only a removal for unpublish', async () => {
+        const fork = record(1, { id: forkId, visibility: 'private' });
+        const hidden = record(4, { visibility: 'private' });
+        const fetch = vi.fn().mockResolvedValueOnce(response(201, fork)).mockResolvedValueOnce(response(200, hidden));
+        const cloud = new CloudClient({ fetch });
+        const watcher = watchChanges();
+        try {
+            await cloud.copy(id, { expectedRevision: 3 });
+            await expect(cloud.get(forkId)).resolves.toEqual(fork);
+            expect(watcher.events).toEqual([]);
+            await cloud.visibility(id, { expectedRevision: 3, visibility: 'private' });
+            await expect(cloud.get(id)).resolves.toEqual(hidden);
+            expect(watcher.events).toEqual([{ type: 'remove', id, revision: 4 }]);
+            expect(fetch).toHaveBeenCalledTimes(2);
+        } finally { watcher.stop(); cloud.cancel(); }
+    });
+
+    it('updates both preview variants at the saved revision without another rack GET', async () => {
+        const images = { thumbnail: '/patches/' + id + '/images/art/thumbnail', dark: { thumbnail: '/patches/' + id + '/images/art/dark-thumbnail' } };
+        const fetch = vi.fn().mockResolvedValueOnce(response(200, record(3, { needsPreviewCheck: true })))
+            .mockResolvedValueOnce(response(200, { revision: 3, previewId: 'art', images }))
+            .mockResolvedValueOnce(response(200, { revision: 2, previewId: 'old', images: {} }))
+            .mockResolvedValueOnce(response(200, { revision: 4, previewId: 'current', images: {} }))
+            .mockResolvedValueOnce(response(200, record(4)));
+        const cloud = new CloudClient({ fetch });
+        const watcher = watchChanges();
+        try {
+            await cloud.update(id, { expectedRevision: 2 });
+            const repair = await cloud.ensurePreviews(id);
+            repair.images.dark.thumbnail = '/mutated';
+            await cloud.ensurePreviews(id);
+            const saved = await cloud.get(id);
+            expect(saved).toMatchObject({ previewId: 'art', revision: 3, state: record(3).state });
+            expect(saved.needsPreviewCheck).toBeUndefined();
+            expect(saved.images.dark.thumbnail).toContain('/art/dark-thumbnail');
+            expect(watcher.events.map(event => event.record?.previewId)).toEqual([undefined, 'art']);
+            expect(watcher.events[1].record.images.dark.thumbnail).toBe(saved.images.dark.thumbnail);
+            expect(fetch).toHaveBeenCalledTimes(3);
+            await cloud.ensurePreviews(id);
+            await expect(cloud.get(id)).resolves.toEqual(record(4));
+            expect(fetch.mock.calls.at(-1)[1].method).toBe('GET');
+        } finally { watcher.stop(); cloud.cancel(); }
+    });
+
+    it('adopts a newer explicit revision while an older foreground GET is pending', async () => {
+        const stalled = Promise.withResolvers();
+        const fetch = vi.fn().mockReturnValueOnce(stalled.promise).mockResolvedValueOnce(response(200, record(4)));
+        const cloud = new CloudClient({ fetch });
+        const old = cloud.get(id, 3);
+        const fresh = cloud.get(id, 4);
+        await expect(fresh).resolves.toEqual(record(4));
+        await expect(old).resolves.toEqual(record(4));
+        expect(fetch.mock.calls[0][1].signal.aborted).toBe(true);
+        stalled.resolve(response(200, record(3)));
+        await vi.waitFor(() => expect(cloud.pending.size).toBe(0));
+        cloud.cancel();
+    });
+
+    it('does not undo newer thumbnail metadata when duplicate save confirmations arrive out of order', async () => {
+        const delayed = Promise.withResolvers();
+        const images = { thumbnail: '/patches/' + id + '/images/fixed/thumbnail' };
+        const fetch = vi.fn().mockReturnValueOnce(delayed.promise).mockResolvedValueOnce(response(201, record(1)))
+            .mockResolvedValueOnce(response(200, { revision: 1, previewId: 'fixed', images }));
+        const cloud = new CloudClient({ fetch });
+        const watcher = watchChanges();
+        try {
+            const duplicate = cloud.create({ requestId: 'same' });
+            await cloud.create({ requestId: 'same' });
+            await cloud.ensurePreviews(id);
+            delayed.resolve(response(201, record(1)));
+            expect((await duplicate).previewId).toBe('fixed');
+            expect((await cloud.get(id)).images).toEqual(images);
+            expect(watcher.events.map(event => event.record?.previewId)).toEqual([undefined, 'fixed']);
+        } finally { watcher.stop(); cloud.cancel(); }
+    });
+
+    it('keeps at most one page of confirmed racks and releases them all at cancellation', async () => {
+        vi.useFakeTimers();
+        const fetch = vi.fn(async () => response(201, record(1, { id: id.slice(0, -2) + String(fetch.mock.calls.length).padStart(2, '0'), visibility: 'private' })));
+        const cloud = new CloudClient({ fetch });
+        for (let i = 0; i < 25; i++) await cloud.create({});
+        expect(cloud.patchPreloads.size).toBe(24);
+        expect(vi.getTimerCount()).toBe(24);
+        cloud.cancel();
+        expect(vi.getTimerCount()).toBe(0);
+        expect(cloud.patchPreloads.size).toBe(0);
+    });
+
+    it.each(['expiry', 'newer revision', 'account', 'profile', 'conflict'])('reloads after %s invalidates the saved projection', async reason => {
+        vi.useFakeTimers();
+        const fetch = vi.fn().mockResolvedValueOnce(response(201, record(1, { visibility: 'private' })));
+        const cloud = new CloudClient({ fetch });
+        await cloud.create({});
+        if (reason === 'expiry') await vi.advanceTimersByTimeAsync(15001);
+        if (reason === 'newer revision') cloud.reconcilePatchList([{ id, revision: 2 }]);
+        if (reason === 'account') cloud.cancel();
+        if (reason === 'profile') {
+            fetch.mockResolvedValueOnce(response(200, { user: { name: 'New name' } }));
+            await cloud.updateProfile('New name');
+        }
+        if (reason === 'conflict') {
+            fetch.mockResolvedValueOnce(response(409, { error: { code: 'revision_conflict' } }));
+            await expect(cloud.update(id, { expectedRevision: 1 })).rejects.toMatchObject({ status: 409 });
+        }
+        fetch.mockResolvedValueOnce(response(404, { error: { code: 'not_found' } }));
+        await expect(cloud.get(id)).rejects.toMatchObject({ status: 404 });
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('cannot populate a new account from an ignored cancellation or rejected save', async () => {
+        const delayed = Promise.withResolvers();
+        const fetch = vi.fn().mockReturnValueOnce(delayed.promise).mockResolvedValueOnce(response(403))
+            .mockResolvedValueOnce(response(404));
+        const cloud = new CloudClient({ fetch });
+        const watcher = watchChanges();
+        try {
+            const cancelled = cloud.create({ visibility: 'public' });
+            cloud.cancel(); delayed.resolve(response(201, record(1)));
+            await expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
+            await expect(cloud.update(id, { expectedRevision: 1 })).rejects.toMatchObject({ status: 403 });
+            expect(watcher.events).toEqual([]);
+            await expect(cloud.get(id)).rejects.toMatchObject({ status: 404 });
+        } finally { watcher.stop(); cloud.cancel(); }
+    });
+});

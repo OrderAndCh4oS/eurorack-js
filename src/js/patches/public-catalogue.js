@@ -1,4 +1,4 @@
-import { CATALOGUE_PAGE_SIZE, parseCatalogueLocation } from './catalogue-state.js';
+import { anonymousCard, CATALOGUE_PAGE_SIZE, parseCatalogueLocation, updateNewestPage } from './catalogue-state.js';
 import { beginForegroundLoad } from './load-priority.js';
 
 const catalogues = new WeakMap();
@@ -71,18 +71,21 @@ function createCatalogue(doc) {
         queue = [...urls].filter(url => !loaded.has(url) && !active.has(url));
         loadImages();
     }
-    function remember(page) {
+    function remember(page, afterWrite = false) {
         if (!publicPage(page)) throw new Error('Invalid public catalogue data.');
-        snapshot = { time: Date.now(), page };
+        snapshot = { time: Date.now(), page, afterWrite };
         try { win.sessionStorage.setItem(storageKey, JSON.stringify(snapshot)); } catch { /* Storage is optional. */ }
         warmImages(page);
         return page;
     }
-    function invalidate() {
-        snapshot = null;
+    function cancelRead() {
         lastLocation = null;
         pending?.controller.abort();
         pending = null;
+    }
+    function invalidate() {
+        cancelRead();
+        snapshot = null;
         queue = [];
         imageUrls.clear();
         loaded.clear();
@@ -97,16 +100,19 @@ function createCatalogue(doc) {
         const data = doc.getElementById('publicCatalogueData');
         if (data) {
             seeded = true;
-            try { remember(JSON.parse(data.textContent)); } catch { /* Recover via a fresh read. */ }
+            // A full navigation can restore HTML from before the save while its
+            // replacement is in flight. Prefer the acknowledged rows in this tab.
+            if (snapshot?.afterWrite && peek()) warmImages(peek());
+            else try { remember(JSON.parse(data.textContent)); } catch { /* Recover via a fresh read. */ }
         }
     }
-    function firstPage() {
+    function firstPage({ documentCache = false } = {}) {
         lastLocation = win.location.href;
         if (pending) return pending.promise;
         seedDocument();
         // Other routes warm the browser's navigation cache. Once the visitor
         // is in the catalogue, only the current card data is needed.
-        const json = isFirstPublicPage(parseCatalogueLocation(win.location));
+        const json = !documentCache && isFirstPublicPage(parseCatalogueLocation(win.location));
         direct = false;
         const controller = new AbortController();
         const finished = beginForegroundLoad(doc);
@@ -148,7 +154,29 @@ function createCatalogue(doc) {
         dark = doc.body.classList.contains('theme-dark');
         warmImages(peek());
     });
-    doc.addEventListener('public-catalogue-changed', invalidate);
+    doc.addEventListener('public-catalogue-changed', event => {
+        const change = event.detail;
+        const saved = change?.type === 'upsert' ? anonymousCard(change.record) : null;
+        const id = saved?.id ?? (change?.type === 'remove' && change.id);
+        if (!id) { invalidate(); return; }
+        const current = peek();
+        const previous = current?.patches.find(row => row.id === id);
+        if (previous && previous.revision > (saved?.revision ?? change.revision)) return;
+        // Discard reads started before this acknowledgement. A late response
+        // must not put a superseded thumbnail or unpublished card back in the list.
+        direct = false;
+        cancelRead();
+        const page = updateNewestPage(current, id, saved);
+        if (page) {
+            if (!saved) page.patches = page.patches.map(row => {
+                const parent = row.provenance?.parentId === id, root = row.provenance?.rootId === id;
+                return parent || root ? { ...row, provenance: { ...row.provenance,
+                    ...(parent && { parentAvailable: false }), ...(root && { rootAvailable: false }) } } : row;
+            });
+            remember(page, true);
+        } else invalidate();
+        void firstPage({ documentCache: true }).catch(() => {});
+    });
     win.addEventListener('pageshow', event => {
         if (!event.persisted) return;
         // Another document in this tab may have updated or removed these rows.

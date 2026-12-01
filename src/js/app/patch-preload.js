@@ -1,6 +1,7 @@
 import { CloudClient } from '../patches/cloud-client.js';
 import { setupPatchCardPreload } from '../patches/patch-card-preload.js';
 import { getPublicCatalogue } from '../patches/public-catalogue.js';
+import { getStaticPages } from '../patches/static-pages.js';
 
 // A direct link and its eventual editor share one credentialed read. On the
 // catalogue the same client owns the reads started by the visible patch cards.
@@ -22,4 +23,5 @@ if (typeof document !== 'undefined' && document.getElementById('patchPreload')) 
 
 if (typeof document !== 'undefined' && document.querySelector('#cataloguePreload, #patchPreload')) {
     getPublicCatalogue(document).preload();
+    void getStaticPages(document).preload();
 }

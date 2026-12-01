@@ -32,13 +32,13 @@ export async function buildRack(root, out) {
     };
     const processor = await bundle(root, out, 'processor', ['audio/worklet/processor'], { plugins: [sharedDefinitions] });
     const startup = await bundle(root, out, 'patch-start',
-        ['app/patch-preload', 'patches/cloud-client', 'patches/patch-card-preload', 'patches/public-catalogue']);
+        ['app/patch-preload', 'patches/cloud-client', 'patches/patch-card-preload', 'patches/public-catalogue', 'patches/static-pages']);
     // Both scripts use the same in-memory preloads, including on the first
     // visit when the large instrument is still being transferred.
     const sharedStartup = {
         name: 'shared-patch-startup',
         setup(builder) {
-            builder.onResolve({ filter: /\/(?:patch-preload|cloud-client|patch-card-preload|public-catalogue)\.js$/ },
+            builder.onResolve({ filter: /\/(?:patch-preload|cloud-client|patch-card-preload|public-catalogue|static-pages)\.js$/ },
                 () => ({ path: startup, external: true }));
         }
     };

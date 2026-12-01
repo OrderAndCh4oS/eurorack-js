@@ -1,4 +1,5 @@
 import { CATALOGUE_PAGE_SIZE } from './catalogue-state.js';
+import { beginForegroundLoad } from './load-priority.js';
 
 const ULID_PATTERN = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 let vendor;
@@ -77,6 +78,7 @@ export class CloudClient {
         this.pending.clear();
     }
     async request(path, { method = 'GET', body, signal, priority, cache = 'no-store', changesCatalogue = false } = {}) {
+        const finished = beginForegroundLoad(globalThis.document);
         const controller = new AbortController(); this.pending.add(controller);
         const abort = () => controller.abort(); signal?.addEventListener('abort', abort, { once: true });
         if (signal?.aborted) controller.abort();
@@ -112,7 +114,7 @@ export class CloudClient {
                 }
                 await waitForRetry(READ_RETRY_DELAYS[attempt], controller.signal);
             }
-        } finally { this.pending.delete(controller); signal?.removeEventListener('abort', abort); }
+        } finally { finished(); this.pending.delete(controller); signal?.removeEventListener('abort', abort); }
     }
     async configuration() {
         try { return await this.request('/api/config'); }
@@ -208,9 +210,9 @@ export class CloudClient {
             read = entry.promise;
             if (entry.priority === 'low') read = read.catch(error => {
                 if (!transientReadError(error)) throw error;
-                return this.request(`/api/patches/${id}`);
+                return this.request(`/api/patches/${id}`, { priority: 'high' });
             });
-        } else read = this.request(`/api/patches/${id}`);
+        } else read = this.request(`/api/patches/${id}`, { priority: 'high' });
         const result = read.finally(() => {
             if (this.openingPatches.get(id) === result) this.openingPatches.delete(id);
         });

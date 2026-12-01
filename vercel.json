@@ -5,6 +5,9 @@
   "framework": null,
   "crons": [{ "path": "/api/internal/cleanup-previews", "schedule": "0 5 * * *" }],
   "headers": [
+    { "source": "/docs/:path*", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, stale-while-revalidate=86400" }, { "key": "Vercel-CDN-Cache-Control", "value": "public, max-age=31536000" }] },
+    { "source": "/patches/modules", "missing": [{ "type": "query", "key": "q" }, { "type": "query", "key": "category" }, { "type": "query", "key": "cursor" }], "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, stale-while-revalidate=86400" }, { "key": "Vercel-CDN-Cache-Control", "value": "public, max-age=31536000" }] },
+    { "source": "/static-page-manifest.json", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }, { "key": "Vercel-CDN-Cache-Control", "value": "public, max-age=31536000" }] },
     { "source": "/js/app/:asset((?:rack|patch-start|modules|processor)-[a-f0-9]{16}).js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
     { "source": "/wasm/audio-analysis/audio-analysis-:hash([a-f0-9]{64}).wasm", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }, { "key": "Content-Type", "value": "application/wasm" }] },
     { "source": "/wasm/audio-analysis/audio-analysis-:hash([a-f0-9]{64}).js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },

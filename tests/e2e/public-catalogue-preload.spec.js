@@ -1,40 +1,6 @@
 import { expect, test } from '@playwright/test';
-import sharp from 'sharp';
 import { ulid } from 'ulid';
-
-const state = {
-    version: 3, plugins: { core: 1 }, modules: [{ id: 'osc', type: 'vco', row: 1, index: 0 }],
-    params: {}, cables: [], midiMappings: {}
-};
-
-async function withPublicPatches(request, origin, run) {
-    const headers = { origin, cookie: 'eurorack-test-user=bob' };
-    const png = background => sharp({ create: { width: 200, height: 80, channels: 3, background } })
-        .composite([{ input: { create: { width: 60, height: 50, channels: 3, background: '#937151' } } }]).png().toBuffer();
-    const upload = await request.post('/api/patch-previews', { headers, multipart: {
-        state: JSON.stringify(state), image: { name: 'light.png', mimeType: 'image/png', buffer: await png('#eae6de') },
-        darkImage: { name: 'dark.png', mimeType: 'image/png', buffer: await png('#161513') }
-    } });
-    expect(upload.status(), await upload.text()).toBe(201);
-    const preview = await upload.json();
-    const saved = [];
-    async function publish() {
-        const response = await request.post('/api/patches', { headers, data: {
-            requestId: ulid(), name: 'Catalogue preload ' + ulid(), state, visibility: 'public', previewId: preview.id
-        } });
-        expect(response.status(), await response.text()).toBe(201);
-        const record = await response.json();
-        saved.push(record);
-        return record;
-    }
-    try {
-        await run(publish);
-    } finally {
-        for (const record of saved) {
-            await request.delete('/api/patches/' + record.id, { headers, data: { expectedRevision: record.revision } });
-        }
-    }
-}
+import { withPublicPatches } from './patch-library-helpers.js';
 
 function header(headers, name) {
     return Object.entries(headers || {}).find(([key]) => key.toLowerCase() === name)?.[1];

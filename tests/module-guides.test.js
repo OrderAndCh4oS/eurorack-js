@@ -7,7 +7,7 @@ import { MODULE_GUIDES, writeModuleSocialCard } from '../scripts/module-guides.m
 import { prepareGuide } from '../scripts/build-docs.mjs';
 import { TEST_PATCHES } from '../src/js/config/test-patches.js';
 import { CORE_MODULE_DEFINITIONS } from '../src/js/rack/core-definitions.js';
-import { testPatchAt } from '../src/js/ui/patch-library.js';
+import { testPatchAt } from '../src/js/patch-library/index.js';
 
 const origin = 'https://eurorackjs.orderandchaos.xyz';
 

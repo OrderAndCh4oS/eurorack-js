@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PatchLibrary, DRAFT_KEY } from '../../src/js/ui/patch-library.js';
+import { PatchLibrary, DRAFT_KEY } from '../../src/js/patch-library/index.js';
 import { LocalPatchStore } from '../../src/js/patches/local-patch-store.js';
 import { CloudClient, parsePatchLocation, savedPatchUrl, rackPatchUrl } from '../../src/js/patches/cloud-client.js';
 

@@ -2,27 +2,33 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PluginRegistry } from '../../src/js/rack/registry.js';
 import { createRackHost } from '../../src/js/app/rack-host.js';
+import { inlineRackStyles } from '../../server/rendering/rack-page.js';
 import {
     drawPreviewCables,
     extractRackStyles,
     fitPreviewRackWidth,
-    renderPatchPreview
+    renderPatchPreview,
+    validateRackStyles
 } from '../../src/js/patches/patch-preview-frame.js';
 
 const indexHtml = readFileSync('src/index.html', 'utf8');
-const styles = extractRackStyles(indexHtml);
+const rackCss = readFileSync('src/styles/rack.css', 'utf8');
+const styles = validateRackStyles(rackCss);
 let rendered;
 
 beforeEach(() => { document.body.replaceChildren(); });
 afterEach(() => { rendered?.dispose(); rendered = null; vi.unstubAllGlobals(); });
 
 describe('rack-only preview renderer', () => {
-    it('extracts real rack styles without importing bootstrap scripts or surrounding UI', () => {
+    it('loads real rack styles directly and inlines them cleanly into the built rack shell', () => {
         expect(styles).toContain('--hp-unit: 18px');
         expect(styles).toContain('body.theme-industrial.theme-light');
         expect(styles).toContain('.module::before');
         expect(styles).not.toContain('window.va');
         expect(styles).not.toContain('<script');
+        expect(() => validateRackStyles('body {}')).toThrow('styles are unavailable');
+        const shellStyles = extractRackStyles(inlineRackStyles(indexHtml, rackCss));
+        expect(shellStyles.trim()).toBe(styles.trim());
         expect(() => extractRackStyles('<html><head></head></html>')).toThrow('styles are unavailable');
     });
 

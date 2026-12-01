@@ -31,7 +31,6 @@
 .site-page .docs-prose :is(h2, h3, h4) { scroll-margin-top: calc(var(--library-toolbar) + 24px); }
 .site-page .docs-sidebar, .site-page .docs-toc { top: calc(var(--library-toolbar) + 24px); }
 .site-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 20px 24px; border-top: 3px solid var(--site-ink); font-size: 11px; text-transform: uppercase; font-weight: 700; }
-.site-footer p { margin: 0; }
 .site-footer nav { display: flex; flex-wrap: wrap; gap: 18px; }
 .site-footer a { color: inherit; text-underline-offset: 3px; }
 .site-skip-link { position: absolute; z-index: 1000; top: -80px; left: 16px; padding: 8px 14px; color: var(--factory-action-ink); background: var(--site-accent); }

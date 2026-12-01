@@ -5,7 +5,7 @@ test('saves an 18-row rack with both themed previews', async ({ page, context, b
     await context.addCookies([{ name: 'eurorack-test-user', value: 'alice', url: baseURL }]);
     // A cropped top-left corner can still produce two valid, richly coloured
     // PNGs. Mark the last row in the preview frame to verify it made the save.
-    await page.route('**/industrial-theme.css', async route => {
+    await page.route('**/styles/industrial-theme.css', async route => {
         const response = await route.fetch();
         const marker = '#patch-preview-rack .rack-row[data-row="18"]::after { inset: 0; height: 100%; background: lime; z-index: 200; }';
         await route.fulfill({ response, body: (await response.text()) + '\n' + marker });

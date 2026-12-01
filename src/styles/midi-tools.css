@@ -445,13 +445,6 @@ input[type='number'] {
     color: var(--tool-ink);
 }
 
-.instructions code {
-    padding: 2px 4px;
-    background: var(--tool-surface-alt);
-    color: var(--tool-ink);
-    border-radius: var(--tool-radius);
-}
-
 @media (max-width: 700px) {
     body {
         padding-inline: 12px;

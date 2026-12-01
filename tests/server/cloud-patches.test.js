@@ -406,7 +406,7 @@ describe('publication, previews and social pages', () => {
         expect(html).toContain('id="rackView"');
         expect(html).not.toContain('id="patch-detail"');
         expect(html).toContain('src="/js/app/app.js"');
-        expect(html).toContain('href="/patch-library.css"');
+        expect(html).toContain('href="/styles/patch-library.css"');
         expect(html).toContain(`property="og:url" content="https://rack.example/patches/${patch.id}"`);
         expect(html).not.toContain('#saved=');
         expect(html.match(/<title>/g)).toHaveLength(1);

@@ -11,14 +11,21 @@ export function introductionImageSource({ variants, darkVariants }) {
     };
 }
 
+export function inlineRackStyles(html, rackCss) {
+    const styleSlot = '<!-- rack-core-css -->';
+    if (!html.includes(styleSlot)) throw new Error('Rack shell is missing its core stylesheet slot.');
+    return html.replace(styleSlot, () => `<style>\n${rackCss.trimEnd()}\n    </style>`);
+}
+
 let shell;
 export function rackShell() {
     shell ||= Promise.all([
         readFile(new URL('../../src/index.html', import.meta.url), 'utf8'),
+        readFile(new URL('../../src/styles/rack.css', import.meta.url), 'utf8'),
         readFile(new URL('../../src/patch-previews/introduction/manifest.json', import.meta.url), 'utf8')
-    ]).then(([html, manifest]) => {
+    ]).then(([html, rackCss, manifest]) => {
         const { attributes } = introductionImageSource(JSON.parse(manifest));
-        return html.replace('data-demo-image', attributes);
+        return inlineRackStyles(html, rackCss).replace('data-demo-image', attributes);
     }).catch(error => {
         shell = null;
         throw error;

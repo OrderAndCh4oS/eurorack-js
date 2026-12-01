@@ -31,12 +31,18 @@ const PREVIEW_STYLE = `
     }
 `;
 
+export function validateRackStyles(css) {
+    if (typeof css !== 'string' || !css.includes('--hp-unit') || !css.includes('.rack-row')) {
+        throw new Error('Rack preview styles are unavailable');
+    }
+    return css;
+}
+
 export function extractRackStyles(html, documentRef = document) {
     const Parser = documentRef.defaultView?.DOMParser || DOMParser;
     const parsed = new Parser().parseFromString(html, 'text/html');
     const css = [...parsed.querySelectorAll('head > style')].map(style => style.textContent).join('\n');
-    if (!css.includes('--hp-unit') || !css.includes('.rack-row')) throw new Error('Rack preview styles are unavailable');
-    return css;
+    return validateRackStyles(css);
 }
 
 export function fitPreviewRackWidth(root) {
@@ -59,11 +65,11 @@ let stylePromise;
 // A preview frame owns its registry and Blob URLs for its entire lifetime.
 // Resolve only revisions already saved in this browser, never URLs in a patch.
 let localModuleRuntime;
-async function loadRackStyles(documentRef) {
+async function loadRackStyles() {
     if (!stylePromise) {
-        stylePromise = fetch(new URL('../../index.html', import.meta.url)).then(async response => {
+        stylePromise = fetch(new URL('../../styles/rack.css', import.meta.url)).then(async response => {
             if (!response.ok) throw new Error('Unable to load rack preview styles');
-            return extractRackStyles(await response.text(), documentRef);
+            return validateRackStyles(await response.text());
         }).catch(error => {
             stylePromise = null;
             throw error;
@@ -146,7 +152,7 @@ export async function renderPatchPreview(state, {
         void host.destroy();
     };
     try {
-        const css = styles ?? await loadRackStyles(documentRef);
+        const css = styles ?? await loadRackStyles();
         let style = documentRef.getElementById('patch-preview-styles');
         if (!style) {
             style = documentRef.createElement('style');

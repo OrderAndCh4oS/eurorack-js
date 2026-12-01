@@ -32,7 +32,7 @@ export async function writeModuleSocialCard(page, root, out) {
         width: 560, wrap: 'word-char', rgba: true
     } }).png().toBuffer({ resolveWithObject: true });
     const [title, brand, family] = await Promise.all([
-        renderText(page.title, 60), renderText('EURORACK JS', 23), renderText(`Module demos / ${page.group}`, 23)
+        renderText(page.title, 60), renderText('EURORACK JS', 23), renderText(page.caption || `Module demos / ${page.group}`, 23)
     ]);
     const rack = await sharp(join(root, 'src/patch-previews', page.preview.light.file))
         .resize({ width: 486, height: 454, fit: 'inside' }).png().toBuffer({ resolveWithObject: true });
@@ -48,5 +48,5 @@ export async function writeModuleSocialCard(page, root, out) {
     ]).png({ palette: true }).toBuffer();
     const file = createHash('sha256').update(image).digest('hex') + '.png';
     await writeFile(join(out, 'social-cards', file), image);
-    return { file, width, height, mimeType: 'image/png', alt: `${page.title} and its EurorackJS demo rack.` };
+    return { file, url: '/social-cards/' + file, width, height, mimeType: 'image/png', alt: page.alt || `${page.title} and its EurorackJS demo rack.` };
 }

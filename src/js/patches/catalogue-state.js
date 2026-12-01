@@ -2,6 +2,11 @@ import { CATEGORY_ORDER } from '../rack/module-categories.js';
 
 export const CATALOGUE_PAGE_SIZE = 24;
 
+export const PUBLIC_CATALOGUE_PAGES = {
+    public: { path: '/patches', title: 'Public patches', description: 'Explore shared Eurorack patches. Open a rack to hear it and play its controls.' },
+    tests: { path: '/patches/modules', title: 'Module demos', description: 'Explore Eurorack modules through playable patches and listening guides.' }
+};
+
 // Writes return an owner DTO. Build the same display fields an anonymous
 // reader can see, withholding session-specific ancestry links until revalidated.
 export function anonymousCard(record) {

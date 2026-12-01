@@ -19,7 +19,7 @@ async function bundle(root, out, name, entries, options = {}) {
     return url;
 }
 
-export async function buildRack(root, out) {
+export async function buildRack(root, out, playableCards) {
     // The UI needs the async manifest while the audio thread needs the static
     // list. Both views use exactly the same definitions, bytes and cache key.
     const modules = await bundle(root, out, 'modules', ['rack/module-manifest', 'rack/core-definitions']);
@@ -45,7 +45,7 @@ export async function buildRack(root, out) {
     const api = ['index', 'rack/registry', 'patch-script/evaluator'];
     const rack = await bundle(root, out, 'rack', ['app/app', ...api], {
         plugins: [sharedStartup, sharedDefinitions],
-        define: { __EURORACK_PROCESSOR_URL__: JSON.stringify(processor) }
+        define: { __EURORACK_PROCESSOR_URL__: JSON.stringify(processor), __EURORACK_DEMO_CARDS__: JSON.stringify(playableCards) }
     });
     // Native imports by embedders, plugins and the editor share the same
     // registry, evaluator iframe and public API objects as the running rack.

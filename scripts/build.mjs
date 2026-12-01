@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { rackShell } from '../server/rack-page.js';
 import { validateAudioAnalysisAssets } from './audio-analysis-assets.mjs';
 import { buildRack, preparePagePreloads, rackEntryHtml } from './build-rack.mjs';
+import { writePlayableCards, writePlayablePages } from './playable-demo-pages.mjs';
 import { writeStaticPageManifest } from './static-page-manifest.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -14,11 +15,12 @@ await validateAudioAnalysisAssets({root});
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 await cp(new URL('../src/', import.meta.url), out, { recursive: true });
-const assets = await buildRack(root, out);
-const raw = rackEntryHtml(await rackShell(), assets);
 // Preview regeneration must work when the demo source has changed but its
 // committed image manifest is stale. Normal builds keep that validation strict.
 const instrumentOnly = process.argv.includes('--instrument-only');
+const cards = instrumentOnly ? {} : await writePlayableCards(root, out);
+const assets = await buildRack(root, out, cards);
+const raw = rackEntryHtml(await rackShell(), assets);
 if (instrumentOnly) {
     await writeFile(out + '/index.html', raw);
     await writeFile(out + '/patches.html', raw);
@@ -27,11 +29,11 @@ if (instrumentOnly) {
     await rm(generated, { recursive: true, force: true });
     const socialCards = await prepareDocs({ root, out, generated });
     await writeFile(generated + '/rack-assets.json', JSON.stringify(assets));
-    const head = renderRackHome('<title></title>', socialCards['/']);
-    const shell = raw.replace('</body>', () => '<template id="rackHomeMetadata">' + head + '</template></body>');
+    const shell = renderRackHome(raw, socialCards['/']);
     await writeFile(generated + '/rack-shell.html', shell);
-    await writeFile(out + '/index.html', renderRackHome(shell, socialCards['/']).replace('</head>',
-        '<meta name="application-origin" content="https://eurorackjs.orderandchaos.xyz"></head>'));
+    const home = shell.replace('</head>', '<meta name="application-origin" content="https://eurorackjs.orderandchaos.xyz"></head>');
+    await writeFile(out + '/index.html', home);
+    await writePlayablePages(out, home, cards);
     execFileSync(process.execPath, [root + 'node_modules/vite/bin/vite.js', 'build'], {
         cwd: root + 'web', stdio: 'inherit'
     });

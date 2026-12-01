@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 import { ulid } from 'ulid';
+import { siteOrigin } from '../../server/sitemaps.js';
 
-const origin = 'http://127.0.0.1:4176';
-test('public card images load on another website with and without CORS', async ({ browser }) => {
+test('unfurls the public patch and serves its image cross-origin until the owner makes it private', async ({ browser, baseURL: origin }) => {
     const owner = await browser.newContext();
     await owner.addCookies([{ name: 'eurorack-test-user', value: 'alice', url: origin }]);
     const visitor = await browser.newContext();
@@ -17,10 +17,29 @@ test('public card images load on another website with and without CORS', async (
         expect(upload.status()).toBe(201);
         const preview = await upload.json();
         const create = await owner.request.post(`${origin}/api/patches`, { headers: { origin }, data: {
-            requestId: ulid(), name: 'Social image test', visibility: 'public', state, previewId: preview.id
+            requestId: ulid(), name: 'Social image test', description: 'A dark, shifting bass line.', visibility: 'public', state, previewId: preview.id
         } });
         expect(create.status()).toBe(201);
         const patch = await create.json();
+        const canonical = siteOrigin + '/patches/' + patch.id;
+        const crawler = { 'user-agent': 'Twitterbot/1.0' };
+        for (const suffix of ['', '?view=rack', '?view=details']) {
+            const response = await visitor.request.get(origin + '/patches/' + patch.id + suffix, { headers: crawler });
+            expect(response.status()).toBe(200);
+            const html = await response.text();
+            expect(html.match(/<title>/g)).toHaveLength(1);
+            expect(html.match(/<link rel="canonical"/g)).toHaveLength(1);
+            expect(html).toContain(`<link rel="canonical" href="${canonical}">`);
+            const fields = { title: patch.name + ' · Eurorack', description: patch.description + ' — By ' + patch.authorName + '.', image: siteOrigin + patch.images.social };
+            for (const [network, attribute] of [['og', 'property'], ['twitter', 'name']]) {
+                for (const [field, expected] of Object.entries(fields)) {
+                    const prefix = `<meta ${attribute}="${network}:${field}"`;
+                    expect(html.split(prefix)).toHaveLength(2);
+                    expect(html).toContain(prefix + ` content="${expected}">`);
+                }
+            }
+            expect(html).toContain('<meta property="og:image:type" content="image/png">');
+        }
         const probe = await visitor.request.get(`${origin}${patch.images.social}`);
         expect(probe.status()).toBe(200);
         expect(probe.headers()['cross-origin-resource-policy']).toBe('cross-origin');
@@ -47,5 +66,15 @@ test('public card images load on another website with and without CORS', async (
         const hidden = await owner.request.put(`${origin}/api/patches/${patch.id}/visibility`, { headers: { origin }, data: { visibility: 'private', expectedRevision: patch.revision } });
         expect(hidden.status()).toBe(200);
         expect((await visitor.request.get(`${origin}${patch.images.social}`)).status()).toBe(404);
+        for (const client of [owner, visitor]) {
+            const response = await client.request.get(origin + '/patches/' + patch.id, { headers: crawler });
+            expect(response.status()).toBe(404);
+            expect(response.headers()['cache-control']).toContain('no-store');
+            const html = await response.text();
+            expect(html).toContain('noindex,nofollow');
+            expect(html).not.toMatch(/<meta (?:property="og:|name="twitter:)|<link rel="canonical"/);
+            expect(html).not.toContain(patch.name);
+            expect(html).not.toContain(patch.description);
+        }
     } finally { await Promise.allSettled([owner.close(), visitor.close()]); }
 });

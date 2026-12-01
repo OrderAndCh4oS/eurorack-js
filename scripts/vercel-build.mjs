@@ -1,5 +1,6 @@
 // Database setup is opt-in and runs inside the explicitly named Vercel
 // environment, where sensitive credentials are available without downloading.
+import { rename } from 'node:fs/promises';
 import { readConfig } from '../server/config.js';
 
 if (process.env.VERCEL_ENV) {
@@ -19,3 +20,6 @@ if (migrateTarget) {
     if (migrateTarget === 'preview') await import('./check-preview-storage.mjs');
 }
 await import('./build.mjs');
+// Vercel serves a root index before evaluating query-based rewrites. Reserve
+// the root for those routes and serve the same static home as their fallback.
+await rename(new URL('../dist/index.html', import.meta.url), new URL('../dist/rack-home.html', import.meta.url));

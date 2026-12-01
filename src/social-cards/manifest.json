@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sourceFingerprint": "625c3122ca62a400756887204da6679fc15a0828ea8a6077f6557f9ce4f7c85c",
+  "sourceFingerprint": "61c3dc585ec48ae8a0c22116007e207ecaf3b77f406bf11d9018c6cca601b83c",
   "width": 1200,
   "height": 630,
   "cards": {
@@ -12,6 +12,24 @@
       "bytes": 248164,
       "mimeType": "image/png",
       "alt": "EurorackJS — Modular Synth Rack. A rack of modules connected with coloured patch cables."
+    },
+    "/patches": {
+      "file": "fa1d92456f712299075c5357ddda2b4af89c4312d267624b49b09c523b8e7b41.png",
+      "url": "/social-cards/fa1d92456f712299075c5357ddda2b4af89c4312d267624b49b09c523b8e7b41.png",
+      "width": 1200,
+      "height": 630,
+      "bytes": 150277,
+      "mimeType": "image/png",
+      "alt": "EurorackJS — Public patches. A rack of modules connected with coloured patch cables."
+    },
+    "/patches/modules": {
+      "file": "edf3c4b0a9aab7cb0eee08d1016678a1be8d3eba13eeba3157a68dfab0ded137.png",
+      "url": "/social-cards/edf3c4b0a9aab7cb0eee08d1016678a1be8d3eba13eeba3157a68dfab0ded137.png",
+      "width": 1200,
+      "height": 630,
+      "bytes": 220019,
+      "mimeType": "image/png",
+      "alt": "EurorackJS — Module demos. A rack of modules connected with coloured patch cables."
     },
     "/introduction": {
       "file": "e9e560225c1e41b8920c190b4e3d6aea967cf54cb8aeaeb72969a9099725eff3.png",

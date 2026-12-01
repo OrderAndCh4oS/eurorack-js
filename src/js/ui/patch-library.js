@@ -8,17 +8,14 @@ import { isFirstPublicPage } from '../patches/public-catalogue.js';
 import { LocalPatchStore } from '../patches/local-patch-store.js';
 import { parseCatalogueLocation, catalogueUrl, paginateLocalPatches, updateNewestPage } from '../patches/catalogue-state.js';
 import { patchHead, catalogueHead } from '../patches/page-metadata.js';
+import { isIntroductionDemoLocation, playableHead, playablePatchAt, testPatchAt } from '../patches/playable-demos.js';
 import { ContentViews, contentView } from './content-views.js';
 import { openProfileDialog } from './profile-dialog.js';
 import { chooseSignIn, emailSentNotice } from './sign-in-dialog.js';
 
 export const DRAFT_KEY = 'eurorack-login-draft-v1';
-export const isIntroductionDemoLocation = location => location.pathname === '/' && !location.hash && new URLSearchParams(location.search).get('demo') === 'introduction';
-export function testPatchAt(location) {
-    if (location.pathname !== '/' || location.hash) return null;
-    const name = new URLSearchParams(location.search).get('test');
-    return Object.hasOwn(TEST_PATCHES, name) ? TEST_PATCHES[name] : null;
-}
+export { isIntroductionDemoLocation, testPatchAt } from '../patches/playable-demos.js';
+const playableCards = typeof __EURORACK_DEMO_CARDS__ === 'undefined' ? {} : __EURORACK_DEMO_CARDS__;
 
 const demoEntries = buildDemoEntries(TEST_PATCHES);
 const LIBRARY_VIEWS = {
@@ -55,6 +52,14 @@ export class PatchLibrary {
         this.contentLocation = null;
         // Startup already loads this URL. History may revisit the same location
         // without requesting a different rack (including while a tool is running).
+        // A direct link to a prerendered file opens the same patch as its
+        // canonical query URL. Vercel normally keeps the query URL visible.
+        if (this.window.location.pathname.startsWith('/playable-demos/')) {
+            const canonical = this.document.querySelector('link[rel="canonical"]')?.href;
+            if (canonical && playablePatchAt(new URL(canonical))) {
+                this.window.history.replaceState(this.window.history.state, '', '/' + new URL(canonical).search + this.window.location.hash);
+            }
+        }
         this.handledLocation = this.window.location.href;
         this.rackLocation = parseCatalogueLocation(this.window.location) ? new URL('/', this.window.location.origin).href : this.window.location.href;
     }
@@ -287,12 +292,17 @@ export class PatchLibrary {
             this.content.setRackMetadata(catalogueHead(this.catalogueState(), this.siteOrigin));
             return;
         }
-        const path = new URL(this.rackLocation).pathname;
+        const location = new URL(this.rackLocation);
+        const path = location.pathname;
         if (path.startsWith('/patches/')) {
             const id = path.split('/')[2];
             const record = this.active?.source === 'cloud' && this.active.id === id ? this.active : null;
             this.content.setRackMetadata(patchHead(record, this.siteOrigin, id));
-        } else this.content.setRackMetadata();
+        } else {
+            const demo = playablePatchAt(location);
+            const file = demo && playableCards[demo.name];
+            this.content.setRackMetadata(file ? playableHead(demo, file, this.siteOrigin) : undefined);
+        }
     }
     updateDocumentTitle() {
         if (this.view === 'rack' && this.surface?.dataset.serverPatch && !this.active) return;

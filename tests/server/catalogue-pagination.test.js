@@ -101,7 +101,7 @@ describe('public catalogue HTTP caching', () => {
         const name = '</script><script>alert(1)</script>';
         await patch('Hidden', { visibility: 'private' });
         await patch('First'); await patch('Second'); await patch(name);
-        const shell = '<html><head><meta charset="utf-8"><script type="module" async id="patchPreload" src="/js/start-1.js"></script><title></title></head><body class="rack"><section id="patchLibrary" hidden></section></body></html>';
+        const shell = '<html><head><meta charset="utf-8"><script type="module" async id="patchPreload" src="/js/start-1.js"></script><!-- rack-page-metadata --><title></title><!-- /rack-page-metadata --></head><body class="rack"><section id="patchLibrary" hidden></section></body></html>';
         async function html(path, tag, source = shell) {
             // This read has the same anonymous boundary as the actual Svelte endpoint.
             const page = await (await publicRead({ patchApi: handler, siteOrigin: origin }, endpoint)).json();

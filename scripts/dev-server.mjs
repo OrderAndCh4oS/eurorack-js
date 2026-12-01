@@ -1,8 +1,11 @@
 import { createServer } from 'node:http';
+import { existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
+import { playablePatchAt } from '../src/js/patches/playable-demos.js';
+import { playableFile } from './playable-demo-pages.mjs';
 import { isSiteRoute, serveSite } from '../server/site-handler.js';
 import { productionHandler } from '../server/handler.js';
 import { staticPageCacheControl, pageDigest } from './static-page-manifest.mjs';
@@ -10,6 +13,7 @@ import { staticPageCacheControl, pageDigest } from './static-page-manifest.mjs';
 const port = Number(process.env.PORT || 4176);
 const origin = `http://127.0.0.1:${port}`;
 const root = fileURLToPath(new URL('../dist/', import.meta.url));
+const hasPlayablePages = existsSync(resolve(root, 'playable-demos'));
 let handler = productionHandler;
 if (process.env.EURORACK_TEST_BACKEND === '1') {
     // The test identity provider is never imported by api/index.js or on Vercel.
@@ -22,7 +26,7 @@ createServer(async (incoming, outgoing) => {
     try {
         const url = new URL(incoming.url, origin);
         const path = url.pathname;
-        const aliases = { '/index.html': '/', '/docs/index.html': '/docs', '/docs/index': '/docs',
+        const aliases = { '/index.html': '/', '/rack-home.html': '/', '/docs/index.html': '/docs', '/docs/index': '/docs',
             '/patches.html': '/patches', '/privacy': '/privacy-policy', '/terms': '/terms-of-service' };
         const canonical = aliases[path] ?? (path.length > 1 && path.endsWith('/') ? path.slice(0, -1) :
             /^\/(?:docs(?:\/[a-z0-9-]+)*|introduction|privacy-policy|terms-of-service|patches\/modules)\.html$/.test(path)
@@ -44,7 +48,8 @@ createServer(async (incoming, outgoing) => {
             return;
         }
         if (!['GET', 'HEAD'].includes(incoming.method)) { outgoing.writeHead(405); outgoing.end(); return; }
-        const pathname = myPatches ? '/patch-library-mine.html' : path === '/' ? '/index.html' :
+        const demo = hasPlayablePages && path === '/' ? playablePatchAt(url) : null;
+        const pathname = demo ? playableFile(demo) : myPatches ? '/patch-library-mine.html' : path === '/' ? '/index.html' :
             /^\/(?:docs(?:\/[a-z0-9-]+)*|introduction|privacy-policy|terms-of-service|patches\/modules)$/.test(path)
                 ? path + '.html' : decodeURIComponent(path);
         const file = resolve(root, `.${pathname}`);

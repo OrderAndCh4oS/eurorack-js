@@ -3,6 +3,8 @@ import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DOCS_PAGES, RACK_HOME } from './docs-manifest.mjs';
+import { PUBLIC_CATALOGUE_PAGES } from '../src/js/patches/catalogue-state.js';
+import { TEST_PATCH_PREVIEWS } from '../src/js/config/test-patch-previews.js';
 
 // Run deliberately after updating the Introduction rack preview or public page metadata:
 // node scripts/build-social-cards.mjs
@@ -33,7 +35,12 @@ async function readSources(root) {
     if (`${sha256(rack)}.webp` !== variant.file) throw new Error('The Introduction preview content does not match its filename.');
     const description = introduction.match(/<meta\s+name="description"\s+content="([^"]+)"\s*\/?\s*>/i)?.[1];
     if (!description) throw new Error('The Introduction page needs a meta description for its social card.');
-    return { root, preview, variant, rack, font, description, script, docsManifest };
+    const directoryRacks = {};
+    for (const [view, demo] of Object.entries({ public: 'Test - Drone Voice', tests: 'Test - Stereo Analog Filter' })) {
+        const file = TEST_PATCH_PREVIEWS[demo].light.file;
+        directoryRacks[PUBLIC_CATALOGUE_PAGES[view].path] = await readFile(join(root, 'src/patch-previews', file));
+    }
+    return { root, preview, variant, rack, directoryRacks, font, description, script, docsManifest };
 }
 
 function fingerprint(sources) {
@@ -47,6 +54,7 @@ function fingerprint(sources) {
         rackState: sources.preview.stateHash,
         rackRenderer: sources.preview.rendererVersion,
         rackImage: sha256(sources.rack),
+        directories: Object.values(PUBLIC_CATALOGUE_PAGES).map(page => [page, sha256(sources.directoryRacks[page.path])]),
         fontFile: FONT_FILE,
         font: sha256(sources.font)
     }));
@@ -58,6 +66,7 @@ export async function getSocialCardSourceFingerprint(root = PROJECT_ROOT) {
 }
 
 function cardDocument(card, sources) {
+    const rack = sources.directoryRacks[card.path] ?? sources.rack;
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
 @font-face{font-family:Card;src:url(data:font/woff2;base64,${sources.font.toString('base64')}) format('woff2');font-weight:700;font-style:normal;font-display:block}
 *{box-sizing:border-box}html,body{margin:0;width:${WIDTH}px;height:${HEIGHT}px;overflow:hidden}
@@ -73,7 +82,7 @@ p{font-family:'Courier New',Courier,monospace;font-weight:400;font-size:22px;lin
 .rack{min-width:0;min-height:0;border-left:4px solid #0b0b09;padding-left:28px;display:flex;align-items:center;justify-content:center}
 img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
 footer{border-top:4px solid #0b0b09;display:flex;align-items:center;font-family:'Courier New',Courier,monospace;font-weight:400;font-size:17px;line-height:1;letter-spacing:0}
-</style></head><body><article class="card"><header><span class="brand">EURORACKJS</span>${card.section ? `<span class="section">${html(card.section)}</span>` : ''}</header><main><div class="copy"><h1>${html(card.title)}</h1><p>${html(card.description)}</p></div><div class="rack"><img alt="" src="data:image/webp;base64,${sources.rack.toString('base64')}"></div></main><footer>eurorackjs.orderandchaos.xyz${html(card.path)}</footer></article></body></html>`;
+</style></head><body><article class="card"><header><span class="brand">EURORACKJS</span>${card.section ? `<span class="section">${html(card.section)}</span>` : ''}</header><main><div class="copy"><h1>${html(card.title)}</h1><p>${html(card.description)}</p></div><div class="rack"><img alt="" src="data:image/webp;base64,${rack.toString('base64')}"></div></main><footer>eurorackjs.orderandchaos.xyz${html(card.path)}</footer></article></body></html>`;
 }
 
 export async function buildSocialCards(root = PROJECT_ROOT) {
@@ -81,6 +90,7 @@ export async function buildSocialCards(root = PROJECT_ROOT) {
     const target = join(sources.root, 'src/social-cards');
     const cards = [
         RACK_HOME,
+        ...Object.values(PUBLIC_CATALOGUE_PAGES),
         { path: '/introduction', title: 'Modular synthesis', description: sources.description, section: '' },
         ...DOCS_PAGES.map(page => ({ path: page.path, title: page.path === '/docs' ? 'Documentation' : page.navTitle,
             description: page.description, section: page.path === '/docs' ? '' : 'DOCUMENTATION' }))

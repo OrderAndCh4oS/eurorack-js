@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { Marked } from 'marked';
 import { highlightPatchScript } from '../src/js/patch-script/syntax-highlighter.js';
 import { DOCS_PAGES, RACK_HOME } from './docs-manifest.mjs';
+import { socialImageTags, staticPageHead } from '../src/js/patches/static-page-head.js';
 import { MODULE_GUIDES, writeModuleSocialCard } from './module-guides.mjs';
 import { CATEGORY_LABELS, CATEGORY_ORDER } from '../src/js/rack/module-manifest.js';
 import { buildDemoEntries } from '../src/js/config/module-demos.js';
@@ -12,6 +13,7 @@ import { TEST_PATCH_PREVIEWS } from '../src/js/config/test-patch-previews.js';
 import introductionDemo from '../src/js/config/patches/demo-introduction.js';
 import { PATCH_PREVIEW_RENDERER_VERSION } from '../src/js/patches/patch-preview.js';
 import { getSocialCardSourceFingerprint } from './build-social-cards.mjs';
+import { PUBLIC_CATALOGUE_PAGES } from '../src/js/patches/catalogue-state.js';
 import { introductionImageSource, withRackHead } from '../server/rack-page.js';
 
 export { DOCS_PAGES } from './docs-manifest.mjs';
@@ -115,10 +117,7 @@ export function renderSiteNavigation(path) {
 }
 
 export function renderSocialImageTags(card) {
-    if (!card) throw new Error('A social card is required for published pages');
-    const url = `${ORIGIN}/social-cards/${card.file}`;
-    return `<meta property="og:image" content="${url}"><meta property="og:image:type" content="${escapeHtml(card.mimeType)}"><meta property="og:image:width" content="${card.width}"><meta property="og:image:height" content="${card.height}"><meta property="og:image:alt" content="${escapeHtml(card.alt)}">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${url}"><meta name="twitter:image:alt" content="${escapeHtml(card.alt)}">`;
+    return socialImageTags(card, ORIGIN);
 }
 
 export async function readSocialCards(root) {
@@ -126,7 +125,8 @@ export async function readSocialCards(root) {
     if (manifest.sourceFingerprint !== await getSocialCardSourceFingerprint(root)) {
         throw new Error('Social cards are stale. Run npm run build:social-cards, then rebuild.');
     }
-    for (const path of [RACK_HOME.path, '/introduction', ...DOCS_PAGES.map(page => page.path)]) {
+    const pages = [RACK_HOME, { path: '/introduction' }, ...DOCS_PAGES, ...Object.values(PUBLIC_CATALOGUE_PAGES)];
+    for (const { path } of pages) {
         const card = manifest.cards[path];
         if (!card || !/^[a-f0-9]{64}\.png$/.test(card.file) || card.width !== 1200 || card.height !== 630 || card.mimeType !== 'image/png' || !card.alt) {
             throw new Error(`Missing or invalid social card: ${path}`);
@@ -137,18 +137,17 @@ export async function readSocialCards(root) {
     return manifest.cards;
 }
 
-function publicPageHead({ title, description, path }, socialCard) {
-    const fullTitle = `${title} · Eurorack`;
-    return `<title>${escapeHtml(fullTitle)}</title><meta name="description" content="${escapeHtml(description)}">
-<meta name="robots" content="index, follow, max-image-preview:large">
-<link rel="canonical" href="${ORIGIN}${escapeHtml(path)}">
-<meta property="og:type" content="website"><meta property="og:site_name" content="EurorackJS"><meta property="og:locale" content="en_GB"><meta property="og:title" content="${escapeHtml(fullTitle)}"><meta property="og:description" content="${escapeHtml(description)}"><meta property="og:url" content="${ORIGIN}${escapeHtml(path)}">
-<meta name="twitter:title" content="${escapeHtml(fullTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}">
-${renderSocialImageTags(socialCard)}`;
+function publicPageHead(page, card) {
+    return staticPageHead(page, { ...card, url: '/social-cards/' + card.file }, ORIGIN);
 }
 
 export function renderRackHome(shell, socialCard) {
-    return withRackHead(shell, publicPageHead(RACK_HOME, socialCard));
+    const head = publicPageHead(RACK_HOME, socialCard);
+    // Client navigation can restore the rack without exposing another set of
+    // literal meta tags to unfurlers scanning the entire shared HTML shell.
+    const homeData = JSON.stringify(head).replaceAll('<', '\\u003c');
+    return withRackHead(shell, head).replace('</body>', () =>
+        '<script type="application/json" id="rackHomeMetadata">' + homeData + '</script></body>');
 }
 
 function moduleDemoFigure(page) {
@@ -238,12 +237,17 @@ export async function prepareDocs({ root, out, generated }) {
         };
     });
     await writeFile(join(generated, 'demo-catalogue.json'), JSON.stringify(demos));
+    const directoryCard = await writeModuleSocialCard({
+        title: 'Module guides', caption: 'Documentation',
+        preview: TEST_PATCH_PREVIEWS['Test - Custom Modules'],
+        alt: 'EurorackJS module guides with modules from the Custom Modules demo rack.'
+    }, root, out);
     await writeFile(join(directory, 'manifest.json'), JSON.stringify({
         navigation: renderSiteNavigation('/docs'), pages: DOCS_PAGES.map(({ path, navTitle, group }) => ({ path, navTitle, group })),
         families, directoryHead: publicPageHead({
             path: '/docs/modules', title: 'Module guides',
             description: 'Browse Eurorack module guides by family, explore each panel and open its playable demo.'
-        }, socialCards['/docs'])
+        }, directoryCard)
     }));
     await writeFile(join(out, 'introduction.html'), await renderIntroduction(root, socialCards['/introduction']));
     return socialCards;

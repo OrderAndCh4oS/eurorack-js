@@ -20,7 +20,7 @@ async function connectTools(page, url = '/') {
         waiting.get(event.invocationId)?.(event);
     });
     await cdp.send('WebMCP.enable');
-    await expect.poll(() => tools.size).toBe(11);
+    await expect.poll(() => tools.size).toBe(12);
     const start = async (name,input = {}) => {
         const tool = tools.get(name);
         const {invocationId} = await cdp.send('WebMCP.invokeTool',{frameId:tool.frameId,toolName:name,input});
@@ -110,7 +110,7 @@ test('native Chrome discovers all tools, catches wiring issues and applies the e
     testInfo.annotations.push({type:'browser',description:browser.version()});
     const {tools,cdp,invoke,start} = await connectTools(page);
     try {
-        expect([...tools.keys()].sort()).toEqual(['apply_draft','debug_rack','describe_modules','edit_gate_velocity','edit_spacer','get_rack','map_midi_cc','measure_audio','perform_controls','present_step','validate_script']);
+        expect([...tools.keys()].sort()).toEqual(['apply_draft','debug_rack','describe_modules','edit_gate_velocity','edit_spacer','get_rack','map_midi_cc','measure_audio','perform_controls','present_step','save_patch','validate_script']);
         const navigations = [];
         page.on('framenavigated',frame => navigations.push(frame.url()));
         const before = await invoke('get_rack');
@@ -272,4 +272,57 @@ test('native WebMCP changes one Gate Seq accent on the playing rack', async ({pa
         expect(await page.evaluate(() => window.eurorackApp.host.engine.activeRevision)).toBe(graph);
         expect(await invoke('edit_gate_velocity', {...edit, volts:1})).toMatchObject({ok:false,error:{code:'rack-changed'}});
     } finally {await cdp.detach();}
+});
+
+test('native WebMCP save_patch requires user approval and supports CDP cancellation', async ({browser}) => {
+    const origin = 'http://127.0.0.1:4176';
+    const context = await browser.newContext();
+    await context.addCookies([{name: 'eurorack-test-user', value: 'alice', url: origin}]);
+    const page = await context.newPage();
+    const {cdp, invoke, start} = await connectTools(page, origin);
+    try {
+        await page.waitForFunction(() => window.eurorackApp?.patchLibrary?.user);
+        const initial = await invoke('get_rack');
+        expect(initial.account).toEqual({available: true, signedIn: true});
+        const draft = await invoke('validate_script', {expectedRevision: initial.revision, source});
+        expect(draft.ok).toBe(true);
+        expect(await invoke('apply_draft', {draftId: draft.draftId})).toEqual({ok: true, applied: true});
+        const built = await invoke('get_rack');
+        const dialog = page.locator('dialog[data-agent-save-dialog]');
+
+        // CDP cancel closes the open permission dialog cleanly
+        const cancelled = await start('save_patch', {expectedRevision: built.revision, name: 'Native Abort'});
+        await expect(dialog).toBeVisible();
+        await cdp.send('WebMCP.cancelInvocation', {invocationId: cancelled.invocationId});
+        expect((await cancelled.response).status).toBe('Canceled');
+        await expect(dialog).toHaveCount(0);
+
+        // User clicking Cancel returns permission-denied without saving
+        const declined = await start('save_patch', {expectedRevision: built.revision, name: 'Native Decline'});
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+        const declineEvent = await declined.response;
+        expect(declineEvent.status).toBe('Completed');
+        const declineOut = typeof declineEvent.output === 'string' ? JSON.parse(declineEvent.output) : declineEvent.output;
+        expect(declineOut).toMatchObject({ok: false, error: {code: 'permission-denied'}});
+
+        // User approving saves the patch to the authenticated account
+        const name = `Native save ${Date.now()}`;
+        const approved = await start('save_patch', {expectedRevision: built.revision, name, description: 'Saved over native WebMCP.'});
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('button', {name: 'Save to account', exact: true}).click();
+        const approveEvent = await approved.response;
+        expect(approveEvent.status).toBe('Completed');
+        const saved = typeof approveEvent.output === 'string' ? JSON.parse(approveEvent.output) : approveEvent.output;
+        expect(saved).toMatchObject({
+            ok: true,
+            saved: true,
+            action: 'created',
+            patch: {name, description: 'Saved over native WebMCP.', visibility: 'private', revision: 1, previewReady: true}
+        });
+        await expect(page).toHaveURL(`${origin}/patches/${saved.patch.id}`);
+    } finally {
+        await cdp.detach();
+        await context.close();
+    }
 });

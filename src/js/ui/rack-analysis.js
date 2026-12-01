@@ -3,12 +3,16 @@ import { MEASUREMENT_CHANGES } from '../audio/audio-analysis.js';
 
 const TOOL_NAMES = {
     get_rack: 'Read rack', describe_modules: 'Inspect modules', validate_script: 'Validate patch',
-    apply_draft: 'Apply patch', edit_spacer: 'Edit spacer', edit_gate_velocity: 'Edit gate velocity',
+    apply_draft: 'Apply patch', save_patch: 'Save patch', edit_spacer: 'Edit spacer', edit_gate_velocity: 'Edit gate velocity',
     map_midi_cc: 'Map MIDI control', perform_controls: 'Perform controls',
     debug_rack: 'Check wiring', measure_audio: 'Measure audio', present_step: 'Present step'
 };
 const toolLabel = tool => TOOL_NAMES[tool] || tool || 'Action';
-const PHASES = {loading: 'Loading analyser', capturing: 'Capturing audio', analysing: 'Analysing audio', presenting: 'Showing caption', performing: 'Moving controls'};
+const PHASES = {
+    loading: 'Loading analyser', capturing: 'Capturing audio', analysing: 'Analysing audio',
+    confirming: 'Waiting for permission', previews: 'Creating previews', saving: 'Saving patch',
+    presenting: 'Showing caption', performing: 'Moving controls'
+};
 const STATUS = {running: 'In progress', complete: 'Complete', cancelled: 'Cancelled', failed: 'Failed'};
 const actor = entry => entry.source === 'agent' ? 'Agent' : 'You';
 
@@ -124,6 +128,7 @@ export function initRackAnalysis({document: doc, host, analysis, activity, redra
         const entries = activity.entries;
         const active = entries.filter(entry => entry.status === 'running');
         const capture = active.find(entry => entry.tool === 'measure_audio' && entry.phase);
+        const saving = active.find(entry => entry.tool === 'save_patch' && entry.phase);
         const performance = active.find(entry => entry.phase === 'performing')?.step;
         const step = performance?.caption || performance?.moduleId ? performance : active.find(entry => entry.phase === 'presenting')?.step;
         const agent = active.find(entry => entry.source === 'agent');
@@ -131,6 +136,7 @@ export function initRackAnalysis({document: doc, host, analysis, activity, redra
         if (panel.hidden && event?.detail?.source === 'agent') unread = true;
         let badge = '';
         if (capture) badge = capture.source === 'agent' ? ' · Agent measuring' : ' · Measuring';
+        else if (saving) badge = saving.phase === 'confirming' ? ' · Agent save request' : ' · Saving patch';
         else if (agent) badge = ' · Agent active';
         else if (unread) badge = ' · Agent activity';
         write(indicator, badge);
@@ -150,6 +156,7 @@ export function initRackAnalysis({document: doc, host, analysis, activity, redra
         const latest = showingActivity ? entries[0] : entries.find(entry => entry.tool === 'measure_audio');
         let message;
         if (capture) message = `${actor(capture)} · ${PHASES[capture.phase]}`;
+        else if (saving) message = `${actor(saving)} · ${PHASES[saving.phase]}`;
         else if (performance) message = 'Agent · Moving controls';
         else if (step) message = 'Agent · Presenting a walkthrough step';
         else if (agent) message = `Agent · ${toolLabel(agent.tool)}`;

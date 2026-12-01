@@ -173,4 +173,35 @@ describe('retained patch drafts', () => {
         await expect(service.validate(source)).rejects.toThrow('bad source');
         await expect(service.validate(source)).resolves.toHaveProperty('draftId');
     });
+
+    it('reports non-sensitive account status and active patch metadata and advances revision on cloud update', () => {
+        const {service, app} = fixture();
+        expect(service.getRack()).toMatchObject({
+            account: {available: false, signedIn: false},
+            activePatch: null
+        });
+        app.patchLibrary = {
+            config: {enabled: true},
+            user: {id: 'secret-id', email: 'alice@example.com', name: 'Alice'},
+            active: {source: 'cloud', id: '01K00000000000000000000000', name: 'Acid', description: 'Original notes.', visibility: 'private', revision: 1, canEdit: true},
+            accountGeneration: 1,
+            isDirty: () => false
+        };
+        const first = service.getRack();
+        expect(first.account).toEqual({available: true, signedIn: true});
+        expect(JSON.stringify(first)).not.toContain('secret-id');
+        expect(JSON.stringify(first)).not.toContain('alice@example.com');
+        expect(first.activePatch).toEqual({
+            source: 'cloud',
+            id: '01K00000000000000000000000',
+            name: 'Acid',
+            description: 'Original notes.',
+            visibility: 'private',
+            canEdit: true
+        });
+        app.patchLibrary.active = {...app.patchLibrary.active, revision: 2, visibility: 'public'};
+        const updated = service.getRack();
+        expect(updated.revision).toBeGreaterThan(first.revision);
+        expect(updated.activePatch.visibility).toBe('public');
+    });
 });

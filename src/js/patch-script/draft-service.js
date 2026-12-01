@@ -78,6 +78,7 @@ export class PatchDraftService {
         const patch = this.app.host.serializePatch();
         const record = this.app.patchLibrary?.active;
         const context = fingerprint({source: record?.source || null, id: record?.id || record?.key || null,
+            patchRevision: record?.revision ?? null, visibility: record?.visibility ?? null,
             account: this.app.patchLibrary?.accountGeneration || 0});
         // Empty rows are available for placement even though patch v3 omits them.
         const layout = fingerprint({patch, rows: this.app.host.state.getRowCount()});
@@ -89,10 +90,26 @@ export class PatchDraftService {
     getRack() {
         const {patch, revision} = this.observe();
         const state = this.app.host.state;
+        const library = this.app.patchLibrary;
+        const record = library?.active || null;
         const rows = state.getRowNumbers().map(row => state.getRowSpace(row, this.registry));
         return {patch: copy(patch), rows, revision, audioRunning: !!this.app.host.engine?.running && this.app.host.audioCtx?.state === 'running',
             playbackHealth: this.app.host.engine?.playbackHealth ?? null,
-            hasUnsavedChanges: this.app.patchLibrary?.isDirty(patch) ?? false,
+            hasUnsavedChanges: library?.isDirty?.(patch) ?? false,
+            account: {
+                available: Boolean(library?.config?.enabled),
+                signedIn: Boolean(library?.config?.enabled && library?.user)
+            },
+            activePatch: record ? {
+                source: record.source,
+                name: record.name || null,
+                ...(record.source === 'cloud' ? {
+                    id: record.id,
+                    description: record.description || '',
+                    visibility: record.visibility || 'private',
+                    canEdit: Boolean(record.canEdit)
+                } : {})
+            } : null,
             source: formatPatchScript(patch, this.registry),
             diagnostics: analyseRackConnections(patch, this.registry)};
     }

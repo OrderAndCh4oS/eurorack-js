@@ -48,6 +48,7 @@ export async function refreshSession(library, { refreshView = true } = {}) {
             library.displayingPublicPage = false;
             library.publicCatalogue?.invalidate();
             library.closeProfile?.();
+            library.closeAgentSave?.('account-changed', 'Your account changed. Read the rack and try again.');
             library.accountGeneration++;
             library.cloud.cancel();
             library.accountPatches = [];
@@ -267,6 +268,7 @@ export async function signOut(library) {
     library.displayingPublicPage = false;
     library.publicCatalogue?.invalidate();
     library.closeProfile?.();
+    library.closeAgentSave?.('account-changed', 'You signed out. Sign in again before saving.');
     void library.previewLoader().then(module => module.clearPatchPreviewCache?.()).catch(() => {});
     library.accountGeneration++;
     library.user = null;

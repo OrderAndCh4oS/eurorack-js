@@ -963,6 +963,74 @@ describe('public profile editing', () => {
         document.querySelector('dialog form').dispatchEvent(new Event('submit', { cancelable: true }));
         expect(await saved).toBe(true); expect(cloud.create.mock.calls[0][0]).not.toHaveProperty('authorName');
     });
+
+    it('requires explicit user approval for agent account saves, supports editing, cancel, abort, sign-out and 409 copy recovery', async () => {
+        const { cloud, library } = setup();
+        library.config.enabled = true;
+        library.user = { id: 'me', name: 'Alice' };
+
+        // Cancel leaves cloud untouched
+        const phases = [];
+        const cancelled = library.requestAccountSave({
+            initialFields: { name: 'Agent proposal', description: 'Notes', visibility: 'public' },
+            onPhase: phase => phases.push(phase)
+        });
+        await vi.waitFor(() => expect(document.querySelector('dialog[data-agent-save-dialog]')).not.toBeNull());
+        const dialog = document.querySelector('dialog[data-agent-save-dialog]');
+        expect(dialog.querySelector('h2').textContent).toBe('Allow agent to save patch?');
+        expect(dialog.querySelector('[data-agent-save-note]').textContent).toContain('0 modules, 0 cables');
+        expect(dialog.querySelector('select[name="destination"]').value).toBe('cloud');
+        expect(dialog.querySelector('select[name="destination"]').disabled).toBe(true);
+        expect(dialog.querySelector('button[type="submit"]').textContent).toBe('Save and publish');
+        dialog.querySelector('select[name="visibility"]').value = 'private';
+        dialog.querySelector('select[name="visibility"]').dispatchEvent(new Event('change'));
+        expect(dialog.querySelector('button[type="submit"]').textContent).toBe('Save to account');
+        dialog.querySelector('button[type="button"]').click();
+        expect(await cancelled).toEqual({ saved: false, reason: 'cancelled' });
+        expect(cloud.create).not.toHaveBeenCalled();
+        expect(phases).toEqual(['confirming']);
+
+        // AbortSignal closes open agent save dialog cleanly
+        const abort = new AbortController();
+        const aborted = library.requestAccountSave({ signal: abort.signal });
+        await vi.waitFor(() => expect(document.querySelector('dialog[data-agent-save-dialog]')).not.toBeNull());
+        abort.abort();
+        expect(await aborted).toEqual({ saved: false, reason: 'aborted' });
+        expect(document.querySelector('dialog[data-agent-save-dialog]')).toBeNull();
+
+        // Sign-out closes open agent save dialog with account-changed
+        const signedOutSave = library.requestAccountSave({});
+        await vi.waitFor(() => expect(document.querySelector('dialog[data-agent-save-dialog]')).not.toBeNull());
+        await library.signOut();
+        expect(await signedOutSave).toMatchObject({ saved: false, reason: 'account-changed' });
+        expect(document.querySelector('dialog[data-agent-save-dialog]')).toBeNull();
+
+        // Approve update and recover from 409 inside the same dialog as a private copy
+        library.user = { id: 'me', name: 'Alice' };
+        library.setActive({ id, source: 'cloud', name: 'Existing patch', description: 'Old', visibility: 'public', revision: 2, canEdit: true, state: state() });
+        cloud.update.mockRejectedValueOnce(Object.assign(new Error('A newer version exists.'), { status: 409 }));
+        cloud.get.mockResolvedValueOnce({ id, name: 'Existing patch', revision: 3, visibility: 'public', canEdit: true, state: state() });
+        const copiedId = '01K00000000000000000000009';
+        cloud.copy.mockResolvedValueOnce({ id: copiedId, name: 'Existing patch', description: 'Updated notes', visibility: 'private', revision: 1, canEdit: true, requiresSaveBeforePublish: true, state: state() });
+        const updating = library.requestAccountSave({ initialFields: { description: 'Updated notes' } });
+        await vi.waitFor(() => expect(document.querySelector('dialog[data-agent-save-dialog]')).not.toBeNull());
+        const updateDialog = document.querySelector('dialog[data-agent-save-dialog]');
+        expect(updateDialog.querySelector('h2').textContent).toBe('Allow agent to update patch?');
+        expect(updateDialog.querySelector('button[type="submit"]').textContent).toBe('Update and publish');
+        updateDialog.querySelector('form').requestSubmit();
+        await vi.waitFor(() => expect(updateDialog.querySelector('[data-conflict] button')).not.toBeNull());
+        updateDialog.querySelector('[data-conflict] button').click();
+        await vi.waitFor(() => expect(updateDialog.querySelector('h2').textContent).toBe('Allow agent to save a copy?'));
+        expect(updateDialog.querySelector('select[name="visibility"]').disabled).toBe(true);
+        expect(updateDialog.querySelector('select[name="visibility"]').value).toBe('private');
+        updateDialog.querySelector('form').requestSubmit();
+        expect(await updating).toMatchObject({
+            saved: true,
+            action: 'copied',
+            record: { id: copiedId, visibility: 'private', requiresSaveBeforePublish: true }
+        });
+        expect(cloud.copy).toHaveBeenCalledWith(id, expect.objectContaining({ expectedRevision: 3, visibility: 'private', copy: true }));
+    });
 });
 
 describe('local storage and patch locations', () => {

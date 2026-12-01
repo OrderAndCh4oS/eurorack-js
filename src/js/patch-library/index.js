@@ -23,7 +23,7 @@ import {
     renderPatchCard,
     renderSection
 } from './catalogue-view.js';
-import { exportPatchRecord, openChoiceDialog, openSaveDialog } from './save-dialog.js';
+import { exportPatchRecord, openChoiceDialog, openSaveDialog, requestAccountSaveDialog } from './save-dialog.js';
 import {
     applySavedToLists,
     clearViewerLists,
@@ -264,6 +264,7 @@ export class PatchLibrary {
     loadLocation() { return loadLocation(this); }
     choose(title, message, choices, options) { return openChoiceDialog(this, title, message, choices, options); }
     openSave(options) { return openSaveDialog(this, options); }
+    requestAccountSave(options) { return requestAccountSaveDialog(this, options); }
     exportRecord(record) { return exportPatchRecord(this, record); }
     toggleVisibility(record) { return togglePatchVisibility(this, record); }
     remove(record) { return removePatch(this, record); }

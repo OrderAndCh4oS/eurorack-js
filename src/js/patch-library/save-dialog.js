@@ -27,26 +27,79 @@ export function openChoiceDialog(library, title, message, choices, { signal } = 
     });
 }
 
-export async function openSaveDialog(library, { copy = false, record = library.active, fromEditor = true, destination, publish = false, stateOverride, initialFields = null } = {}) {
+const countLabel = (value, singular) => `${value} ${singular}${value === 1 ? '' : 's'}`;
+
+function agentContextMessage({ copy, updateCloud, record, state }) {
+    const modules = state?.modules?.length ?? 0;
+    const cables = state?.cables?.length ?? 0;
+    const summary = `${countLabel(modules, 'module')}, ${countLabel(cables, 'cable')}`;
+    if (updateCloud) {
+        return `An agent wants to update your saved patch “${record.name || 'Untitled'}” on your account (${summary}). Review the details below before saving.`;
+    }
+    if (copy) {
+        return `An agent wants to save a private copy of the current rack (${summary}) to your account. Review the details below before saving.`;
+    }
+    return `An agent wants to save the current rack (${summary}) to your account. Review the details below before saving.`;
+}
+
+async function runSaveDialog(library, {
+    copy = false,
+    record = library.active,
+    fromEditor = true,
+    destination,
+    publish = false,
+    stateOverride,
+    initialFields = null,
+    agentRequest = false,
+    lockDestination = false,
+    signal,
+    onPhase
+} = {}) {
+    if (signal?.aborted) return { saved: false, reason: 'aborted' };
     const generation = library.accountGeneration;
     const loadGeneration = library.loadGeneration;
     const accountId = library.user?.id;
     const assertAccount = () => {
         if (generation !== library.accountGeneration || accountId !== library.user?.id) {
-            throw new Error('Your account changed. Close this window and save again.');
+            throw Object.assign(new Error('Your account changed. Close this window and save again.'), { code: 'account-changed' });
+        }
+        if (agentRequest && loadGeneration !== library.loadGeneration) {
+            throw Object.assign(new Error('The open patch changed. Read the rack again before saving.'), { code: 'rack-changed' });
         }
     };
     if (!fromEditor && record?.source === 'cloud' && !record.state) record = { ...await library.cloud.get(record.id), source: 'cloud' };
-    if (generation !== library.accountGeneration) return false;
+    if (signal?.aborted) return { saved: false, reason: 'aborted' };
+    if (generation !== library.accountGeneration || accountId !== library.user?.id) return { saved: false, reason: 'account-changed' };
+    if (agentRequest && loadGeneration !== library.loadGeneration) return { saved: false, reason: 'rack-changed' };
     const state = clone(stateOverride || (fromEditor ? library.app.host.serializePatch() : record.state));
-    copy = copy || ['test', 'demo'].includes(record?.source) || (record?.source === 'cloud' && !record.canEdit) || (destination === 'cloud' && record?.source === 'local' && !!record.provenance?.parentId);
+    let saveAsCopy = Boolean(
+        copy ||
+        ['test', 'demo'].includes(record?.source) ||
+        (record?.source === 'cloud' && !record.canEdit) ||
+        (destination === 'cloud' && record?.source === 'local' && !!record.provenance?.parentId)
+    );
+    const isUpdatingCloud = () => !saveAsCopy && record?.source === 'cloud' && !!record.canEdit;
     const originalName = fromEditor ? library.app.getCurrentPatchName() : record?.name;
-    const suggested = initialFields?.name || `${originalName || 'Untitled'}${copy ? ' (copy)' : ''}`;
+    const suggested = initialFields?.name || `${originalName || 'Untitled'}${saveAsCopy ? ' (copy)' : ''}`;
+    onPhase?.('confirming');
     return new Promise(resolve => {
         const opener = library.document.activeElement;
         const dialog = element(library.document, 'dialog', undefined, 'patch-dialog');
+        if (agentRequest) dialog.dataset.agentSaveDialog = '';
         const form = element(library.document, 'form');
-        const title = element(library.document, 'h2', publish ? 'Save and publish' : copy ? 'Save a copy' : 'Save patch');
+        const headingText = () => {
+            if (!agentRequest) return publish ? 'Save and publish' : saveAsCopy ? 'Save a copy' : 'Save patch';
+            if (isUpdatingCloud()) return 'Allow agent to update patch?';
+            if (saveAsCopy) return 'Allow agent to save a copy?';
+            return 'Allow agent to save patch?';
+        };
+        const submitText = () => {
+            if (!agentRequest) return publish ? 'Save and publish' : saveAsCopy ? 'Save copy' : 'Save';
+            if (saveAsCopy) return 'Save copy';
+            if (visibility.value === 'public') return isUpdatingCloud() ? 'Update and publish' : 'Save and publish';
+            return isUpdatingCloud() ? 'Update patch' : 'Save to account';
+        };
+        const title = element(library.document, 'h2', headingText());
         title.id = 'patch-save-title';
         dialog.setAttribute('aria-labelledby', title.id);
         const field = (labelText, node) => {
@@ -57,6 +110,11 @@ export async function openSaveDialog(library, { copy = false, record = library.a
             return node;
         };
         form.append(title);
+        const agentNote = agentRequest ? element(library.document, 'p', '', 'patch-save-agent-note') : null;
+        if (agentNote) {
+            agentNote.dataset.agentSaveNote = '';
+            form.append(agentNote);
+        }
         const name = field('Patch name', element(library.document, 'input'));
         name.name = 'name';
         name.required = true;
@@ -67,10 +125,11 @@ export async function openSaveDialog(library, { copy = false, record = library.a
         for (const [value, text] of [['local', 'This browser'], ['cloud', 'My account']]) {
             const option = element(library.document, 'option', text);
             option.value = value;
-            option.disabled = value === 'cloud' && !library.user;
+            option.disabled = (value === 'cloud' && !library.user) || (lockDestination && value !== (destination || 'cloud'));
             target.append(option);
         }
         target.value = destination || (library.user && record?.source === 'cloud' ? 'cloud' : 'local');
+        if (lockDestination) target.disabled = true;
         const visibility = field('Visibility', element(library.document, 'select'));
         visibility.name = 'visibility';
         for (const value of ['private', 'public']) {
@@ -78,8 +137,8 @@ export async function openSaveDialog(library, { copy = false, record = library.a
             option.value = value;
             visibility.append(option);
         }
-        visibility.value = copy ? 'private' : publish ? 'public' : initialFields?.visibility || record?.visibility || 'private';
-        visibility.disabled = copy;
+        visibility.value = saveAsCopy ? 'private' : publish ? 'public' : initialFields?.visibility || (isUpdatingCloud() ? record?.visibility : null) || 'private';
+        visibility.disabled = saveAsCopy;
         const description = field('Description (optional)', element(library.document, 'textarea'));
         description.name = 'description';
         description.maxLength = 1000;
@@ -94,23 +153,31 @@ export async function openSaveDialog(library, { copy = false, record = library.a
             form.querySelector('[data-preview-fallback]')?.remove();
             form.querySelector('[data-conflict]')?.remove();
         };
+        const submit = element(library.document, 'button', '', 'primary');
+        submit.type = 'submit';
         const updateFields = () => {
             const cloud = target.value === 'cloud';
             visibility.parentElement.hidden = !cloud;
             description.parentElement.hidden = !cloud;
             author.hidden = !cloud;
+            visibility.disabled = saveAsCopy;
+            if (saveAsCopy) visibility.value = 'private';
+            title.textContent = headingText();
+            if (agentNote) agentNote.textContent = agentContextMessage({ copy: saveAsCopy, updateCloud: isUpdatingCloud(), record, state });
+            if (!saving) submit.textContent = submitText();
             help.textContent = cloud
-                ? copy ? 'Copies start private. Save again before publishing. The original creator stays credited.'
-                    : visibility.value === 'public' ? 'Anyone can open and copy this patch.' : 'Only you can open this patch.'
+                ? saveAsCopy ? 'Copies start private. Save again before publishing. The original creator stays credited.'
+                    : visibility.value === 'public' ? 'Public — anyone can open and copy this patch.' : 'Only you can open this patch.'
                 : 'Saved in this browser only.';
         };
+        let saving = false;
+        let settled = false;
         target.addEventListener('change', () => { clearRecoveryActions(); updateFields(); });
         visibility.addEventListener('change', updateFields);
-        updateFields();
-        if (!library.user && library.config.enabled) {
+        if (!library.user && library.config.enabled && !agentRequest) {
             form.append(library.button('Sign in to save to your account', () => library.run(async () => {
-                const draftFields = { name: name.value.trim(), description: description.value.trim(), visibility: copy ? 'private' : visibility.value };
-                if (await library.signIn({ action: 'save', copy, fields: draftFields }) === 'email') finish(false);
+                const draftFields = { name: name.value.trim(), description: description.value.trim(), visibility: saveAsCopy ? 'private' : visibility.value };
+                if (await library.signIn({ action: 'save', copy: saveAsCopy, fields: draftFields }) === 'email') finish({ saved: false, reason: 'cancelled' });
             })));
         }
         const error = element(library.document, 'p', '', 'patch-dialog-error');
@@ -118,38 +185,50 @@ export async function openSaveDialog(library, { copy = false, record = library.a
         error.setAttribute('role', 'alert');
         form.append(error);
         const actions = element(library.document, 'div', undefined, 'patch-dialog-actions');
-        let saving = false;
-        const finish = result => {
-            if (saving) return;
+        const onAbort = () => {
+            if (!saving) finish({ saved: false, reason: 'aborted' });
+        };
+        const finish = (outcome, { force = false } = {}) => {
+            if (settled || (saving && !force)) return;
+            settled = true;
+            signal?.removeEventListener('abort', onAbort);
+            if (agentRequest && library.closeAgentSave === closeForAgent) library.closeAgentSave = null;
             dialog.close?.();
             dialog.remove();
             if (opener?.isConnected && typeof opener.focus === 'function') opener.focus();
-            resolve(result);
+            resolve(outcome);
         };
-        const cancel = library.button('Cancel', () => finish(false));
-        const submit = element(library.document, 'button', publish ? 'Save and publish' : copy ? 'Save copy' : 'Save', 'primary');
-        submit.type = 'submit';
+        const closeForAgent = (reason = 'cancelled', message) => {
+            if (!saving) finish({ saved: false, reason, ...(message ? { message } : {}) });
+        };
+        if (agentRequest) library.closeAgentSave = closeForAgent;
+        signal?.addEventListener('abort', onAbort, { once: true });
+        const cancel = library.button('Cancel', () => finish({ saved: false, reason: 'cancelled' }));
         actions.append(cancel, submit);
         form.append(actions);
         dialog.append(form);
-        dialog.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
+        dialog.addEventListener('cancel', event => { event.preventDefault(); finish({ saved: false, reason: 'cancelled' }); });
+        updateFields();
         let attempt;
         let saveWithoutPreview = false;
         form.addEventListener('submit', async event => {
             event.preventDefault();
-            if (saving) return;
+            if (saving || settled) return;
             saving = true;
             submit.disabled = true;
             cancel.disabled = true;
             error.hidden = true;
             clearRecoveryActions();
-            const fields = { name: name.value.trim(), description: description.value.trim(), visibility: copy ? 'private' : visibility.value };
+            const fields = { name: name.value.trim(), description: description.value.trim(), visibility: saveAsCopy ? 'private' : visibility.value };
             try {
+                if (!fields.name) throw new Error('Enter a patch name.');
                 let saved;
+                let action = saveAsCopy ? 'copied' : 'created';
                 let previewUnavailable = false;
                 if (target.value === 'local') {
                     submit.textContent = 'Creating previews…';
-                    const updateLocal = !copy && record?.source === 'local';
+                    const updateLocal = !saveAsCopy && record?.source === 'local';
+                    action = updateLocal ? 'updated' : saveAsCopy ? 'copied' : 'created';
                     const provenance = record?.source === 'cloud' ? {
                         ...record.provenance, parentId: record.id, parentRevision: record.revision,
                         parentCreatorName: record.authorName, rootId: record.provenance?.rootId || record.id,
@@ -168,19 +247,21 @@ export async function openSaveDialog(library, { copy = false, record = library.a
                     if (Object.keys(state.plugins).some(plugin => plugin !== 'core')) {
                         throw new Error('Only built-in modules can be saved to an account. Submit tested modules through a GitHub pull request.');
                     }
-                    const fingerprint = snapshot(fields);
+                    const fingerprint = snapshot({ ...fields, copy: saveAsCopy });
                     if (!attempt || attempt.fingerprint !== fingerprint) attempt = { fingerprint, requestId: await library.createId() };
-                    let forkSource = copy && record?.source === 'cloud' ? record : null;
+                    let forkSource = saveAsCopy && record?.source === 'cloud' ? record : null;
                     if (record?.source === 'local' && record.provenance?.parentId) {
                         forkSource = attempt.forkSource || await library.cloud.get(record.provenance.parentId);
                         assertAccount();
                         attempt.forkSource = forkSource;
                     }
                     const isFork = !!forkSource;
-                    const body = { ...fields, state, requestId: attempt.requestId, copy };
+                    const body = { ...fields, state, requestId: attempt.requestId, copy: saveAsCopy };
                     const reuseForkPreview = forkSource?.images?.dark && snapshot(forkSource.state) === snapshot(state);
+                    const reuseExistingPreview = !isFork && isUpdatingCloud() && record?.previewId && record?.images?.dark && snapshot(record.state) === snapshot(state);
                     const skipPrivatePreview = saveWithoutPreview && fields.visibility === 'private';
-                    if (library.config.imagesEnabled && !skipPrivatePreview && !attempt.previewId && !reuseForkPreview) {
+                    if (library.config.imagesEnabled && !skipPrivatePreview && !attempt.previewId && !reuseForkPreview && !reuseExistingPreview) {
+                        onPhase?.('previews');
                         submit.textContent = 'Creating previews…';
                         try {
                             const preview = await library.previewLoader();
@@ -196,11 +277,19 @@ export async function openSaveDialog(library, { copy = false, record = library.a
                     }
                     previewUnavailable = saveWithoutPreview && fields.visibility === 'private';
                     if (attempt.previewId) body.previewId = attempt.previewId;
+                    onPhase?.('saving');
                     submit.textContent = 'Saving…';
                     assertAccount();
-                    if (isFork) saved = await library.cloud.copy(forkSource.id, { ...body, visibility: 'private', expectedRevision: forkSource.revision });
-                    else if (!copy && record?.source === 'cloud' && record.canEdit) saved = await library.cloud.update(record.id, { ...body, expectedRevision: record.revision });
-                    else saved = await library.cloud.create(body);
+                    if (isFork) {
+                        action = 'copied';
+                        saved = await library.cloud.copy(forkSource.id, { ...body, visibility: 'private', expectedRevision: forkSource.revision });
+                    } else if (isUpdatingCloud()) {
+                        action = 'updated';
+                        saved = await library.cloud.update(record.id, { ...body, expectedRevision: record.revision });
+                    } else {
+                        action = saveAsCopy ? 'copied' : 'created';
+                        saved = await library.cloud.create(body);
+                    }
                     assertAccount();
                     saved = { ...saved, source: 'cloud' };
                 }
@@ -218,8 +307,19 @@ export async function openSaveDialog(library, { copy = false, record = library.a
                 if (previewUnavailable && !saved.previewId) notice += ' Preview unavailable.';
                 library.notice(notice, fromEditor ? [] : [['Open copy', () => library.open(saved)]]);
                 saving = false;
-                finish(true);
+                finish({ saved: true, record: saved, action, previewUnavailable });
             } catch (failure) {
+                if (agentRequest && (failure?.code === 'account-changed' || failure?.code === 'rack-changed')) {
+                    saving = false;
+                    finish({ saved: false, reason: failure.code, message: failure.message });
+                    return;
+                }
+                if (signal?.aborted) {
+                    saving = false;
+                    finish({ saved: false, reason: 'aborted' });
+                    return;
+                }
+                onPhase?.('confirming');
                 error.textContent = failure?.message || 'Could not save this patch. Try again.';
                 error.hidden = false;
                 if (attempt?.previewFailed && !form.querySelector('[data-preview-fallback]')) {
@@ -235,27 +335,53 @@ export async function openSaveDialog(library, { copy = false, record = library.a
                 if (failure.status === 409 && !form.querySelector('[data-conflict]')) {
                     const conflict = element(library.document, 'div');
                     conflict.dataset.conflict = '';
-                    conflict.append(
-                        library.button('Save a copy', () => library.run(async () => {
-                            const latest = record?.source === 'cloud' ? { ...await library.cloud.get(record.id), source: 'cloud' } : record;
-                            assertAccount();
-                            saving = false;
-                            finish(false);
-                            void library.openSave({ copy: true, record: latest, fromEditor, stateOverride: state });
-                        })),
-                        library.button('Load saved version', () => {
-                            saving = false;
-                            finish(false);
-                            void library.run(() => library.open(record));
-                        })
-                    );
+                    if (agentRequest) {
+                        const copyButton = library.button('Save a copy', () => library.run(async () => {
+                            copyButton.disabled = true;
+                            try {
+                                const latest = record?.source === 'cloud' ? { ...await library.cloud.get(record.id), source: 'cloud' } : record;
+                                if (settled) return;
+                                if (signal?.aborted) { finish({ saved: false, reason: 'aborted' }); return; }
+                                assertAccount();
+                                record = latest;
+                                saveAsCopy = true;
+                                attempt = null;
+                                error.hidden = true;
+                                clearRecoveryActions();
+                                updateFields();
+                                name.focus();
+                            } finally {
+                                copyButton.disabled = false;
+                            }
+                        }));
+                        conflict.append(copyButton);
+                    } else {
+                        conflict.append(
+                            library.button('Save a copy', () => library.run(async () => {
+                                const latest = record?.source === 'cloud' ? { ...await library.cloud.get(record.id), source: 'cloud' } : record;
+                                assertAccount();
+                                saving = false;
+                                finish({ saved: false, reason: 'cancelled' });
+                                void library.openSave({ copy: true, record: latest, fromEditor, stateOverride: state });
+                            })),
+                            library.button('Load saved version', () => {
+                                saving = false;
+                                finish({ saved: false, reason: 'cancelled' });
+                                void library.run(() => library.open(record));
+                            })
+                        );
+                    }
                     form.append(conflict);
                 }
             } finally {
                 saving = false;
+                if (!settled && signal?.aborted) {
+                    finish({ saved: false, reason: 'aborted' });
+                    return;
+                }
                 submit.disabled = false;
                 cancel.disabled = false;
-                submit.textContent = publish ? 'Save and publish' : copy ? 'Save copy' : 'Save';
+                submit.textContent = submitText();
                 if (dialog.isConnected && !error.hidden) name.focus();
             }
         });
@@ -263,6 +389,21 @@ export async function openSaveDialog(library, { copy = false, record = library.a
         dialog.showModal();
         name.focus();
         name.select();
+    });
+}
+
+export async function openSaveDialog(library, options = {}) {
+    const outcome = await runSaveDialog(library, options);
+    return outcome.saved;
+}
+
+export function requestAccountSaveDialog(library, options = {}) {
+    return runSaveDialog(library, {
+        ...options,
+        fromEditor: true,
+        destination: 'cloud',
+        lockDestination: true,
+        agentRequest: true
     });
 }
 

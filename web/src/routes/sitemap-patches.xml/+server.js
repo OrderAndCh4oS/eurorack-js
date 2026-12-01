@@ -51,6 +51,8 @@ export async function GET({ request, locals }) {
         if (!cursor) break;
     }
     return new Response(urlSet(locals.siteOrigin, paths), { headers: {
-        'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'private, no-store'
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Vercel-CDN-Cache-Control': 'no-store'
     } });
 }

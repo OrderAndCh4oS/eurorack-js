@@ -127,8 +127,11 @@ describe('build asset bundling and preload contracts', () => {
         const devServer = await readFile('scripts/dev-server.mjs', 'utf8');
         const jsHeader = vercel.headers.find(rule => rule.source.startsWith('/js/app/'));
         const cssHeader = vercel.headers.find(rule => rule.source.startsWith('/styles/'));
+        const sitemapHeader = vercel.headers.find(rule => rule.source === '/sitemap.xml');
         expect(jsHeader.headers).toContainEqual({ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' });
         expect(cssHeader.headers).toContainEqual({ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' });
+        expect(sitemapHeader.headers).toContainEqual({ key: 'Content-Type', value: 'application/xml; charset=utf-8' });
+        expect(sitemapHeader.headers).toContainEqual({ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' });
         for (const name of ['rack', 'patch-start', 'modules', 'sampler-kits', 'demo-patches', 'processor', 'theme-mode', 'tooltip', 'content-page', 'patch-detail', 'email-sign-in', 'midi-controller', 'midi-drum-controller']) {
             expect(jsHeader.source).toContain(name);
             expect(devServer).toContain(name);

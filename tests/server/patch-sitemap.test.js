@@ -20,8 +20,9 @@ it('reads all public sitemap pages anonymously and uses the canonical origin', a
     });
     const result = await GET({ request: request(), locals: { siteOrigin, patchApi } });
     expect(result.status).toBe(200);
-    expect(result.headers.get('Content-Type')).toContain('application/xml');
-    expect(result.headers.get('Cache-Control')).toContain('no-store');
+    expect(result.headers.get('Content-Type')).toBe('application/xml; charset=utf-8');
+    expect(result.headers.get('Cache-Control')).toBe('no-store');
+    expect(result.headers.get('Vercel-CDN-Cache-Control')).toBe('no-store');
     const urls = [...(await result.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
     expect(urls).toEqual(ids.map(id => siteOrigin + '/patches/' + id));
     expect(patchApi).toHaveBeenCalledTimes(2);

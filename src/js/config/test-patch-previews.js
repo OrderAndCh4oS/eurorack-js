@@ -1638,6 +1638,24 @@ export const TEST_PATCH_PREVIEWS = {
       "bytes": 22784
     }
   },
+  "Test - KAPUTT": {
+    "light": {
+      "key": "b8b92ffaf4ae3b405682e19eb0911827c980fef8b20cea434ea3b6c4b0861657",
+      "rendererVersion": "rack-industrial-v7",
+      "file": "75a738779160c37189eeaa75ed38447ea292619911cdb8107a78fced1d4feca9.webp",
+      "width": 381,
+      "height": 480,
+      "bytes": 37300
+    },
+    "dark": {
+      "key": "699d6e8100a1776cf4f8e6631dda1b889c8a3c21d32d38a37d2ed5d1ad9a2d17",
+      "rendererVersion": "rack-industrial-v7",
+      "file": "fe71648c00bed033c784bf4064f666c8e0d515647929cf10e760e30e982c716b.webp",
+      "width": 381,
+      "height": 480,
+      "bytes": 36686
+    }
+  },
   "Test - Drone Voice": {
     "light": {
       "key": "3e21ae7bfd8e892b1bfd499a3e0dc464c545c676389135de6794bed7c8539687",

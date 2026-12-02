@@ -6,6 +6,10 @@ The rack now has 94 core definitions, including four flagship drum voices and th
 
 The November 28 follow-up contains measurements for HAT, VERB and TAPE, exposure across 34 published patches, and validation of three new instruments and seventeen upgrades. [Upgrade priorities and public listening fixtures](topics/dsp-upgrade-review.md#research-order-and-listening-comparisons) · [Evaluation method for future changes](topics/evaluating-module-sound.md)
 
+## December 2 KAPUTT glitch effect
+
+KAPUTT adds a twelve-pad, clocked glitch effect over a twelve-second stereo ring, ported from the Kaputt web instrument. Across all twelve effects at three amounts, plus overlapping holds, it matched the web engine to Float32 rounding at 48 kHz. Its two rings take 4.6 MB per instance at 48 kHz, the largest fixed allocation of any core module. Warmed p99 stayed below 250 µs per 128-frame block. Listening remains open. [KAPUTT](modules/kaputt.md)
+
 ## November 30 mixer headroom, fractional holds and granular reverb
 
 In a 24-second seeded render of the saved 29-module PYRRHIC rack, revision `8a8a42d` produced 246 samples exactly at ±5 V across the two DJ FILTER outputs and 674 across the COMP outputs. The corrected engine produced zero at both stages. COMP peaked at 4.971 V on the left and 4.966 V on the right. A separate Chrome WebMCP run with all four corrected modules in a test rack confirmed that DJ FILTER's Over light came on for hot mixer input and cleared after a live gain reduction. [DJ FILTER headroom](modules/dj-filter.md) · [COMP overload and recovery](modules/comp.md)

@@ -85,8 +85,9 @@ const KAPUTT_URL = 'https://nader.io/projects/kaputt/';
 const NADER_URL = 'https://nader.io/';
 
 /**
- * Put an (i) button on the header's left edge that toggles an about layer over
- * the panel. It closes on a second click, Escape or a press outside it.
+ * Put an (i) button on the header's left edge that reveals an about layer on
+ * hover (staying open across the gap via a CSS ::before hover bridge until
+ * the pointer exits) and can also be pinned/closed by click or Escape.
  * Buttons and links are panel controls, so pressing them never drags the
  * module; the rack's own remove button keeps the header's right corner.
  */
@@ -106,7 +107,6 @@ function addInfoLayer(instance, onCleanup) {
     const layerId = `kp-about-${instance.id}`;
     const button = make('button', 'kp-info', 'i');
     button.type = 'button';
-    button.title = 'About KAPUTT';
     button.setAttribute('aria-label', 'About KAPUTT');
     button.setAttribute('aria-expanded', 'false');
     button.setAttribute('aria-controls', layerId);
@@ -114,7 +114,6 @@ function addInfoLayer(instance, onCleanup) {
 
     const layer = make('div', 'kp-about');
     layer.id = layerId;
-    layer.hidden = true;
     layer.setAttribute('role', 'dialog');
     layer.setAttribute('aria-label', 'About KAPUTT');
     const stripe = make('div', 'kp-stripe');
@@ -156,30 +155,49 @@ function addInfoLayer(instance, onCleanup) {
     layer.addEventListener('mousedown', keepInLayer);
     layer.addEventListener('click', keepInLayer);
 
-    const setOpen = open => {
-        layer.hidden = !open;
+    let pinned = false;
+    const setPinned = open => {
+        pinned = open;
         button.setAttribute('aria-expanded', String(open));
+        if (open) {
+            delete button.dataset.dismissed;
+            delete layer.dataset.dismissed;
+        }
+    };
+    const dismiss = (restoreFocus = false) => {
+        setPinned(false);
+        button.dataset.dismissed = '';
+        layer.dataset.dismissed = '';
+        if (restoreFocus) button.focus({ preventScroll: true });
+    };
+    const clearDismissed = () => {
+        delete button.dataset.dismissed;
+        delete layer.dataset.dismissed;
     };
     const onButton = event => {
         event.stopPropagation();
-        setOpen(layer.hidden);
+        if (pinned) dismiss(false);
+        else setPinned(true);
     };
-    const onClose = () => {
-        setOpen(false);
-        button.focus({ preventScroll: true });
-    };
+    const onClose = () => dismiss(false);
     const onOutside = event => {
-        if (!layer.hidden && !layer.contains(event.target) && !button.contains(event.target)) setOpen(false);
+        if (pinned && !layer.contains(event.target) && !button.contains(event.target)) setPinned(false);
     };
     const onKey = event => {
-        if (event.key === 'Escape' && !layer.hidden) onClose();
+        if (event.key !== 'Escape') return;
+        const active = pinned || layer.contains(doc.activeElement) || button.matches(':hover') || layer.matches(':hover');
+        if (active) dismiss(true);
     };
     button.addEventListener('click', onButton);
+    button.addEventListener('pointerenter', clearDismissed);
+    button.addEventListener('pointerleave', clearDismissed);
     close.addEventListener('click', onClose);
     doc.addEventListener('pointerdown', onOutside, true);
     doc.addEventListener('keydown', onKey);
     onCleanup?.(() => {
         button.removeEventListener('click', onButton);
+        button.removeEventListener('pointerenter', clearDismissed);
+        button.removeEventListener('pointerleave', clearDismissed);
         close.removeEventListener('click', onClose);
         doc.removeEventListener('pointerdown', onOutside, true);
         doc.removeEventListener('keydown', onKey);
@@ -246,6 +264,7 @@ export default {
         }
         body .module.module-type-kaputt .module-label {
             color: var(--kp-ink);
+            font-weight: 400;
             letter-spacing: 0.32em;
             text-shadow: -1px 0 #ff3d6e, 1px 0 #3de0f0;
         }
@@ -330,7 +349,7 @@ export default {
             position: absolute;
             top: 3px;
             left: 5px;
-            z-index: 2;
+            z-index: 6;
             width: 13px;
             height: 13px;
             padding: 0;
@@ -347,8 +366,12 @@ export default {
         }
         .module-type-kaputt:hover .kp-info,
         .module-type-kaputt .kp-info:focus-visible,
-        .module-type-kaputt .kp-info[aria-expanded="true"] { opacity: 1; border-color: var(--kp-ink); color: var(--kp-ink); }
+        .module-type-kaputt .kp-info[aria-expanded="true"],
+        .module-type-kaputt:has(.kp-about:hover, .kp-about :focus-visible) .kp-info {
+            opacity: 1; border-color: var(--kp-ink); color: var(--kp-ink);
+        }
         .module-type-kaputt .kp-about {
+            display: none;
             position: absolute;
             top: 22px;
             left: 8px;
@@ -362,9 +385,22 @@ export default {
             font: 9px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
             text-align: left;
         }
-        .module-type-kaputt .kp-about[hidden] { display: none; }
+        /* Hover corridor between (i) and the card so gliding diagonally never drops :hover. */
+        .module-type-kaputt .kp-about::before {
+            content: '';
+            position: absolute;
+            top: -20px;
+            left: -4px;
+            right: -1px;
+            height: 20px;
+            clip-path: polygon(0 0, 15px 0, 100% 100%, 0 100%);
+        }
+        .module-type-kaputt .kp-info:not([data-dismissed]):hover + .kp-about,
+        .module-type-kaputt .kp-about:not([data-dismissed]):hover,
+        .module-type-kaputt .kp-info[aria-expanded="true"] + .kp-about,
+        .module-type-kaputt .kp-about:has(:focus-visible) { display: block; }
         .module-type-kaputt .kp-about .kp-stripe { margin: -12px -12px 10px; }
-        .module-type-kaputt .kp-about h3 { margin: 0 0 2px; font-size: 11px; letter-spacing: 0.3em; text-shadow: -1px 0 #ff3d6e, 1px 0 #3de0f0; }
+        .module-type-kaputt .kp-about h3 { margin: 0 0 2px; font-size: 11px; font-weight: 400; letter-spacing: 0.3em; text-shadow: -1px 0 #ff3d6e, 1px 0 #3de0f0; }
         .module-type-kaputt .kp-about .kp-tag { margin: 0 0 8px; color: var(--kp-sub); font-weight: 700; letter-spacing: 0.18em; font-size: 7px; }
         .module-type-kaputt .kp-about p { margin: 0 0 8px; color: var(--kp-muted); }
         .module-type-kaputt .kp-about p a { color: var(--kp-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }

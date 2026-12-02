@@ -279,15 +279,17 @@ body.midi-learn-mode [data-module][data-param] {
 
 .module .remove-btn {
     position: absolute;
-    top: 4px;
-    right: 4px;
-    width: 16px;
-    height: 16px;
+    top: 2px;
+    right: 3px;
+    width: 13px;
+    height: 13px;
+    padding: 0;
     background: rgba(180, 60, 60, 0.9);
     border: none;
     border-radius: 50%;
     color: #fff;
-    font-size: 10px;
+    font-size: 9px;
+    line-height: 1;
     cursor: pointer;
     opacity: 0;
     transition: opacity 0.15s;

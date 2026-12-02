@@ -3,7 +3,7 @@
  *
  * Exercises every custom-rendered module in one diagnostic patch:
  * sequencers, looper, recorder, scope, spectrum, plot, spectrogram, VU meter,
- * joystick, CV recorder, low pass gate, and ensemble oscillator.
+ * joystick, CV recorder, low pass gate, ensemble oscillator, and KAPUTT.
  */
 export default {
     "name": "Test - Custom Modules",
@@ -141,7 +141,8 @@ export default {
             { "id": "gateSeq", "type": "gate-seq", "row": 4, "index": 0 },
             { "id": "sampler", "type": "slice-sampler", "row": 4, "index": 1 },
             { "id": "sampleOut", "type": "out", "row": 4, "index": 2 },
-            { "id": "blank", "type": "spacer", "row": 4, "index": 3 }
+            { "id": "blank", "type": "spacer", "row": 4, "index": 3 },
+            { "id": "kaputt", "type": "kaputt", "row": 4, "index": 4 }
         ],
         "params": {
             "blank": { "hp": 7, "style": "contour" },
@@ -325,6 +326,8 @@ export default {
             }
         },
         "cables": [
+            { "fromModule": "clock", "fromPort": "clock", "toModule": "kaputt", "toPort": "clk" },
+            { "fromModule": "vca", "fromPort": "ch1Out", "toModule": "kaputt", "toPort": "inL" },
             { "fromModule": "clock", "fromPort": "clock", "toModule": "gateSeq", "toPort": "clock" },
             { "fromModule": "clock", "fromPort": "clock", "toModule": "sampler", "toPort": "trigA" },
             { "fromModule": "gateSeq", "fromPort": "b", "toModule": "sampler", "toPort": "trigB" },

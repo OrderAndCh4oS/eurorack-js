@@ -347,7 +347,7 @@ export default {
         body .module-type-kaputt .kp-jacks .jack-label { color: var(--pad-ink, var(--kp-muted)); }
         .module-type-kaputt .kp-info {
             position: absolute;
-            top: 3px;
+            top: 2px;
             left: 5px;
             z-index: 6;
             width: 13px;
@@ -389,10 +389,10 @@ export default {
         .module-type-kaputt .kp-about::before {
             content: '';
             position: absolute;
-            top: -20px;
+            top: -21px;
             left: -4px;
             right: -1px;
-            height: 20px;
+            height: 21px;
             clip-path: polygon(0 0, 15px 0, 100% 100%, 0 100%);
         }
         .module-type-kaputt .kp-info:not([data-dismissed]):hover + .kp-about,

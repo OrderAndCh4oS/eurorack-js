@@ -123,6 +123,7 @@
     {"source":"/","has":[{"type":"query","key":"test","value":{"eq":"Test - Stereo Warming Unit"}}],"destination":"/playable-demos/stereo-warming-unit.html"},
     {"source":"/","has":[{"type":"query","key":"test","value":{"eq":"Test - Transient Gate"}}],"destination":"/playable-demos/transient-gate.html"},
     {"source":"/","has":[{"type":"query","key":"test","value":{"eq":"Test - Console Strip"}}],"destination":"/playable-demos/console-strip.html"},
+    {"source":"/","has":[{"type":"query","key":"test","value":{"eq":"Test - KAPUTT"}}],"destination":"/playable-demos/kaputt.html"},
     {"source":"/","has":[{"type":"query","key":"test","value":{"eq":"Test - Drone Voice"}}],"destination":"/playable-demos/drone-voice.html"},
     {"source":"/","has":[{"type":"query","key":"test","value":{"eq":"Test - Hat Only"}}],"destination":"/playable-demos/hat-only.html"},
     { "source": "/", "destination": "/rack-home.html" },

@@ -1316,20 +1316,20 @@ export const TEST_PATCH_PREVIEWS = {
   },
   "Test - Custom Modules": {
     "light": {
-      "key": "8924eb407fe3e178bac77097a815d485ff4fe503c9b2ff40532ad9f414db449a",
+      "key": "bbf7a1371b2b0388ce97a4c53395d6a51a2cf04f7cc2b1cd46ec0f1e83686b57",
       "rendererVersion": "rack-industrial-v7",
-      "file": "3a6dc753c586f9deb2ca49db0c7bde350a4f58b802ac01ddb6eaa4d508444cb8.webp",
-      "width": 338,
+      "file": "733c1b8057b263d0c9605cc2b49c39c488d7aa49396c6b73ee0820663c7ad75d.webp",
+      "width": 335,
       "height": 480,
-      "bytes": 39588
+      "bytes": 43224
     },
     "dark": {
-      "key": "f12e405a0f9ae80a7f7443817cdee7c2702e79d30dd7ad114e8dfe1a3c27e9f6",
+      "key": "6b26675eecee416cb601ccd901c16e69e7244155e792b0294e7d5abbf902382e",
       "rendererVersion": "rack-industrial-v7",
-      "file": "823f575e6605368a1ab6733a35f627b0bd7038920e05467b167969b7d03051d4.webp",
-      "width": 338,
+      "file": "04430eb9b337096f55f172b77a59402b7c112a9931274bfa66f97e13d23c3cb4.webp",
+      "width": 335,
       "height": 480,
-      "bytes": 38860
+      "bytes": 42936
     }
   },
   "Test - MIDI-CV": {
@@ -1636,6 +1636,24 @@ export const TEST_PATCH_PREVIEWS = {
       "width": 319,
       "height": 414,
       "bytes": 22784
+    }
+  },
+  "Test - KAPUTT": {
+    "light": {
+      "key": "b8b92ffaf4ae3b405682e19eb0911827c980fef8b20cea434ea3b6c4b0861657",
+      "rendererVersion": "rack-industrial-v7",
+      "file": "2b96e80577a4ea921485a98db4c878f7a2b11c748d16220daf0642ebda9efbf3.webp",
+      "width": 379,
+      "height": 480,
+      "bytes": 38852
+    },
+    "dark": {
+      "key": "699d6e8100a1776cf4f8e6631dda1b889c8a3c21d32d38a37d2ed5d1ad9a2d17",
+      "rendererVersion": "rack-industrial-v7",
+      "file": "2ed549a801045e49d962d3aaef6fa21ca6caadd1ab8e13896f46dc2aed7d7f1b.webp",
+      "width": 379,
+      "height": 480,
+      "bytes": 38440
     }
   },
   "Test - Drone Voice": {

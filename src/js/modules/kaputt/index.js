@@ -75,6 +75,121 @@ const AMT = FX.map(f => 'amt' + cap(f.id));
 const GATE_IN = FX.map(f => 'g' + cap(f.id));
 const LED = FX.map(f => 'led' + cap(f.id));
 
+/** Who made KAPUTT and where to find it. Opened from the (i) next to the panel name. */
+const ABOUT_LINKS = [
+    ['Module Guide', '/docs/modules/kaputt'],
+    ['nader.io', 'https://nader.io/'],
+    ['@nadcsr', 'https://x.com/nadcsr']
+];
+const KAPUTT_URL = 'https://nader.io/projects/kaputt/';
+const NADER_URL = 'https://nader.io/';
+
+/**
+ * Put an (i) button after the panel name that toggles an about layer over
+ * the panel. It closes on a second click, Escape or a press outside it.
+ * Buttons and links are panel controls, so pressing them never drags the
+ * module; the rack's own remove button keeps the header's right corner.
+ */
+function addInfoLayer(instance, onCleanup) {
+    // The header is the rack's own select-module button, so the (i) sits on
+    // the panel beside it rather than inside it.
+    const panel = instance?.element;
+    if (!panel) return;
+    const doc = panel.ownerDocument;
+    const make = (tag, className, text) => {
+        const node = doc.createElement(tag);
+        if (className) node.className = className;
+        if (text) node.textContent = text;
+        return node;
+    };
+
+    const layerId = `kp-about-${instance.id}`;
+    const button = make('button', 'kp-info', 'i');
+    button.type = 'button';
+    button.title = 'About KAPUTT';
+    button.setAttribute('aria-label', 'About KAPUTT');
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-controls', layerId);
+    panel.appendChild(button);
+
+    const layer = make('div', 'kp-about');
+    layer.id = layerId;
+    layer.hidden = true;
+    layer.setAttribute('role', 'dialog');
+    layer.setAttribute('aria-label', 'About KAPUTT');
+    const stripe = make('div', 'kp-stripe');
+    FX.forEach(f => {
+        const band = make('span');
+        band.style.setProperty('--pad', f.colour);
+        if (f.light) band.style.setProperty('--pad-light', f.light);
+        stripe.appendChild(band);
+    });
+    const close = make('button', 'kp-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close');
+    const link = (text, href) => {
+        const a = make('a', '', text);
+        a.href = href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        return a;
+    };
+    const credit = make('p');
+    credit.append('The rack version of ', link('Kaputt', KAPUTT_URL), ' by ', link('Nader', NADER_URL), '.');
+    const row = make('p', 'kp-links');
+    ABOUT_LINKS.forEach(([text, href], i) => {
+        if (i) row.append(make('span', 'kp-sep', '|'));
+        row.append(link(text, href));
+    });
+    layer.append(
+        stripe,
+        close,
+        make('h3', '', 'KAPUTT'),
+        make('p', 'kp-tag', 'THE GLITCH SOUND MACHINE'),
+        make('p', '', 'Keeps the last twelve seconds of what you patch in and reads it back wrong. Hold a pad: the last time pad pressed wins, colour pads stack. Gates and Chaos can hold pads too.'),
+        credit,
+        row
+    );
+    panel.appendChild(layer);
+    // Reading or selecting text in the layer must not select or drag the module.
+    const keepInLayer = event => event.stopPropagation();
+    layer.addEventListener('mousedown', keepInLayer);
+    layer.addEventListener('click', keepInLayer);
+
+    const setOpen = open => {
+        layer.hidden = !open;
+        button.setAttribute('aria-expanded', String(open));
+    };
+    const onButton = event => {
+        event.stopPropagation();
+        setOpen(layer.hidden);
+    };
+    const onClose = () => {
+        setOpen(false);
+        button.focus({ preventScroll: true });
+    };
+    const onOutside = event => {
+        if (!layer.hidden && !layer.contains(event.target) && !button.contains(event.target)) setOpen(false);
+    };
+    const onKey = event => {
+        if (event.key === 'Escape' && !layer.hidden) onClose();
+    };
+    button.addEventListener('click', onButton);
+    close.addEventListener('click', onClose);
+    doc.addEventListener('pointerdown', onOutside, true);
+    doc.addEventListener('keydown', onKey);
+    onCleanup?.(() => {
+        button.removeEventListener('click', onButton);
+        close.removeEventListener('click', onClose);
+        doc.removeEventListener('pointerdown', onOutside, true);
+        doc.removeEventListener('keydown', onKey);
+        layer.removeEventListener('mousedown', keepInLayer);
+        layer.removeEventListener('click', keepInLayer);
+        button.remove();
+        layer.remove();
+    });
+}
+
 export default {
     id: 'kaputt',
     name: 'KAPUTT',
@@ -211,6 +326,59 @@ export default {
         .kp-jacks { display: grid; grid-template-columns: repeat(9, 1fr); row-gap: 3px; margin-top: auto; }
         .kp-jacks .jack-container { min-width: 0; }
         body .module-type-kaputt .kp-jacks .jack-label { color: var(--pad-ink, var(--kp-muted)); }
+        .kp-info {
+            position: absolute;
+            top: 3px;
+            left: calc(50% + 34px);
+            z-index: 2;
+            width: 13px;
+            height: 13px;
+            padding: 0;
+            border: 1px solid var(--kp-muted);
+            border-radius: 50%;
+            background: transparent;
+            color: var(--kp-muted);
+            font: italic 700 9px/1 Georgia, serif;
+            letter-spacing: 0;
+            text-shadow: none;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.15s;
+        }
+        .module-type-kaputt:hover .kp-info,
+        .kp-info:focus-visible,
+        .kp-info[aria-expanded="true"] { opacity: 1; border-color: var(--kp-ink); color: var(--kp-ink); }
+        .kp-about {
+            position: absolute;
+            top: 22px;
+            left: 8px;
+            right: 8px;
+            z-index: 5;
+            padding: 12px 12px 10px;
+            background: var(--kp-face);
+            border: 1px solid var(--kp-ink);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+            color: var(--kp-ink);
+            font: 9px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+            text-align: left;
+        }
+        .kp-about[hidden] { display: none; }
+        .kp-about .kp-stripe { margin: -12px -12px 10px; }
+        .kp-about h3 { margin: 0 0 2px; font-size: 11px; letter-spacing: 0.3em; text-shadow: -1px 0 #ff3d6e, 1px 0 #3de0f0; }
+        .kp-about .kp-tag { margin: 0 0 8px; color: var(--kp-sub); font-weight: 700; letter-spacing: 0.18em; font-size: 7px; }
+        .kp-about p { margin: 0 0 8px; color: var(--kp-muted); }
+        .kp-about p a { color: var(--kp-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+        .kp-about .kp-links {
+            display: flex; justify-content: center; gap: 8px; margin: 10px 0 0; padding-top: 8px;
+            border-top: 1px solid color-mix(in srgb, var(--kp-ink) 20%, transparent);
+        }
+        .kp-about .kp-links a { text-decoration: none; }
+        .kp-about .kp-sep { color: var(--kp-muted); }
+        .kp-about a:hover, .kp-about a:focus-visible { color: #ff3d6e; }
+        .kp-about .kp-close {
+            position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; padding: 0;
+            border: 0; background: transparent; color: var(--kp-muted); font: 13px/1 ui-monospace, monospace; cursor: pointer;
+        }
     `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
@@ -585,7 +753,7 @@ export default {
      * toolkit's, so MIDI Learn and the audio thread see the same params as
      * the declarative schema below.
      */
-    render(container, { instance, toolkit }) {
+    render(container, { instance, toolkit, onCleanup }) {
         const params = instance?.dsp?.params || {};
         const el = (tag, className, text) => {
             const node = document.createElement(tag);
@@ -652,6 +820,7 @@ export default {
         jack('outR', 'Out R', 'output', 'audio');
         root.appendChild(jacks);
         container.appendChild(root);
+        addInfoLayer(instance, onCleanup);
 
         // Amount fill and readout follow the knob, a saved patch or MIDI.
         const update = () => {

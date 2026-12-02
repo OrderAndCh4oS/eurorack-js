@@ -36,28 +36,37 @@ const sweep = (lo, hi, a) => lo * Math.pow(hi / lo, a);
 
 /** A minor pentatonic from A1 up, so the comb always rings on a note. */
 const COMB_HZ = [];
+const COMB_NAMES = [];
 for (let oct = 0; oct < 4; oct++) {
-    for (const semi of [0, 3, 5, 7, 10]) COMB_HZ.push(55 * Math.pow(2, (oct * 12 + semi) / 12));
+    for (const semi of [0, 3, 5, 7, 10]) {
+        COMB_HZ.push(55 * Math.pow(2, (oct * 12 + semi) / 12));
+        COMB_NAMES.push(`${['A', 'C', 'D', 'E', 'G'][[0, 3, 5, 7, 10].indexOf(semi)]}${semi >= 3 ? oct + 2 : oct + 1}`);
+    }
 }
+
+/** Panel readouts, as the web pads show them. Lengths are in sixteenth notes. */
+const NOTE = { 16: '1 bar', 8: '1/2', 4: '1/4', 2: '1/8', 1: '1/16', 0.5: '1/32', 0.25: '1/64', 0.125: '1/128' };
+const SPEED = { 0.25: '¼×', 0.5: '½×', 0.75: '¾×', 1: '1×', 2: '2×' };
+const ms = v => `${Math.round(v)} ms`;
 
 /*
  * The twelve effects in pad order, as on the web page. `value` turns the
- * amount (0 to 1) into the number the DSP wants. Lengths are in
- * sixteenth-note steps.
+ * amount (0 to 1) into the number the DSP wants. `colour` and `show` are
+ * the panel's pad colour and readout, from the web instrument.
  */
 const FX = [
-    { id: 'stutter', label: 'Stut', amt: 0.3, weight: 3, value: a => zone([2, 1, 0.5, 0.25, 0.125], a) },
-    { id: 'ratchet', label: 'Rtch', amt: 0.5, weight: 2, value: a => 0.92 - 0.42 * a },
-    { id: 'reverse', label: 'Rev', amt: 0.5, weight: 2, value: a => zone([0.5, 1, 2], a) },
-    { id: 'tape', label: 'Tape', amt: 0.5, weight: 1, value: a => zone([16, 8, 4, 2, 1], a) },
-    { id: 'scramble', label: 'Scrm', amt: 0.3, weight: 2, value: a => zone([2, 1, 0.5, 0.25], a) },
-    { id: 'freeze', label: 'Frz', amt: 0.4, weight: 1, value: a => sweep(260, 14, a) },
-    { id: 'skip', label: 'Skip', amt: 0.45, weight: 2, value: a => sweep(140, 10, a) },
-    { id: 'slow', label: 'Slow', amt: 0.5, weight: 1, value: a => zone([0.75, 0.5, 0.25], a) },
-    { id: 'comb', label: 'Comb', amt: 0.4, weight: 1, value: a => zone(COMB_HZ, a) },
-    { id: 'ring', label: 'Ring', amt: 0.55, weight: 1, value: a => sweep(30, 4000, a) },
-    { id: 'crush', label: 'Crsh', amt: 0.6, weight: 2, value: a => a },
-    { id: 'gate', label: 'Gate', amt: 0.4, weight: 2, value: a => zone([4, 2, 1, 0.5], a) }
+    { id: 'stutter', label: 'Stut', amt: 0.3, weight: 3, colour: '#ff3d6e', value: a => zone([2, 1, 0.5, 0.25, 0.125], a), show: v => NOTE[v] },
+    { id: 'ratchet', label: 'Rtch', amt: 0.5, weight: 2, colour: '#ff7a3d', value: a => 0.92 - 0.42 * a, show: v => `×${v.toFixed(2)}` },
+    { id: 'reverse', label: 'Rev', amt: 0.5, weight: 2, colour: '#ffc53d', value: a => zone([0.5, 1, 2], a), show: v => SPEED[v] },
+    { id: 'tape', label: 'Tape', amt: 0.5, weight: 1, colour: '#f5f03d', value: a => zone([16, 8, 4, 2, 1], a), show: v => NOTE[v] },
+    { id: 'scramble', label: 'Scrm', amt: 0.3, weight: 2, colour: '#a6f03d', value: a => zone([2, 1, 0.5, 0.25], a), show: v => NOTE[v] },
+    { id: 'freeze', label: 'Frz', amt: 0.4, weight: 1, colour: '#3df0a0', value: a => sweep(260, 14, a), show: ms },
+    { id: 'skip', label: 'Skip', amt: 0.45, weight: 2, colour: '#3de0f0', value: a => sweep(140, 10, a), show: ms },
+    { id: 'slow', label: 'Slow', amt: 0.5, weight: 1, colour: '#3d9bff', value: a => zone([0.75, 0.5, 0.25], a), show: v => SPEED[v] },
+    { id: 'comb', label: 'Comb', amt: 0.4, weight: 1, colour: '#7a6bff', value: a => zone(COMB_HZ, a), show: v => COMB_NAMES[COMB_HZ.indexOf(v)] },
+    { id: 'ring', label: 'Ring', amt: 0.55, weight: 1, colour: '#b85cff', value: a => sweep(30, 4000, a), show: v => `${Math.round(v)} Hz` },
+    { id: 'crush', label: 'Crsh', amt: 0.6, weight: 2, colour: '#f05cf0', value: a => a, show: v => `${Math.round(12 - 9 * v)} bit` },
+    { id: 'gate', label: 'Gate', amt: 0.4, weight: 2, colour: '#f2f2f0', light: '#2c2c2a', value: a => zone([4, 2, 1, 0.5], a), show: v => NOTE[v] }
 ];
 const WEIGHT = FX.reduce((sum, f) => sum + f.weight, 0);
 
@@ -72,6 +81,137 @@ export default {
     hp: 16,
     color: 'module-color-one',
     category: 'effect',
+
+    // The panel reads only params and LEDs; the DSP never edits its own params.
+    telemetry: { fields: [], methods: [], params: [] },
+
+    // After the web instrument: a black face in the rack's dark theme and a
+    // paper face in its light theme. Pad text and edges in light mode use a
+    // darkened mix of each pad colour so yellow, lime and white stay legible.
+    css: `
+        body .module.module-type-kaputt {
+            --factory-module-bg: #f4f1e7;
+            --factory-module-header: #ebe7da;
+            --kp-face: #fbf9f2;
+            --kp-ink: #0b0b09;
+            --kp-muted: #57564e;
+            --kp-mix: 58%;
+            --kp-mix-base: #0b0b09;
+            --kp-tint: 30%;
+            --kp-held-ink: #0b0b09;
+            --kp-sub: #8a6d00;
+        }
+        body.theme-dark .module.module-type-kaputt {
+            --factory-module-bg: #0d0d0e;
+            --factory-module-header: #161617;
+            --factory-module-dark-bg: #0d0d0e;
+            --factory-module-dark-header: #161617;
+            --factory-ink: #b7b3a8;
+            --factory-paper: #171813;
+            --factory-muted: #8d8a80;
+            --hw-face-top: #3a3c35;
+            --hw-face-bottom: #171813;
+            --hw-face-hover: #474a40;
+            --hw-edge: #b7b3a8;
+            --hw-ink: #f0eee2;
+            --hw-muted: #8d8a80;
+            --hw-highlight: rgba(255, 255, 255, 0.14);
+            --hw-shadow: rgba(0, 0, 0, 0.82);
+            --hw-well: #090a08;
+            --hw-track: #050605;
+            --kp-face: #151517;
+            --kp-ink: #f4f2ea;
+            --kp-muted: #8d8a80;
+            --kp-mix: 100%;
+            --kp-mix-base: #151517;
+            --kp-tint: 26%;
+            --kp-held-ink: #0d0d0e;
+            --kp-sub: #f2e94e;
+            color: #f0eee2;
+        }
+        body .module.module-type-kaputt .module-label {
+            color: var(--kp-ink);
+            letter-spacing: 0.32em;
+            text-shadow: -1px 0 #ff3d6e, 1px 0 #3de0f0;
+        }
+        .kp {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            gap: 7px;
+            padding: 0 3px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+        .kp-stripe { display: grid; grid-template-columns: repeat(12, 1fr); height: 4px; margin: -4px -4px 0; }
+        .kp-stripe span, .kp-pad, .kp-jacks .jack-container { --hue: var(--pad-light, var(--pad)); }
+        body.theme-dark .module-type-kaputt :is(.kp-stripe span, .kp-pad, .kp-jacks .jack-container) { --hue: var(--pad); }
+        .kp-stripe span { background: var(--hue); }
+        .kp-top { display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
+        body .module-type-kaputt .kp-top .knob-label { color: var(--kp-muted); }
+        .kp-clock { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 7px; letter-spacing: 0.2em; color: var(--kp-muted); }
+        .kp-sub { font-size: 7px; font-weight: 700; letter-spacing: 0.22em; color: var(--kp-sub); }
+        .kp-pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 2px; }
+        .kp-pad, .kp-jacks .jack-container {
+            --pad-ink: color-mix(in srgb, var(--hue) var(--kp-mix), var(--kp-mix-base));
+        }
+        .kp-pad {
+            position: relative;
+            height: 62px;
+            border: 1px solid color-mix(in srgb, var(--pad-ink) 75%, transparent);
+            background: var(--kp-face);
+            overflow: hidden;
+        }
+        .kp-fill {
+            position: absolute;
+            inset: 0 auto 0 0;
+            background: color-mix(in srgb, var(--hue) var(--kp-tint), transparent);
+            border-right: 1px solid color-mix(in srgb, var(--pad-ink) 55%, transparent);
+            pointer-events: none;
+        }
+        .kp-pad .kp-btn.action-btn {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            min-width: 0;
+            margin: 0;
+            padding: 0 0 4px 4px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: flex-start;
+            background: transparent;
+            border: 0;
+            border-radius: 0;
+            box-shadow: none;
+            color: var(--pad-ink);
+            font: 700 8px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+        .kp-pad:has(.led.active) { background: color-mix(in srgb, var(--hue) 78%, var(--kp-face)); }
+        .kp-pad:has(.led.active) .kp-fill { background: transparent; }
+        .kp-pad:has(.led.active) .kp-btn.action-btn,
+        .kp-pad:has(.led.active) .kp-amt { color: var(--kp-held-ink); }
+        body:not(.theme-dark) .module-type-kaputt .kp-pad.kp-ink-pad { --kp-held-ink: #f4f2ea; }
+        .kp-pad .led { position: absolute; top: 4px; left: 4px; width: 5px; height: 5px; pointer-events: none; }
+        .kp-amt {
+            position: absolute;
+            top: 3px;
+            right: 4px;
+            font-size: 7px;
+            font-weight: 700;
+            color: var(--pad-ink);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .kp-pad .kp-knob { position: absolute; right: 3px; bottom: 3px; }
+        .kp-pad .kp-knob .knob-label { display: none; }
+        .kp-jacks { display: grid; grid-template-columns: repeat(9, 1fr); row-gap: 3px; margin-top: auto; }
+        .kp-jacks .jack-container { min-width: 0; }
+        body .module-type-kaputt .kp-jacks .jack-label { color: var(--pad-ink, var(--kp-muted)); }
+    `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {
         const sr = sampleRate;
@@ -438,6 +578,95 @@ export default {
                 for (const name in this.leds) this.leds[name] = 0;
             }
         };
+    },
+
+    /**
+     * The web instrument's pad grid as a panel. Every control is the shared
+     * toolkit's, so MIDI Learn and the audio thread see the same params as
+     * the declarative schema below.
+     */
+    render(container, { instance, toolkit }) {
+        const params = instance?.dsp?.params || {};
+        const el = (tag, className, text) => {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text) node.textContent = text;
+            return node;
+        };
+        const root = el('div', 'kp');
+
+        const stripe = el('div', 'kp-stripe');
+        // Gate is white on the black face and ink on the paper one.
+        const tint = (node, f) => {
+            node.style.setProperty('--pad', f.colour);
+            if (f.light) {
+                node.style.setProperty('--pad-light', f.light);
+                node.classList.add('kp-ink-pad');
+            }
+        };
+        FX.forEach(f => {
+            const band = el('span');
+            tint(band, f);
+            stripe.appendChild(band);
+        });
+        root.appendChild(stripe);
+
+        const top = el('div', 'kp-top');
+        top.appendChild(toolkit.createKnob({ id: 'tempo', label: 'Tempo', param: 'tempo', min: 40, max: 240, step: 1, value: params.tempo ?? 120 }));
+        const clock = el('div', 'kp-clock');
+        clock.append(el('span', 'kp-sub', 'GLITCH'), toolkit.createLED({ id: 'clock', color: 'green' }), el('span', '', 'CLOCK'));
+        top.appendChild(clock);
+        top.appendChild(toolkit.createKnob({ id: 'chaos', label: 'Chaos', param: 'chaos', min: 0, max: 1, value: params.chaos ?? 0 }));
+        root.appendChild(top);
+
+        const pads = el('div', 'kp-pads');
+        const views = FX.map((f, i) => {
+            const pad = el('div', 'kp-pad');
+            tint(pad, f);
+            const fill = el('div', 'kp-fill');
+            const button = toolkit.createActionButton({ id: f.id, label: f.label, param: f.id, mode: 'momentary', value: 0 });
+            button.classList.add('kp-btn');
+            const amount = el('span', 'kp-amt');
+            const knob = toolkit.createKnob({ id: AMT[i], label: `${f.label} amount`, param: AMT[i], min: 0, max: 1, value: params[AMT[i]] ?? f.amt, small: true });
+            knob.classList.add('kp-knob');
+            pad.append(fill, button, toolkit.createLED({ id: LED[i], color: 'green' }), amount, knob);
+            pads.appendChild(pad);
+            return { fill, amount, last: NaN };
+        });
+        root.appendChild(pads);
+
+        const jacks = el('div', 'kp-jacks');
+        const jack = (port, label, direction, signal, f) => {
+            const node = toolkit.createJack({ id: port, label, direction, signal });
+            if (f) tint(node, f);
+            if (direction === 'output') node.classList.add('kp-out');
+            jacks.appendChild(node);
+        };
+        FX.slice(0, TIME_FX).forEach((f, i) => jack(GATE_IN[i], f.label, 'input', 'gate', f));
+        jack('clk', 'Clk', 'input', 'trigger');
+        FX.slice(TIME_FX).forEach((f, i) => jack(GATE_IN[TIME_FX + i], f.label, 'input', 'gate', f));
+        jack('inL', 'In L', 'input', 'audio');
+        jack('inR', 'In R', 'input', 'audio');
+        jack('chaosCv', 'Chaos', 'input', 'cv');
+        jack('outL', 'Out L', 'output', 'audio');
+        jack('outR', 'Out R', 'output', 'audio');
+        root.appendChild(jacks);
+        container.appendChild(root);
+
+        // Amount fill and readout follow the knob, a saved patch or MIDI.
+        const update = () => {
+            FX.forEach((f, i) => {
+                const raw = Number(instance?.dsp?.params?.[AMT[i]]);
+                const a = clamp(Number.isFinite(raw) ? raw : f.amt, 0, 1);
+                const view = views[i];
+                if (a === view.last) return;
+                view.last = a;
+                view.fill.style.width = `${(a * 100).toFixed(1)}%`;
+                view.amount.textContent = f.show(f.value(a));
+            });
+        };
+        update();
+        toolkit.animate(update);
     },
 
     ui: {

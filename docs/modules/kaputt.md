@@ -17,7 +17,7 @@ For a drill'n'bass part, add a GATE SEQ with Gate % at 100 so that consecutive s
 
 ## Panel reference
 
-Each pad has a button that is active while held and a small amount knob beneath it. The eight time pads replace what you hear, and only the most recently pressed one sounds. The four colour pads stack on top.
+Each pad is a button that is active while held, with its amount knob in the corner. The pad's tinted fill and the readout at its top right show the amount. The eight time pads replace what you hear, and only the most recently pressed one sounds. The four colour pads stack on top.
 
 ### Controls
 
@@ -55,7 +55,7 @@ Each pad has a button that is active while held and a small amount knob beneath 
 
 ### Lights
 
-The first light flashes on each sixteenth note. The other twelve light while their pad is held by a hand, a gate or Chaos.
+The light under GLITCH flashes on each sixteenth note. Each pad has its own light and fills with its colour while it is held by a hand, a gate or Chaos. The panel is black in the rack's dark theme and paper-faced in its light theme.
 
 ## Design background
 

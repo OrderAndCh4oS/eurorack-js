@@ -123,9 +123,6 @@ function addInfoLayer(instance, onCleanup) {
         if (f.light) band.style.setProperty('--pad-light', f.light);
         stripe.appendChild(band);
     });
-    const close = make('button', 'kp-close', '×');
-    close.type = 'button';
-    close.setAttribute('aria-label', 'Close');
     const link = (text, href) => {
         const a = make('a', '', text);
         a.href = href;
@@ -142,7 +139,6 @@ function addInfoLayer(instance, onCleanup) {
     });
     layer.append(
         stripe,
-        close,
         make('h3', '', 'KAPUTT'),
         make('p', 'kp-tag', 'THE GLITCH SOUND MACHINE'),
         make('p', '', 'Keeps the last twelve seconds of what you patch in and reads it back wrong. Hold a pad: the last time pad pressed wins, colour pads stack. Gates and Chaos can hold pads too.'),
@@ -179,7 +175,6 @@ function addInfoLayer(instance, onCleanup) {
         if (pinned) dismiss(false);
         else setPinned(true);
     };
-    const onClose = () => dismiss(false);
     const onOutside = event => {
         if (pinned && !layer.contains(event.target) && !button.contains(event.target)) setPinned(false);
     };
@@ -191,14 +186,12 @@ function addInfoLayer(instance, onCleanup) {
     button.addEventListener('click', onButton);
     button.addEventListener('pointerenter', clearDismissed);
     button.addEventListener('pointerleave', clearDismissed);
-    close.addEventListener('click', onClose);
     doc.addEventListener('pointerdown', onOutside, true);
     doc.addEventListener('keydown', onKey);
     onCleanup?.(() => {
         button.removeEventListener('click', onButton);
         button.removeEventListener('pointerenter', clearDismissed);
         button.removeEventListener('pointerleave', clearDismissed);
-        close.removeEventListener('click', onClose);
         doc.removeEventListener('pointerdown', onOutside, true);
         doc.removeEventListener('keydown', onKey);
         layer.removeEventListener('mousedown', keepInLayer);
@@ -361,14 +354,13 @@ export default {
             letter-spacing: 0;
             text-shadow: none;
             cursor: pointer;
-            opacity: 0;
-            transition: opacity 0.15s;
+            transition: border-color 0.15s, color 0.15s;
         }
-        .module-type-kaputt:hover .kp-info,
+        .module-type-kaputt .kp-info:hover,
         .module-type-kaputt .kp-info:focus-visible,
         .module-type-kaputt .kp-info[aria-expanded="true"],
         .module-type-kaputt:has(.kp-about:hover, .kp-about :focus-visible) .kp-info {
-            opacity: 1; border-color: var(--kp-ink); color: var(--kp-ink);
+            border-color: var(--kp-ink); color: var(--kp-ink);
         }
         .module-type-kaputt .kp-about {
             display: none;
@@ -412,10 +404,6 @@ export default {
         .module-type-kaputt .kp-about .kp-sep { color: var(--kp-muted); }
         .module-type-kaputt .kp-about a:hover,
         .module-type-kaputt .kp-about a:focus-visible { color: #ff3d6e; }
-        .module-type-kaputt .kp-about .kp-close {
-            position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; padding: 0;
-            border: 0; background: transparent; color: var(--kp-muted); font: 13px/1 ui-monospace, monospace; cursor: pointer;
-        }
     `,
 
     createDSP({ sampleRate = 44100, bufferSize = 512 } = {}) {

@@ -346,6 +346,7 @@ export const MODULE_DEMOS = [
     { id: "warm", title: "Stereo warming unit", patch: "Test - Stereo Warming Unit", intro: "Compress a stereo bus and blend four drive colors against the original drums." },
     { id: "tgate", title: "Transient gate", patch: "Test - Transient Gate", intro: "Key a gate from a separate trigger, sharpen the attack and set how far the tail falls." },
     { id: "strip", title: "Console channel strip", patch: "Test - Console Strip", intro: "Drive the mic preamp and sweep the bell EQ to remove boxiness or bring the attack forward." },
+    { id: "kaputt", title: "Glitch effect (KAPUTT)", patch: "Test - KAPUTT", intro: "Break a drum loop in time: hold a pad to stutter, reverse or scramble the last twelve seconds, or let Chaos do it for you." },
 ];
 
 // Shared racks have an entry for each guide. Keep existing catalogue keys so a

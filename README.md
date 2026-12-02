@@ -197,6 +197,7 @@ reconstructed base.
 | `crush` | CRUSH | Stereo bit crusher and sample-rate reducer with a post-crush Tone control |
 | `loop` | LOOP | Minimal looper with record, reverse, half-speed, and clear controls |
 | `granulita` | GRANULITA | Stereo granular chord processor based on Noise Engineering Granulita Versio |
+| `kaputt` | KAPUTT | Glitch effect. Twelve pads stutter, reverse, scramble, freeze and colour the last twelve seconds in time with the clock, by hand, by gate or by chaos. |
 
 ### Utility
 | ID | Module | Description |

@@ -92,7 +92,8 @@ export const MODULE_MANIFEST = [
     { id: 'anvil', load: () => import('../modules/anvil/index.js') },
     { id: 'warm', load: () => import('../modules/warm/index.js') },
     { id: 'tgate', load: () => import('../modules/tgate/index.js') },
-    { id: 'strip', load: () => import('../modules/strip/index.js') }
+    { id: 'strip', load: () => import('../modules/strip/index.js') },
+    { id: 'kaputt', load: () => import('../modules/kaputt/index.js') }
 ];
 
 export const MODULE_ORDER = MODULE_MANIFEST.map(mod => mod.id);

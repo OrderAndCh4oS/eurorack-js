@@ -1,4 +1,5 @@
 import testStrip from './patches/test-strip.js';
+import testKaputt from './patches/test-kaputt.js';
 import testTgate from './patches/test-tgate.js';
 import testWarm from './patches/test-warm.js';
 import testAnvil from './patches/test-anvil.js';
@@ -202,6 +203,7 @@ export const TEST_PATCHES = {
     [testWarm.name]: testWarm,
     [testTgate.name]: testTgate,
     [testStrip.name]: testStrip,
+    [testKaputt.name]: testKaputt,
     [testDroneVoice.name]: testDroneVoice,
     [testHatOnly.name]: testHatOnly
 };

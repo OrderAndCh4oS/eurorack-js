@@ -75,7 +75,7 @@ const AMT = FX.map(f => 'amt' + cap(f.id));
 const GATE_IN = FX.map(f => 'g' + cap(f.id));
 const LED = FX.map(f => 'led' + cap(f.id));
 
-/** Who made KAPUTT and where to find it. Opened from the (i) next to the panel name. */
+/** Who made KAPUTT and where to find it. Opened from the (i) on the header's left edge. */
 const ABOUT_LINKS = [
     ['Module Guide', '/docs/modules/kaputt'],
     ['nader.io', 'https://nader.io/'],
@@ -85,14 +85,14 @@ const KAPUTT_URL = 'https://nader.io/projects/kaputt/';
 const NADER_URL = 'https://nader.io/';
 
 /**
- * Put an (i) button after the panel name that toggles an about layer over
+ * Put an (i) button on the header's left edge that toggles an about layer over
  * the panel. It closes on a second click, Escape or a press outside it.
  * Buttons and links are panel controls, so pressing them never drags the
  * module; the rack's own remove button keeps the header's right corner.
  */
 function addInfoLayer(instance, onCleanup) {
     // The header is the rack's own select-module button, so the (i) sits on
-    // the panel beside it rather than inside it.
+    // the panel in the header's left corner rather than inside the label.
     const panel = instance?.element;
     if (!panel) return;
     const doc = panel.ownerDocument;
@@ -249,7 +249,7 @@ export default {
             letter-spacing: 0.32em;
             text-shadow: -1px 0 #ff3d6e, 1px 0 #3de0f0;
         }
-        .kp {
+        .module-type-kaputt .kp {
             display: flex;
             flex-direction: column;
             width: 100%;
@@ -258,33 +258,33 @@ export default {
             padding: 0 3px;
             font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         }
-        .kp-stripe { display: grid; grid-template-columns: repeat(12, 1fr); height: 4px; margin: -4px -4px 0; }
-        .kp-stripe span, .kp-pad, .kp-jacks .jack-container { --hue: var(--pad-light, var(--pad)); }
+        .module-type-kaputt .kp-stripe { display: grid; grid-template-columns: repeat(12, 1fr); height: 4px; margin: -4px -4px 0; }
+        .module-type-kaputt :is(.kp-stripe span, .kp-pad, .kp-jacks .jack-container) { --hue: var(--pad-light, var(--pad)); }
         body.theme-dark .module-type-kaputt :is(.kp-stripe span, .kp-pad, .kp-jacks .jack-container) { --hue: var(--pad); }
-        .kp-stripe span { background: var(--hue); }
-        .kp-top { display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
+        .module-type-kaputt .kp-stripe span { background: var(--hue); }
+        .module-type-kaputt .kp-top { display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
         body .module-type-kaputt .kp-top .knob-label { color: var(--kp-muted); }
-        .kp-clock { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 7px; letter-spacing: 0.2em; color: var(--kp-muted); }
-        .kp-sub { font-size: 7px; font-weight: 700; letter-spacing: 0.22em; color: var(--kp-sub); }
-        .kp-pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 2px; }
-        .kp-pad, .kp-jacks .jack-container {
+        .module-type-kaputt .kp-clock { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 7px; letter-spacing: 0.2em; color: var(--kp-muted); }
+        .module-type-kaputt .kp-sub { font-size: 7px; font-weight: 700; letter-spacing: 0.22em; color: var(--kp-sub); }
+        .module-type-kaputt .kp-pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 2px; }
+        .module-type-kaputt :is(.kp-pad, .kp-jacks .jack-container) {
             --pad-ink: color-mix(in srgb, var(--hue) var(--kp-mix), var(--kp-mix-base));
         }
-        .kp-pad {
+        .module-type-kaputt .kp-pad {
             position: relative;
             height: 62px;
             border: 1px solid color-mix(in srgb, var(--pad-ink) 75%, transparent);
             background: var(--kp-face);
             overflow: hidden;
         }
-        .kp-fill {
+        .module-type-kaputt .kp-fill {
             position: absolute;
             inset: 0 auto 0 0;
             background: color-mix(in srgb, var(--hue) var(--kp-tint), transparent);
             border-right: 1px solid color-mix(in srgb, var(--pad-ink) 55%, transparent);
             pointer-events: none;
         }
-        .kp-pad .kp-btn.action-btn {
+        .module-type-kaputt .kp-pad .kp-btn.action-btn {
             position: absolute;
             inset: 0;
             width: 100%;
@@ -305,13 +305,13 @@ export default {
             text-transform: uppercase;
             cursor: pointer;
         }
-        .kp-pad:has(.led.active) { background: color-mix(in srgb, var(--hue) 78%, var(--kp-face)); }
-        .kp-pad:has(.led.active) .kp-fill { background: transparent; }
-        .kp-pad:has(.led.active) .kp-btn.action-btn,
-        .kp-pad:has(.led.active) .kp-amt { color: var(--kp-held-ink); }
+        .module-type-kaputt .kp-pad:has(.led.active) { background: color-mix(in srgb, var(--hue) 78%, var(--kp-face)); }
+        .module-type-kaputt .kp-pad:has(.led.active) .kp-fill { background: transparent; }
+        .module-type-kaputt .kp-pad:has(.led.active) .kp-btn.action-btn,
+        .module-type-kaputt .kp-pad:has(.led.active) .kp-amt { color: var(--kp-held-ink); }
         body:not(.theme-dark) .module-type-kaputt .kp-pad.kp-ink-pad { --kp-held-ink: #f4f2ea; }
-        .kp-pad .led { position: absolute; top: 4px; left: 4px; width: 5px; height: 5px; pointer-events: none; }
-        .kp-amt {
+        .module-type-kaputt .kp-pad .led { position: absolute; top: 4px; left: 4px; width: 5px; height: 5px; pointer-events: none; }
+        .module-type-kaputt .kp-amt {
             position: absolute;
             top: 3px;
             right: 4px;
@@ -321,15 +321,15 @@ export default {
             pointer-events: none;
             white-space: nowrap;
         }
-        .kp-pad .kp-knob { position: absolute; right: 3px; bottom: 3px; }
-        .kp-pad .kp-knob .knob-label { display: none; }
-        .kp-jacks { display: grid; grid-template-columns: repeat(9, 1fr); row-gap: 3px; margin-top: auto; }
-        .kp-jacks .jack-container { min-width: 0; }
+        .module-type-kaputt .kp-pad .kp-knob { position: absolute; right: 3px; bottom: 3px; }
+        .module-type-kaputt .kp-pad .kp-knob .knob-label { display: none; }
+        .module-type-kaputt .kp-jacks { display: grid; grid-template-columns: repeat(9, 1fr); row-gap: 3px; margin-top: auto; }
+        .module-type-kaputt .kp-jacks .jack-container { min-width: 0; }
         body .module-type-kaputt .kp-jacks .jack-label { color: var(--pad-ink, var(--kp-muted)); }
-        .kp-info {
+        .module-type-kaputt .kp-info {
             position: absolute;
             top: 3px;
-            left: calc(50% + 34px);
+            left: 5px;
             z-index: 2;
             width: 13px;
             height: 13px;
@@ -346,9 +346,9 @@ export default {
             transition: opacity 0.15s;
         }
         .module-type-kaputt:hover .kp-info,
-        .kp-info:focus-visible,
-        .kp-info[aria-expanded="true"] { opacity: 1; border-color: var(--kp-ink); color: var(--kp-ink); }
-        .kp-about {
+        .module-type-kaputt .kp-info:focus-visible,
+        .module-type-kaputt .kp-info[aria-expanded="true"] { opacity: 1; border-color: var(--kp-ink); color: var(--kp-ink); }
+        .module-type-kaputt .kp-about {
             position: absolute;
             top: 22px;
             left: 8px;
@@ -362,20 +362,21 @@ export default {
             font: 9px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
             text-align: left;
         }
-        .kp-about[hidden] { display: none; }
-        .kp-about .kp-stripe { margin: -12px -12px 10px; }
-        .kp-about h3 { margin: 0 0 2px; font-size: 11px; letter-spacing: 0.3em; text-shadow: -1px 0 #ff3d6e, 1px 0 #3de0f0; }
-        .kp-about .kp-tag { margin: 0 0 8px; color: var(--kp-sub); font-weight: 700; letter-spacing: 0.18em; font-size: 7px; }
-        .kp-about p { margin: 0 0 8px; color: var(--kp-muted); }
-        .kp-about p a { color: var(--kp-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
-        .kp-about .kp-links {
+        .module-type-kaputt .kp-about[hidden] { display: none; }
+        .module-type-kaputt .kp-about .kp-stripe { margin: -12px -12px 10px; }
+        .module-type-kaputt .kp-about h3 { margin: 0 0 2px; font-size: 11px; letter-spacing: 0.3em; text-shadow: -1px 0 #ff3d6e, 1px 0 #3de0f0; }
+        .module-type-kaputt .kp-about .kp-tag { margin: 0 0 8px; color: var(--kp-sub); font-weight: 700; letter-spacing: 0.18em; font-size: 7px; }
+        .module-type-kaputt .kp-about p { margin: 0 0 8px; color: var(--kp-muted); }
+        .module-type-kaputt .kp-about p a { color: var(--kp-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+        .module-type-kaputt .kp-about .kp-links {
             display: flex; justify-content: center; gap: 8px; margin: 10px 0 0; padding-top: 8px;
             border-top: 1px solid color-mix(in srgb, var(--kp-ink) 20%, transparent);
         }
-        .kp-about .kp-links a { text-decoration: none; }
-        .kp-about .kp-sep { color: var(--kp-muted); }
-        .kp-about a:hover, .kp-about a:focus-visible { color: #ff3d6e; }
-        .kp-about .kp-close {
+        .module-type-kaputt .kp-about .kp-links a { text-decoration: none; }
+        .module-type-kaputt .kp-about .kp-sep { color: var(--kp-muted); }
+        .module-type-kaputt .kp-about a:hover,
+        .module-type-kaputt .kp-about a:focus-visible { color: #ff3d6e; }
+        .module-type-kaputt .kp-about .kp-close {
             position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; padding: 0;
             border: 0; background: transparent; color: var(--kp-muted); font: 13px/1 ui-monospace, monospace; cursor: pointer;
         }

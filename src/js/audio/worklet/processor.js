@@ -1,6 +1,12 @@
 // Keep this revision aligned with worklet-engine.js and core-plugin.js.
 import './core-plugin.js?core=20261202-1-dc16d64e';
 import { compileGraph } from '../graph.js';
+import {
+    accumulateSocketBuffer,
+    createSocketAccumulator,
+    resetSocketAccumulator,
+    snapshotSocketAccumulator
+} from '../socket-probe.js';
 import { applyControlEdit, assertModuleParam, getModulePort, getModulePorts } from '../../rack/module-contract.js';
 import { getNestedValue, setNestedValue } from '../../utils/nested-access.js';
 import { getWorkletModule, getWorkletPlugin } from './plugin-registry.js';
@@ -76,6 +82,8 @@ class EurorackProcessor extends AudioWorkletProcessor {
         this.sampledRenderMs = 0;
         this.sampledFrames = 0;
         this.outputCapture = null;
+        this.hoverProbe = null;
+        this.hoverProbeAcc = createSocketAccumulator();
         this.port.onmessage = event => this.handleMessage(event.data);
     }
 
@@ -188,6 +196,7 @@ class EurorackProcessor extends AudioWorkletProcessor {
             if (!nextModules[id]) this.lastHistorySnapshots.delete(id);
         }
         for (const id of [...this.disabled]) if (!nextModules[id]) this.disabled.delete(id);
+        this.syncHoverProbe();
 
         topology.modules.forEach(specification => {
             const module = nextModules[specification.id];
@@ -240,6 +249,8 @@ class EurorackProcessor extends AudioWorkletProcessor {
         this.disabled.clear();
         this.lastParamSnapshots.clear();
         this.lastHistorySnapshots.clear();
+        this.hoverProbe = null;
+        resetSocketAccumulator(this.hoverProbeAcc);
         Object.entries(currentModules).forEach(([id, module]) => {
             try { module.instance.dispose?.(); } catch {}
             try { this.postModuleEvents(id, module); } catch {}
@@ -298,7 +309,11 @@ class EurorackProcessor extends AudioWorkletProcessor {
                 this.validateControl(message);
                 this.applyControl(message);
             }
-            else if (message.type === 'retry') this.disabled.delete(message.moduleId);
+            else if (message.type === 'set-socket-probe') this.setHoverProbe(message.target);
+            else if (message.type === 'retry') {
+                this.disabled.delete(message.moduleId);
+                if (this.hoverProbe?.moduleId === message.moduleId) this.syncHoverProbe();
+            }
             else if (message.type === 'profiling') {
                 this.profiling.enabled = Boolean(message.enabled);
                 if (message.reset) {
@@ -348,6 +363,47 @@ class EurorackProcessor extends AudioWorkletProcessor {
                 this.port.postMessage({ type: 'host-error', message: error.message, revision: message?.topology?.revision });
             }
         }
+    }
+
+    resolveHoverProbeBuffer(probe) {
+        const module = this.modules[probe.moduleId];
+        if (!module || this.disabled.has(probe.moduleId)) {
+            probe.buffer = null;
+            return;
+        }
+        const portSpec = getModulePort(module.def, probe.direction, probe.port);
+        if (!portSpec || portSpec.signal === 'octo-link') {
+            probe.buffer = null;
+            return;
+        }
+        const bag = probe.direction === 'input' ? module.instance.inputs : module.instance.outputs;
+        const buffer = getNestedValue(bag, portSpec.port);
+        probe.buffer = buffer instanceof Float32Array ? buffer : null;
+    }
+
+    syncHoverProbe() {
+        if (!this.hoverProbe) return;
+        const previous = this.hoverProbe.buffer;
+        this.resolveHoverProbeBuffer(this.hoverProbe);
+        if (this.hoverProbe.buffer !== previous) resetSocketAccumulator(this.hoverProbeAcc);
+    }
+
+    setHoverProbe(target) {
+        if (!target || typeof target !== 'object') {
+            this.hoverProbe = null;
+            resetSocketAccumulator(this.hoverProbeAcc);
+            return;
+        }
+        const { probeId, moduleId, direction, port } = target;
+        if (!Number.isSafeInteger(probeId) || probeId < 1 || typeof moduleId !== 'string' || !moduleId ||
+            (direction !== 'input' && direction !== 'output') || typeof port !== 'string' || !port) {
+            this.hoverProbe = null;
+            resetSocketAccumulator(this.hoverProbeAcc);
+            return;
+        }
+        resetSocketAccumulator(this.hoverProbeAcc);
+        this.hoverProbe = { probeId, moduleId, direction, port, buffer: null };
+        this.resolveHoverProbeBuffer(this.hoverProbe);
     }
 
     beginOutputCapture({requestId, revision, frames, left, right}) {
@@ -441,10 +497,13 @@ class EurorackProcessor extends AudioWorkletProcessor {
         this.processContext.blockSize = this.blockSize;
 
         const order = this.graph.processOrder;
+        const probe = this.hoverProbe;
+        const probeInputId = probe && probe.buffer && probe.direction === 'input' ? probe.moduleId : null;
         for (let i = 0; i < order.length; i += 1) {
             const id = order[i];
             const module = this.modules[id];
             this.graph.route(id);
+            if (id === probeInputId) accumulateSocketBuffer(this.hoverProbeAcc, probe.buffer);
             if (module.def.role === 'audio-output') continue;
             if (this.disabled.has(id)) continue;
             try {
@@ -468,11 +527,19 @@ class EurorackProcessor extends AudioWorkletProcessor {
                 this.postModuleEvents(id, module);
             } catch (error) {
                 this.disabled.add(id);
+                if (probe && probe.moduleId === id) {
+                    probe.buffer = null;
+                    resetSocketAccumulator(this.hoverProbeAcc);
+                }
                 zeroModuleOutputs(module);
                 this.port.postMessage({ type: 'module-error', moduleId: id, message: error.message });
             }
         }
         this.graph.commitFeedback();
+        // Output buffers remain intact after process(), and OCTO Receive outputs are populated inside commitFeedback().
+        if (probe && probe.buffer && probe.direction === 'output') {
+            accumulateSocketBuffer(this.hoverProbeAcc, probe.buffer);
+        }
         this.midi.endBlock();
 
         const blockSize = this.blockSize;
@@ -539,7 +606,11 @@ class EurorackProcessor extends AudioWorkletProcessor {
             });
             // A blocked UI needs the next current snapshot, not a queue of old meter readings.
             this.pendingTelemetry = this.acknowledgeTelemetry ? ++this.telemetryToken : null;
-            this.postTelemetry(modules, this.pendingTelemetry);
+            const socketProbe = probe && probe.buffer
+                ? snapshotSocketAccumulator(this.hoverProbeAcc, probe.probeId, sampleRate)
+                : null;
+            if (socketProbe) resetSocketAccumulator(this.hoverProbeAcc);
+            this.postTelemetry(modules, this.pendingTelemetry, socketProbe);
         }
         if (this.profiling.enabled || measureLoad) {
             const elapsed = Math.max(0, profileNow() - blockStarted);
@@ -557,8 +628,10 @@ class EurorackProcessor extends AudioWorkletProcessor {
         return true;
     }
 
-    postTelemetry(modules, token = null) {
-        this.port.postMessage({ type: 'telemetry', modules, revision: this.lastTopology?.revision, paramSerial: this.paramSerial, token });
+    postTelemetry(modules, token = null, socketProbe = null) {
+        const payload = { type: 'telemetry', modules, revision: this.lastTopology?.revision, paramSerial: this.paramSerial, token };
+        if (socketProbe) payload.socketProbe = socketProbe;
+        this.port.postMessage(payload);
     }
 }
 

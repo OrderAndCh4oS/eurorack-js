@@ -76,3 +76,64 @@ test.describe('desktop editor touch input', () => {
         await expect(page.getByRole('tooltip')).toBeHidden();
     });
 });
+
+test('hovering a jack shows its static spec stopped, live voltage when playing, and hides on cable drag', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForFunction(() => window.eurorackApp?.host);
+    await page.evaluate(() => window.eurorackApp.loadPatchState({
+        version: 3, plugins: { core: 1 }, midiMappings: {},
+        modules: [
+            { id: 'osc', type: 'vco', row: 1, index: 0 },
+            { id: 'sat', type: 'sat', row: 1, index: 1 },
+            { id: 'joy', type: 'joystick', row: 1, index: 2 },
+            { id: 'output', type: 'out', row: 1, index: 3 }
+        ],
+        params: { osc: { coarse: 0.45 }, output: { volume: 0.25 } },
+        cables: [
+            { fromModule: 'osc', fromPort: 'ramp', toModule: 'sat', toPort: 'inL' },
+            { fromModule: 'sat', fromPort: 'outL', toModule: 'output', toPort: 'L' }
+        ]
+    }, { managed: true }));
+
+    const tip = page.getByRole('tooltip');
+    const oscRamp = page.locator('#jack-osc-ramp');
+    const satInR = page.locator('#jack-sat-inR');
+    const outL = page.locator('#jack-output-L');
+    const joyX = page.locator('#jack-joy-x');
+
+    // Stopped: shows static contract only.
+    await satInR.hover();
+    await expect(tip).toHaveText('sat.inR · audio · -5..+5V · unpatched (norm 0V)');
+
+    // Custom-rendered module uses registry signal ('cv'), not DOM fallback ('any').
+    await joyX.hover();
+    await expect(tip).toHaveText('joy.x · cv · -5..+10V');
+
+    // Start audio and inspect patched output and OUT input.
+    await page.locator('#startButton').click();
+    await page.waitForFunction(() => window.eurorackApp.host.engine?.running && window.eurorackApp.audioCtx.state === 'running');
+
+    await oscRamp.hover();
+    await expect(tip).toContainText('osc.ramp · audio · -5..+5V\nnow ');
+    await expect(tip).toContainText('RMS ');
+    const rampText = await tip.textContent();
+    const [, minStr, maxStr] = rampText.match(/min ([+-]\d+\.\d+)V · max ([+-]\d+\.\d+)V/) || [];
+    expect(Number(minStr)).toBeLessThan(-3);
+    expect(Number(maxStr)).toBeGreaterThan(3);
+
+    await outL.hover();
+    await expect(tip).toContainText('output.L · audio · -5..+5V\nnow ');
+
+    // Unpatched internally-normalled input still reports unpatched instead of a fake live 0.00V.
+    await satInR.hover();
+    await expect(tip).toHaveText('sat.inR · audio · -5..+5V · unpatched (norm 0V)');
+
+    // Starting a cable drag suppresses the tooltip immediately.
+    const box = await oscRamp.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(tip).toContainText('osc.ramp · audio · -5..+5V');
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 24, box.y + box.height / 2);
+    await expect(tip).toBeHidden();
+    await page.mouse.up();
+});

@@ -350,6 +350,10 @@ export class RackHost {
         ));
     }
 
+    setSocketProbe(target) {
+        this.engine?.setSocketProbe?.(target);
+    }
+
     async startAudio(audioCtx) {
         if (this.stoppingAudio) await this.stoppingAudio;
         if (this.engine) return this.engine;
@@ -364,6 +368,7 @@ export class RackHost {
                     audioCtx,
                     registry: this.registry,
                     onTelemetry: telemetry => this.applyTelemetry(telemetry),
+                    onSocketProbe: reading => this.emit({ type: 'socket-probe', reading }),
                     onPlaybackHealth: health => this.emit({ type: 'playback-health', health }),
                     onModuleEvent: ({ moduleId, event }) => {
                         if (this.audioCtx !== audioCtx) return;

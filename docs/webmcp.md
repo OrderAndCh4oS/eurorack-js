@@ -185,7 +185,7 @@ To measure it yourself, press **Start**, open **Analysis** beside it, choose a c
 
 The same panel follows agent measurements from loading through capture and analysis. Its toolbar indicator stays visible with the panel closed. **Activity** lists the caller, start time, elapsed time, outcome and full request and response. History stays in this tab and includes in-flight calls and up to 16 completed entries. Large patches can displace older entries sooner. The latest successful measurement stays available in **Measurements**.
 
-Press **Start** in the rack, call `get_rack`, then pass its revision to `measure_audio`. `durationSeconds` defaults to 5 and accepts 0.5–10 seconds. The tool measures the live final stereo output, after OUT volume controls and the output limiter. It does not start playback or change the patch.
+Press **Start** in the rack, call `get_rack`, then pass its revision to `measure_audio`. `durationSeconds` defaults to 5 and accepts 0.5–10 seconds. The tool measures the live final stereo output, after OUT volume controls and ±1 hard clipping. It does not start playback or change the patch.
 
 The AudioWorklet captures an exact number of samples into bounded buffers. A separate Worker runs the Rust/WASM analysis and returns JSON. Audio is not uploaded, saved or turned into a share URL. WASM loads only when a measurement is requested; its versioned assets are cached.
 
@@ -194,14 +194,15 @@ The AudioWorklet captures an exact number of samples into bounded buffers. A sep
 | `input` | Frame count, sample rate in Hz, duration in seconds |
 | `levels.left`, `levels.right` | Peak/RMS in normalized sample units and dBFS, mean DC offset, count/fraction of samples at full scale |
 | `stereo` | Correlation from -1 to 1, mid/side RMS and side-to-mid energy ratio |
-| `spectral.left`, `spectral.right` | Centroid and 85% rolloff in Hz, flatness, energy fractions below 250 Hz, 250–4000 Hz and above 4000 Hz |
+| `temporal` | 250 ms bucket counts (`bucketCount`, `activeBucketCount`), active-bucket stereo RMS dBFS percentiles (`min`, `p10`, `median`, `p90`, `max`, `rangeDb`), and overall `crestFactorDb` |
+| `spectral.left`, `spectral.right` | Centroid and 85% rolloff in Hz, flatness, 3-band energy fractions (<250, 250–4000, >4000 Hz), and 7-band `bands7` fractions across `[60, 150, 400, 1500, 4000, 10000]` Hz (`sub`, `bass`, `lowMid`, `mid`, `highMid`, `presence`, `air`) |
 | `loudness` | Integrated, momentary and short-term LUFS; estimated true peaks in linear units and dBTP |
 
 Undefined measurements are `null`: for example, dBFS for silence, correlation without channel variance, and short-term LUFS for captures under three seconds. Spectral reports include FFT size, hop size, window and active-frame counts. The [analysis implementation](https://github.com/OrderAndCh4oS/eurorack-js/tree/main/wasm/audio-analysis) defines framing and aggregation; results are not promised to match Librosa defaults exactly.
 
 Each response carries the rack revision, implementation version, capture duration/sample count, and engine revision. Changing a control or connection, stopping/suspending audio, or cancelling the call discards the measurement. Only one measurement runs at a time. The first version accepts sample rates from 8 to 192 kHz.
 
-These measurements describe the captured signal. They do not establish that a patch sounds good, identify every faulty module, or prove that upstream signals were unclipped: the measured output has already passed through the limiter. Short captures also do not represent the loudness or structure of a whole composition. Pitch, tempo, MFCC/chroma and genre classification are not included in this version.
+These measurements describe the captured signal. They do not establish that a patch sounds good, identify every faulty module, or prove that upstream signals were unclipped: the measured output has already been scaled by OUT volume and hard-clipped to ±1. Short captures also do not represent the loudness or structure of a whole composition. Pitch, tempo, MFCC/chroma and genre classification are not included in this version.
 
 ## Record a live walkthrough
 

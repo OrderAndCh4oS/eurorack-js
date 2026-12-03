@@ -1,6 +1,10 @@
 const valueControls = '.knob, input[type="range"], [role="slider"]';
 const moduleTitle = '#rack-container .module:not(.dragging, .drop-indicator) > .module-label';
-const selector = `${valueControls}, ${moduleTitle}`;
+const socketControl = '#rack-container .module:not(.dragging, .drop-indicator) .jack';
+const baseSelector = `${valueControls}, ${moduleTitle}`;
+const JACK_HOVER_DELAY_MS = 140;
+const SOCKET_TOOLTIP_EVENT = 'socket-tooltip-provider';
+const SOCKET_TOOLTIP_KEY = '__eurorackSocketTooltipProvider';
 const fractions = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 3, useGrouping: false });
 
 function createTooltip(id) {
@@ -18,9 +22,26 @@ let movingFrame = 0, nextTooltipId = 0;
 
 let hovered = null, focused = null, pressed = null, pointerId = null;
 let active = null, label = '', frame = 0;
+let socketProvider = document[SOCKET_TOOLTIP_KEY] ?? null;
+let jackDelayTimer = 0, pendingJack = null;
+
+function isJack(node) {
+    return Boolean(node?.classList?.contains('jack'));
+}
+
+function cancelPendingJack() {
+    if (jackDelayTimer) {
+        clearTimeout(jackDelayTimer);
+        jackDelayTimer = 0;
+    }
+    pendingJack = null;
+}
 
 function controlAt(node) {
-    return node?.closest?.(selector) ?? null;
+    const match = node?.closest?.(baseSelector) ?? null;
+    if (match) return match;
+    if (!socketProvider || document.body?.classList?.contains('cable-drag-active')) return null;
+    return node?.closest?.(socketControl) ?? null;
 }
 
 function controlLabel(control) {
@@ -61,16 +82,30 @@ function controlBounds(control) {
 }
 
 function visibleControl(control, box, rack, viewportWidth) {
+    if (isJack(control) && (!socketProvider || document.body?.classList?.contains('cable-drag-active') || !control.matches(socketControl))) {
+        return false;
+    }
     return !control.closest('[inert]') && (!control.classList.contains('module-label') || control.matches(moduleTitle))
         && box.width > 0 && box.height > 0 && box.bottom > (rack?.top ?? 0) && box.top < (rack?.bottom ?? window.innerHeight)
         && box.right > (rack?.left ?? 0) && box.left < (rack?.right ?? viewportWidth);
 }
 
 function updateContent(tip, control, label, readValue) {
+    if (isJack(control)) {
+        const text = socketProvider?.getText?.(control) ?? null;
+        if (!text) {
+            tip.hidden = true;
+            return false;
+        }
+        tip.hidden = false;
+        if (tip.textContent !== text) tip.textContent = text;
+        return true;
+    }
     tip.hidden = false;
     const text = control.classList.contains('module-label') ? control.parentElement.dataset.instanceId
         : [label, valueText(control, readValue)].filter(Boolean).join(' ');
     if (tip.textContent !== text) tip.textContent = text;
+    return true;
 }
 
 function positionTooltip(tip, box, width, tipHeight, viewportWidth, occupied) {
@@ -95,7 +130,10 @@ function draw() {
     if (!active || !active.isConnected) { clear(); return; }
     const box = controlBounds(active), width = document.documentElement.clientWidth;
     if (!visibleControl(active, box, active.closest('#rack-container')?.getBoundingClientRect(), width)) { clear(); return; }
-    updateContent(tooltip, active, label);
+    if (!updateContent(tooltip, active, label)) {
+        frame = requestAnimationFrame(draw);
+        return;
+    }
     positionTooltip(tooltip, box, tooltip.offsetWidth, tooltip.offsetHeight, width);
     frame = requestAnimationFrame(draw);
 }
@@ -105,17 +143,23 @@ function select() {
     const next = moving.has(manual) ? null : manual;
     if (active === next) return;
     cancelAnimationFrame(frame);
+    const wasJack = isJack(active);
     if (active) describe(active, tooltip, false);
     active = next;
+    const nowJack = isJack(active);
+    if (wasJack && !nowJack) socketProvider?.clear?.();
+    tooltip.classList.toggle('is-socket', nowJack);
     tooltip.hidden = !active;
     if (!active) return;
-    label = controlLabel(active);
+    if (nowJack) socketProvider?.inspect?.(active);
+    label = nowJack ? '' : controlLabel(active);
     (active.closest('dialog[open]') || document.body).append(tooltip);
     describe(active, tooltip, true);
     draw();
 }
 
 function clear() {
+    cancelPendingJack();
     hovered = null;
     focused = null;
     pressed = null;
@@ -123,13 +167,67 @@ function clear() {
     select();
 }
 
+function setHoveredTarget(target) {
+    if (!isJack(target)) {
+        cancelPendingJack();
+        hovered = target;
+        select();
+        return;
+    }
+    // Instant switching while already inspecting jacks; brief delay when entering from elsewhere.
+    if (isJack(active) || hovered === target) {
+        cancelPendingJack();
+        hovered = target;
+        select();
+        return;
+    }
+    if (pendingJack === target) return;
+    cancelPendingJack();
+    if (hovered) {
+        hovered = null;
+        select();
+    }
+    pendingJack = target;
+    jackDelayTimer = setTimeout(() => {
+        const ready = pendingJack;
+        jackDelayTimer = 0;
+        pendingJack = null;
+        if (ready && ready.isConnected && !pressed && !document.body?.classList?.contains('cable-drag-active')) {
+            hovered = ready;
+            select();
+        }
+    }, JACK_HOVER_DELAY_MS);
+}
+
+document.addEventListener(SOCKET_TOOLTIP_EVENT, event => {
+    const nextProvider = event.detail ?? null;
+    if (socketProvider === nextProvider) return;
+    if (isJack(active)) socketProvider?.clear?.();
+    socketProvider = nextProvider;
+    if (!socketProvider) {
+        cancelPendingJack();
+        if (isJack(hovered)) hovered = null;
+        if (isJack(focused)) focused = null;
+    } else if (isJack(active)) {
+        socketProvider.inspect?.(active);
+    }
+    select();
+});
+
 document.addEventListener('pointerover', event => {
-    if (event.pointerType !== 'touch') { hovered = controlAt(event.target); select(); }
+    if (event.pointerType !== 'touch') setHoveredTarget(controlAt(event.target));
 });
 document.addEventListener('pointerout', event => {
-    if (event.pointerType !== 'touch') { hovered = controlAt(event.relatedTarget); select(); }
+    if (event.pointerType !== 'touch') setHoveredTarget(controlAt(event.relatedTarget));
 });
 document.addEventListener('pointerdown', event => {
+    if (event.target.closest?.('.jack')) {
+        cancelPendingJack();
+        if (isJack(hovered)) {
+            hovered = null;
+            select();
+        }
+    }
     if (!event.isPrimary || event.button !== 0) return;
     pressed = event.target.closest?.(valueControls) ?? null;
     pointerId = pressed ? event.pointerId : null;

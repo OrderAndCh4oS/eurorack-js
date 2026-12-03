@@ -16,5 +16,11 @@
     pointer-events: none;
 }
 
+.control-value-tooltip.is-socket {
+    white-space: pre;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
 .knob { touch-action: none; }
 .knob:focus-visible { outline: 2px solid var(--factory-orange); outline-offset: 2px; }

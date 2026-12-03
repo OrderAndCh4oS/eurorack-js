@@ -11,6 +11,7 @@ export class AudioWorkletEngine {
         audioCtx,
         registry,
         onTelemetry = null,
+        onSocketProbe = null,
         onPlaybackHealth = null,
         onModuleEvent = null,
         onModuleError = null,
@@ -20,7 +21,9 @@ export class AudioWorkletEngine {
         this.audioCtx = audioCtx;
         this.registry = registry;
         this.onTelemetry = onTelemetry;
+        this.onSocketProbe = onSocketProbe;
         this.onPlaybackHealth = onPlaybackHealth;
+        this.activeSocketProbe = null;
         this.renderLoadPercent = null;
         this.playbackHealth = null;
         this.onModuleEvent = onModuleEvent;
@@ -66,6 +69,8 @@ export class AudioWorkletEngine {
             this.stopMonitoring();
             this.running = false;
             this.activeRevision = 0;
+            this.activeSocketProbe = null;
+            this.onSocketProbe?.(null);
             this.rejectPendingRequests(error);
             this.onHostError?.(error);
         };
@@ -102,6 +107,7 @@ export class AudioWorkletEngine {
             if (!edits.size) this.pendingParamEdits.delete(moduleId);
         }
         this.onTelemetry?.(message.modules);
+        if (message.socketProbe) this.onSocketProbe?.(message.socketProbe);
         return allParamsApplied;
     }
 
@@ -360,6 +366,21 @@ export class AudioWorkletEngine {
         pending.reject(error);
     }
 
+    setSocketProbe(target) {
+        const next = target && typeof target === 'object'
+            ? {
+                probeId: target.probeId,
+                moduleId: target.moduleId,
+                direction: target.direction,
+                port: target.port
+            }
+            : null;
+        this.activeSocketProbe = next;
+        if (!this.node) return;
+        // A stopped or crashed MessagePort can reject hover probe messages without affecting audio teardown.
+        try { this.node.port.postMessage({ type: 'set-socket-probe', target: next }); } catch {}
+    }
+
     setProfiling(enabled, { reset = false } = {}) {
         this.node?.port.postMessage({ type: 'profiling', enabled, reset });
     }
@@ -421,6 +442,8 @@ export class AudioWorkletEngine {
         this.topologyRequestToken++;
         this.controlBatch = null;
         this.stopMonitoring();
+        this.activeSocketProbe = null;
+        this.onSocketProbe?.(null);
         this.pendingParamEdits.clear();
         this.rejectPendingRequests(captureError('audio-not-running', 'AudioWorklet engine stopped before request completion'));
         const node = this.node;

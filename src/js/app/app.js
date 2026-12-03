@@ -18,6 +18,7 @@ import { registerRackTools } from './webmcp.js';
 import { createAudioAnalysis } from '../audio/audio-analysis.js';
 import { RackActivity } from './rack-activity.js';
 import { initRackAnalysis } from '../ui/rack-analysis.js';
+import { createSocketInspector } from '../ui/socket-inspector.js';
 import { normalizePatch } from './patch-format.js';
 import {
     PATCH_EXPORT_SCHEMA,
@@ -209,8 +210,10 @@ export class EurorackApp {
             activity,
             redrawCables: () => this.renderAllCables()
         });
+        this.socketInspector = createSocketInspector({ host: this.host, document: this.document });
         this.document.defaultView?.addEventListener('pagehide', event => {
             if (event.persisted) return;
+            this.socketInspector?.dispose();
             this.audioAnalysis.dispose();
             panel?.dispose();
             this.midiManager?.dispose();

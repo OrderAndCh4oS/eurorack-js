@@ -75,7 +75,7 @@ export default {
         const inR = new Float32Array(bufferSize);
         const outR = new Float32Array(bufferSize);
         const channels = Array.from({ length: 2 }, () => ({
-            z1: new Float32Array(4), z2: new Float32Array(4),
+            ic1: new Float64Array(4), ic2: new Float64Array(4),
             driveFilter: createOversampler2x(), dryDelay: new Float32Array(OVERSAMPLE_LATENCY)
         }));
         let rightConnected = false;
@@ -89,9 +89,10 @@ export default {
         const mixSlew = createSlew({ sampleRate, timeMs: CONTROL_SLEW_MS });
         const ledDecay = Math.exp(-bufferSize / (sampleRate * 0.1));
         let driveAndMixInitialized = false;
-        const cachedB0 = new Float64Array(4);
         const cachedA1 = new Float64Array(4);
         const cachedA2 = new Float64Array(4);
+        const cachedA3 = new Float64Array(4);
+        let cachedDamping = 0;
         let cachedVowel = NaN;
         let cachedShift = NaN;
         let cachedResonance = NaN;
@@ -103,19 +104,28 @@ export default {
         driveSlew.reset(DEFAULT_PARAMS.drive);
         mixSlew.reset(DEFAULT_PARAMS.mix);
 
-        function processBand({ z1, z2 }, input, band, b0, a1, a2) {
-            const y = b0 * input + z1[band];
-            z1[band] = -a1 * y + z2[band];
-            z2[band] = -b0 * input - a2 * y;
+        // Pre-scaled trapezoidal ZDF SVF (Simper) preserves capacitor-equivalent
+        // states across frequency and resonance sweeps while matching the
+        // constant-0 dB-peak RBJ band-pass response in steady state.
+        function processBand({ ic1, ic2 }, input, band, a1, a2, a3) {
+            const s1 = ic1[band];
+            const s2 = ic2[band];
+            const v3 = input - s2;
+            const v1 = a1 * s1 + a2 * v3;
+            const v2 = s2 + a2 * s1 + a3 * v3;
+            const next1 = 2 * v1 - s1;
+            const next2 = 2 * v2 - s2;
 
-            if ((!input && Math.abs(y) < 1e-22 && Math.abs(z1[band]) < 1e-22 && Math.abs(z2[band]) < 1e-22)
-                || !Number.isFinite(y) || !Number.isFinite(z1[band]) || !Number.isFinite(z2[band])) {
-                z1[band] = 0;
-                z2[band] = 0;
+            if ((!input && Math.abs(v1) < 1e-22 && Math.abs(next1) < 1e-22 && Math.abs(next2) < 1e-22)
+                || !Number.isFinite(v1) || !Number.isFinite(next1) || !Number.isFinite(next2)) {
+                ic1[band] = 0;
+                ic2[band] = 0;
                 return 0;
             }
 
-            return y;
+            ic1[band] = next1;
+            ic2[band] = next2;
+            return v1;
         }
 
         function drivenInput(channel, dry, gain) {
@@ -197,6 +207,7 @@ export default {
                         studio !== cachedStudio
                     ) {
                         const q = 2 * Math.pow(9, smoothedResonance);
+                        const damping = 1 / q;
                         const vowelPosition = smoothedVowel * (VOWEL_TARGETS.length - 1);
                         const vowelIndex = Math.min(VOWEL_TARGETS.length - 2, Math.floor(vowelPosition));
                         const linear = vowelPosition - vowelIndex;
@@ -205,18 +216,18 @@ export default {
                         const logUpper = LOG_VOWEL_TARGETS[vowelIndex + 1];
                         const invFraction = 1 - vowelFraction;
                         const shiftRatio = 2 ** (smoothedShift / 12);
-                        const twoPiOverSr = 2 * Math.PI / sampleRate;
-                        const inv2Q = 0.5 / q;
+                        const piOverSr = Math.PI / sampleRate;
                         for (let band = 0; band < 4; band++) {
                             const baseFrequency = Math.exp(logLower[band] * invFraction + logUpper[band] * vowelFraction);
                             const frequency = clamp(baseFrequency * shiftRatio, MIN_FORMANT_HZ, maxFormantHz);
-                            const omega = twoPiOverSr * frequency;
-                            const alpha = Math.sin(omega) * inv2Q;
-                            const inv = 1 / (1 + alpha);
-                            cachedB0[band] = alpha * inv;
-                            cachedA1[band] = -2 * Math.cos(omega) * inv;
-                            cachedA2[band] = (1 - alpha) * inv;
+                            const g = Math.tan(piOverSr * frequency);
+                            const a1 = 1 / (1 + g * (g + damping));
+                            const a2 = g * a1;
+                            cachedA1[band] = a1;
+                            cachedA2[band] = a2;
+                            cachedA3[band] = g * a2;
                         }
+                        cachedDamping = damping;
                         cachedVowel = smoothedVowel;
                         cachedShift = smoothedShift;
                         cachedResonance = smoothedResonance;
@@ -224,13 +235,15 @@ export default {
                     }
                     let wetL = 0;
                     let wetR = 0;
+                    const scaledL = drivenL * cachedDamping;
+                    const scaledR = drivenR * cachedDamping;
 
                     for (let band = 0; band < 4; band++) {
-                        const b0 = cachedB0[band];
                         const a1 = cachedA1[band];
                         const a2 = cachedA2[band];
-                        wetL += processBand(channels[0], drivenL, band, b0, a1, a2) * BAND_GAINS[band];
-                        wetR += processBand(channels[1], drivenR, band, b0, a1, a2) * BAND_GAINS[band];
+                        const a3 = cachedA3[band];
+                        wetL += processBand(channels[0], scaledL, band, a1, a2, a3) * BAND_GAINS[band];
+                        wetR += processBand(channels[1], scaledR, band, a1, a2, a3) * BAND_GAINS[band];
                     }
 
                     const gain = WET_GAIN * (1 - smoothedResonance * 0.12);
@@ -247,8 +260,8 @@ export default {
             onInputDisconnected(port) { if (port === 'inR') rightConnected = false; },
             reset() {
                 for (const channel of channels) {
-                    channel.z1.fill(0);
-                    channel.z2.fill(0);
+                    channel.ic1.fill(0);
+                    channel.ic2.fill(0);
                     channel.driveFilter.reset();
                     channel.dryDelay.fill(0);
                 }

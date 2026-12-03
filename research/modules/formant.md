@@ -250,3 +250,33 @@ Measured over 2,000 warmed 128-frame blocks at 48 kHz:
 - Stereo Studio steady (`vowel = 0.37`, `shift = 0.58`, `resonance = 0.62`, `quality = 1`): **76.9 → 39.5 µs/block (1.95× faster)**, `maxDiff = 0.000e+0`
 - Modulated (`vowelCV` + `shiftCV` active): **74.1 → 49.9 µs/block (1.48× faster)**, `maxDiff = 0.000e+0`
 - All 21 tests in `tests/dsp/formant.test.js` and the strict `audit:dsp` matrix pass.
+
+## 2026-12-03 Pre-scaled ZDF SVF resonator topology
+
+### Research and Implementation Plan
+
+- **Baseline reference**: `6fa0a19` (48 kHz, 128-frame blocks). Each stereo channel currently runs four parallel RBJ constant-0 dB-peak band-pass biquads in Direct Form II Transposed (`Float32Array(4)` states `z1`, `z2`), with 5 ms `createSlew()` smoothing on `vowel`, `shift`, and `resonance` (`Q = 2 * 9^res`, up to `Q = 18`) and `WET_GAIN = 0.72 * (1 - 0.12 * res)`.
+- **Observed defect**: In DF2T, state variables scale with the feedback coefficients `(a1, a2)`. Sweeping formant center frequencies downward at high Q pumps spurious energy into the filter state, causing transient overshoots/crunch under fast `vowelCV` or `shiftCV` modulation; sweeping upward collapses stored energy prematurely. Measured on a single `Q = 18` band excited at resonance and slewed over 5 ms at 48 kHz:
+  - Downward ring-down `3200 → 80 Hz` (input zeroed at step): DF2T peaks at **+5.13 dB** above pre-step amplitude (`+6.07 dB` when the sine continues; `+31.37 dB` on an un-slewed step).
+  - Upward ring-down `80 → 3200 Hz`: DF2T drops **−5.50 dB**.
+- **Design reference & alternatives**: Andrew Simper (Cytomic), *Linear Trapezoidal Integrated State Variable Filter (SVF)* (2013), already established in this repository by [`dj-filter`](../../src/js/modules/dj-filter/index.js) and [`strip`](../../src/js/modules/strip/index.js).
+  1. *Keep DF2T*: leaves the `+5 to +6 dB` modulation transient overshoot intact.
+  2. *Post-scaled Cytomic ZDF SVF (`out = k * v1`)*: fixes frequency sweeps (`−0.30 dB` passive ring-down), but because `v1` scales with `Q`, modulating `resCV` downward (`Q = 18 → 2`, 5 ms slew) injects a **+3.43 dB** burst and upward (`Q = 2 → 18`) dips **−7.83 dB**.
+  3. *Chosen — Pre-scaled Cytomic ZDF SVF (`v3 = k * input - ic2`, `out = v1`, `Float64Array(4)` states `ic1`, `ic2`)*: algebraically identical static transfer function to RBJ constant-0 dB-peak band-pass (`maxDiff = 5.53e-14` at 44.1 kHz, `2.60e-14` at 48 kHz, `1.61e-14` at 96 kHz vs `f64` DF2T; `≤ 5.4e-6` vs current `f32` DF2T). Strictly passive on downward (`−0.30 dB`) and upward (`−0.36 dB`) frequency sweeps AND on resonance modulation (`−0.41 dB` on `Q = 18 → 2`, `−1.74 dB` on `Q = 2 → 18`). Replaces `Math.sin` + `Math.cos` with a single `Math.tan` per band and caches `(a1, a2, a3)` + shared damping `k = 1 / q`.
+- **Public-patch and real-time implications**: Panel contract, ports, params, Classic/Studio modes, and static gain/voicing stay unchanged (no `sqrt(Q)` makeup boost is added, preserving saved patch balances and avoiding single-harmonic clipping into the 4.8 V soft limiter). Baseline `Test - Formant` (16 s, 48 kHz, 128 f): `rmsL = 0.034095` (`−29.3463 dBFS`), `peakL = 0.140085`. Baseline cost (2,000 warmed 128-frame blocks, 48 kHz): `42.18 µs/block` steady, `56.16 µs/block` modulated.
+- **Decision criteria**: Pass if (1) downward high-Q sweep ring-down stays passive (`postPeak <= prePeak`), (2) upward high-Q sweep ring-down avoids DF2T's collapse, (3) resonance `Q` modulation stays passive without Post-K spikes, (4) steady-state tones match RBJ baseline within `1e-4`, (5) `Test - Formant` RMS stays within `0.15 dB`, (6) `audit:dsp -- --module formant --matrix --strict-voltage` passes with zero flags, and (7) block time does not regress.
+- **Focused tests**: `npm test -- tests/dsp/formant.test.js tests/rack/module-contracts.test.js`
+- **Full validation**: `npm run audit:dsp -- --module formant --matrix --strict-voltage` and `npm test`
+- **Sources**:
+  - Andrew Simper (Cytomic), *Linear Trapezoidal Integrated State Variable Filter (SVF)*, 2013 (`https://cytomic.com/files/dsp/SvfLinearTrapOptimised2.pdf`), supports: zero-delay feedback trapezoidal SVF equations and capacitor-equivalent modulation stability.
+  - Local precedent: `src/js/modules/dj-filter/index.js` and `src/js/modules/strip/index.js` (trapezoidal SVF under CV modulation).
+
+### Results
+
+- **High-Q CV ring-down sweeps** (48 kHz, 128-frame blocks, `Q = 18`, 5 ms slew):
+  - Downward `2000 → 160 Hz` (`vowelCV` + `shiftCV`): **+3.54 dB** overshoot in DF2T (`0.9344 → 1.4047 V`) → **−0.69 dB** passive decay (`0.9344 → 0.8633 V`).
+  - Upward `160 → 2000 Hz` (`vowelCV` + `shiftCV`): **−0.62 dB** passive decay (`0.9292 → 0.8650 V`).
+  - Resonance drop `Q = 18 → 2` (`resCV`, 320 Hz): **−0.26 dB** passive decay (`0.9304 → 0.9027 V`).
+- **Factory patch comparison (`Test - Formant`, 16 s, 48 kHz, 128 frames)**: `rmsL = 0.034095 → 0.034094` (**−0.0001 dB**), `peakL = 0.140085 → 0.140397`.
+- **Real-time cost (2,000 warmed 128-frame blocks, 48 kHz)**: steady **42.18 → 40.69 µs/block**, modulated **56.16 → 56.07 µs/block**.
+- **Validation**: all 24 tests in `tests/dsp/formant.test.js` pass; `npm run audit:dsp -- --module formant --matrix --strict-voltage` completes all 6 rate/block combinations (13 scenarios each) with 0 errors, 0 voltage flags, stable buffers, and peak `4.952 V`.

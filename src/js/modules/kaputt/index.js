@@ -317,6 +317,18 @@ export default {
             text-transform: uppercase;
             cursor: pointer;
         }
+        .module-type-kaputt .kp-pad .kp-btn.action-btn:focus-visible {
+            outline: 2px solid var(--factory-orange, var(--kp-ink));
+            outline-offset: -2px;
+        }
+        .module-type-kaputt .kp-pad .kp-btn.action-btn.midi-mapped {
+            outline: 2px solid #c9a227;
+            outline-offset: -2px;
+        }
+        .module-type-kaputt .kp-pad .kp-btn.action-btn.midi-learning {
+            box-shadow: inset 0 0 0 2px #c9a227, inset 0 0 10px #c9a227 !important;
+            animation: none;
+        }
         .module-type-kaputt .kp-pad:has(.led.active) { background: color-mix(in srgb, var(--hue) 78%, var(--kp-face)); }
         .module-type-kaputt .kp-pad:has(.led.active) .kp-fill { background: transparent; }
         .module-type-kaputt .kp-pad:has(.led.active) .kp-btn.action-btn,

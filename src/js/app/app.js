@@ -9,7 +9,6 @@ import { getPublicCatalogue } from '../site/public-catalogue.js';
 import { updateModuleLEDs } from '../ui/renderer.js';
 import { RackPlayer } from '../ui/rack-player.js';
 import { RackSelection } from '../ui/rack-selection.js';
-import { openSpacerPicker } from '../ui/spacer-picker.js';
 import { RackState } from './rack-state.js';
 import { createRackHost } from './rack-host.js';
 import { createPatchWorkbench } from '../patch-script/workbench.js';
@@ -18,7 +17,12 @@ import { registerRackTools } from './webmcp.js';
 import { createAudioAnalysis } from '../audio/audio-analysis.js';
 import { RackActivity } from './rack-activity.js';
 import { initRackAnalysis } from '../ui/rack-analysis.js';
-import { createSocketInspector } from '../ui/socket-inspector.js';
+import {
+    SOCKET_TOOLTIP_STORAGE_KEY,
+    applySavedSocketTooltips,
+    createSocketInspector,
+    setSocketTooltips
+} from '../ui/socket-inspector.js';
 import { normalizePatch } from './patch-format.js';
 import {
     PATCH_EXPORT_SCHEMA,
@@ -98,6 +102,7 @@ export {
     PATCH_EXPORT_SCHEMA,
     PATCH_EXPORT_VERSION,
     CABLE_OPACITY_STORAGE_KEY,
+    SOCKET_TOOLTIP_STORAGE_KEY,
     createPatchExport
 };
 
@@ -129,6 +134,7 @@ export class EurorackApp {
         this.ctrlClickCycleIndex = 0;
         this.theme = 'industrial';
         this.cablesFullOpacity = true;
+        this.socketTooltipsEnabled = true;
         this.patchWorkbench = null;
         this.rackDebugger = null;
         this.patchLibrary = null;
@@ -141,6 +147,7 @@ export class EurorackApp {
         await this.host.init();
         this.cacheElements();
         this.applySavedCableOpacity();
+        this.applySavedSocketTooltips();
         this.populateSidebar();
         this.host.subscribe(event => {
             if (event.type === 'playback-health') {
@@ -210,7 +217,11 @@ export class EurorackApp {
             activity,
             redrawCables: () => this.renderAllCables()
         });
-        this.socketInspector = createSocketInspector({ host: this.host, document: this.document });
+        this.socketInspector = createSocketInspector({
+            host: this.host,
+            document: this.document,
+            enabled: this.socketTooltipsEnabled
+        });
         this.document.defaultView?.addEventListener('pagehide', event => {
             if (event.persisted) return;
             this.socketInspector?.dispose();
@@ -233,6 +244,7 @@ export class EurorackApp {
         this.rackContainer = this.document.getElementById('rack-container');
         this.startButton = this.document.getElementById('startButton');
         this.cableOpacityToggle = this.document.getElementById('cableOpacityToggle');
+        this.socketTooltipToggle = this.document.getElementById('socketTooltipToggle');
         this.syncRowElements();
     }
 
@@ -288,8 +300,8 @@ export class EurorackApp {
         this.document.getElementById('midiControllerBtn').addEventListener('click', () => this.openMidiTool('/midi-controller.html'));
         this.document.getElementById('midiDrumControllerBtn').addEventListener('click', () => this.openMidiTool('/midi-drum-controller.html'));
         this.cableOpacityToggle?.addEventListener('click', () => this.toggleCableOpacity());
+        this.socketTooltipToggle?.addEventListener('click', () => this.toggleSocketTooltips());
         this.document.getElementById('addRackRow')?.addEventListener('click', () => this.addRackRow());
-        this.document.getElementById('addSpacer')?.addEventListener('click', () => openSpacerPicker(this));
         this.document.getElementById('removeRackRow')?.addEventListener('click', () => this.removeRackRow());
     }
 
@@ -480,6 +492,9 @@ export class EurorackApp {
     applySavedCableOpacity() { return applySavedCableOpacity(this); }
     setCableOpacity(fullOpacity, options) { return setCableOpacity(this, fullOpacity, options); }
     toggleCableOpacity() { this.setCableOpacity(!this.cablesFullOpacity); }
+    applySavedSocketTooltips() { return applySavedSocketTooltips(this); }
+    setSocketTooltips(enabled, options) { return setSocketTooltips(this, enabled, options); }
+    toggleSocketTooltips() { this.setSocketTooltips(!this.socketTooltipsEnabled); }
     startCableDrag(jackEl, event) { return startCableDrag(this, jackEl, event); }
     createCablePreview(color) { return createCablePreview(this, color); }
     updateCablePreview(event) { return updateCablePreview(this, event); }

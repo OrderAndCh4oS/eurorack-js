@@ -103,12 +103,7 @@ export function formatSocketSpecLine(spec) {
     }
     const min = formatSpecBound(spec.specMinV);
     const max = formatSpecBound(spec.specMaxV, { signed: true });
-    const base = `${endpoint} · ${spec.signal} · ${min}..${max}V`;
-    if (spec.direction === 'input' && !spec.connected) {
-        const normal = formatSpecBound(spec.normalV ?? 0);
-        return `${base} · unpatched (norm ${normal}V)`;
-    }
-    return base;
+    return `${endpoint} · ${spec.signal} · ${min}..${max}V`;
 }
 
 export function createPeakHold({ holdMs = DEFAULT_PEAK_HOLD_MS } = {}) {

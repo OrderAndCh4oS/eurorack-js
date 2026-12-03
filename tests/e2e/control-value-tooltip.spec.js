@@ -103,7 +103,7 @@ test('hovering a jack shows its static spec stopped, live voltage when playing, 
 
     // Stopped: shows static contract only.
     await satInR.hover();
-    await expect(tip).toHaveText('sat.inR · audio · -5..+5V · unpatched (norm 0V)');
+    await expect(tip).toHaveText('sat.inR · audio · -5..+5V');
 
     // Custom-rendered module uses registry signal ('cv'), not DOM fallback ('any').
     await joyX.hover();
@@ -124,9 +124,9 @@ test('hovering a jack shows its static spec stopped, live voltage when playing, 
     await outL.hover();
     await expect(tip).toContainText('output.L · audio · -5..+5V\nnow ');
 
-    // Unpatched internally-normalled input still reports unpatched instead of a fake live 0.00V.
+    // Unpatched internally-normalled input shows static spec only (no fake live 0.00V).
     await satInR.hover();
-    await expect(tip).toHaveText('sat.inR · audio · -5..+5V · unpatched (norm 0V)');
+    await expect(tip).toHaveText('sat.inR · audio · -5..+5V');
 
     // Starting a cable drag suppresses the tooltip immediately.
     const box = await oscRamp.boundingBox();
@@ -136,4 +136,28 @@ test('hovering a jack shows its static spec stopped, live voltage when playing, 
     await page.mouse.move(box.x + box.width / 2 + 24, box.y + box.height / 2);
     await expect(tip).toBeHidden();
     await page.mouse.up();
+
+    // Toolbar toggle starts On, disables socket tooltips (keeping knob values), and persists across reload.
+    const toggle = page.locator('#toolbar #socketTooltipToggle');
+    await expect(toggle).toHaveText('Voltages: On');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await toggle.click();
+    await expect(toggle).toHaveText('Voltages: Off');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    await oscRamp.hover();
+    await page.waitForTimeout(220);
+    await expect(tip).toBeHidden();
+
+    const volKnob = page.getByRole('slider', { name: 'Vol', exact: true });
+    await volKnob.hover();
+    await expect(tip).toHaveText('Vol 0.25');
+
+    await page.reload();
+    await page.waitForFunction(() => window.eurorackApp?.host);
+    await expect(toggle).toHaveText('Voltages: Off');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveText('Voltages: On');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 });

@@ -179,7 +179,7 @@ describe('PatchWorkbench', () => {
         browser.saveButton.click();
         expect(app.localModuleRuntime.activate).not.toHaveBeenCalled();
         browser.useButton.click();
-        await vi.waitFor(() => expect(app.addModule).toHaveBeenCalledWith('local-activated-revision'));
+        await vi.waitFor(() => expect(app.addModule).toHaveBeenCalledWith('local-activated-revision', { throwOnError: true }));
         expect(app.localModuleRuntime.activate).toHaveBeenCalledWith(module.id);
         expect(app.loadPatchState).not.toHaveBeenCalled();
         expect(browser.status.textContent).toBe('Added to rack.');

@@ -10,7 +10,11 @@ import {
     resetSocketAccumulator,
     snapshotSocketAccumulator
 } from '../../src/js/audio/socket-probe.js';
-import { createSocketInspector, SOCKET_TOOLTIP_KEY } from '../../src/js/ui/socket-inspector.js';
+import {
+    createSocketInspector,
+    SOCKET_TOOLTIP_EVENT,
+    SOCKET_TOOLTIP_KEY
+} from '../../src/js/ui/socket-inspector.js';
 import { RackState } from '../../src/js/app/rack-state.js';
 import { CORE_MODULE_DEFINITIONS } from '../../src/js/rack/core-definitions.js';
 
@@ -98,7 +102,7 @@ describe('socket-probe helpers', () => {
         expect(formatSocketSpecLine({
             moduleId: 'sat_1', port: 'inR', direction: 'input', signal: 'audio',
             specMinV: -5, specMaxV: 5, normalV: 0, connected: false
-        })).toBe('sat_1.inR · audio · -5..+5V · unpatched (norm 0V)');
+        })).toBe('sat_1.inR · audio · -5..+5V');
 
         expect(formatSocketSpecLine({
             moduleId: 'tx', port: 'link', direction: 'output', signal: 'octo-link',
@@ -311,11 +315,11 @@ describe('createSocketInspector', () => {
         host.emit({ type: 'socket-probe', reading: { probeId: 1, currentV: 2.5, minV: -1, maxV: 5, rmsV: 2, nonFiniteCount: 0 } });
         expect(inspector.provider.getText(joyX)).toBe('joy.x · cv · -5..+10V\nnow +2.50V · min -1.00V · max +5.00V');
 
-        // Unpatched internally-normalled input (sat.inR) cancels probe and renders unpatched text.
+        // Unpatched internally-normalled input (sat.inR) cancels probe and renders static spec only.
         const satR = makeJack('sat', 'input', 'inR', 'audio');
         inspector.provider.inspect(satR);
         expect(host.setSocketProbe).toHaveBeenLastCalledWith(null);
-        expect(inspector.provider.getText(satR)).toBe('sat.inR · audio · -5..+5V · unpatched (norm 0V)');
+        expect(inspector.provider.getText(satR)).toBe('sat.inR · audio · -5..+5V');
 
         // Unknown / hand-rolled custom jack returns null cleanly without throwing.
         const unknown = makeJack('missing', 'output', 'foo');
@@ -332,5 +336,43 @@ describe('createSocketInspector', () => {
         inspector.dispose();
         expect(document[SOCKET_TOOLTIP_KEY]).toBeUndefined();
         expect(host.setSocketProbe).toHaveBeenLastCalledWith(null);
+    });
+
+    it('gates provider registration and active probes via enabled / setEnabled', () => {
+        document.body.innerHTML = '';
+        const host = createMockHost();
+        host.state.addModule('joystick', host.registry, { id: 'joy', row: 1 });
+        host.engine = { running: true };
+        host.audioCtx = { state: 'running' };
+        const events = [];
+        const onProvider = event => events.push(event.detail);
+        document.addEventListener(SOCKET_TOOLTIP_EVENT, onProvider);
+
+        const joyX = makeJack('joy', 'output', 'x', 'any');
+        const inspector = createSocketInspector({ host, document, enabled: false });
+        expect(inspector.isEnabled()).toBe(false);
+        expect(document[SOCKET_TOOLTIP_KEY]).toBeUndefined();
+        expect(inspector.provider.getText(joyX)).toBeNull();
+        inspector.provider.inspect(joyX);
+        expect(host.setSocketProbe).not.toHaveBeenCalled();
+
+        inspector.setEnabled(true);
+        expect(inspector.isEnabled()).toBe(true);
+        expect(document[SOCKET_TOOLTIP_KEY]).toBe(inspector.provider);
+        expect(events).toEqual([inspector.provider]);
+        inspector.provider.inspect(joyX);
+        expect(host.setSocketProbe).toHaveBeenLastCalledWith({
+            probeId: 1, moduleId: 'joy', direction: 'output', port: 'x'
+        });
+
+        inspector.setEnabled(false);
+        expect(inspector.isEnabled()).toBe(false);
+        expect(document[SOCKET_TOOLTIP_KEY]).toBeUndefined();
+        expect(events).toEqual([inspector.provider, null]);
+        expect(host.setSocketProbe).toHaveBeenLastCalledWith(null);
+        expect(inspector.provider.getText(joyX)).toBeNull();
+
+        inspector.dispose();
+        document.removeEventListener(SOCKET_TOOLTIP_EVENT, onProvider);
     });
 });

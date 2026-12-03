@@ -7,6 +7,34 @@ import {
 
 export const SOCKET_TOOLTIP_EVENT = 'socket-tooltip-provider';
 export const SOCKET_TOOLTIP_KEY = '__eurorackSocketTooltipProvider';
+export const SOCKET_TOOLTIP_STORAGE_KEY = 'eurorack-socket-tooltips';
+
+// Browser storage may throw SecurityError or QuotaExceededError in private or restricted contexts.
+function readBrowserPreference(key, fallback = null) {
+    try { return localStorage.getItem(key); }
+    catch { return fallback; }
+}
+
+function writeBrowserPreference(key, value) {
+    try { localStorage.setItem(key, value); }
+    catch { /* Preference still applies for the current session. */ }
+}
+
+export function applySavedSocketTooltips(app) {
+    const enabled = readBrowserPreference(SOCKET_TOOLTIP_STORAGE_KEY, 'true') !== 'false';
+    app.setSocketTooltips(enabled, { persist: false });
+}
+
+export function setSocketTooltips(app, enabled, { persist = true } = {}) {
+    app.socketTooltipsEnabled = enabled !== false;
+    app.socketInspector?.setEnabled?.(app.socketTooltipsEnabled);
+    if (app.socketTooltipToggle) {
+        app.socketTooltipToggle.classList.toggle('active', app.socketTooltipsEnabled);
+        app.socketTooltipToggle.textContent = app.socketTooltipsEnabled ? 'Voltages: On' : 'Voltages: Off';
+        app.socketTooltipToggle.setAttribute('aria-pressed', app.socketTooltipsEnabled ? 'true' : 'false');
+    }
+    if (persist) writeBrowserPreference(SOCKET_TOOLTIP_STORAGE_KEY, String(app.socketTooltipsEnabled));
+}
 
 function dispatchProvider(doc, provider) {
     const EventCtor = doc.defaultView?.CustomEvent || globalThis.CustomEvent;
@@ -58,7 +86,8 @@ export function createSocketInspector({
     host,
     document: doc = globalThis.document,
     now = () => performance.now(),
-    holdMs = DEFAULT_PEAK_HOLD_MS
+    holdMs = DEFAULT_PEAK_HOLD_MS,
+    enabled = true
 } = {}) {
     let nextProbeId = 1;
     let activeKey = null;
@@ -66,6 +95,7 @@ export function createSocketInspector({
     let activeSpec = null;
     let activeProbeId = 0;
     let latestReading = null;
+    let isEnabled = enabled !== false;
     let disposed = false;
     const peakHold = createPeakHold({ holdMs });
 
@@ -125,10 +155,11 @@ export function createSocketInspector({
 
     const provider = {
         inspect(jackEl) {
+            if (!isEnabled) return;
             syncTarget(jackEl);
         },
         getText(jackEl) {
-            if (!jackEl) return null;
+            if (!isEnabled || !jackEl) return null;
             if (jackEl !== activeJack) syncTarget(jackEl);
             if (!activeSpec) return null;
             return formatSocketTooltip(activeSpec, activeProbeId ? latestReading : null);
@@ -136,8 +167,32 @@ export function createSocketInspector({
         clear
     };
 
+    function publishProvider(active) {
+        if (!doc) return;
+        if (active) {
+            doc[SOCKET_TOOLTIP_KEY] = provider;
+            dispatchProvider(doc, provider);
+        } else {
+            if (doc[SOCKET_TOOLTIP_KEY] === provider) delete doc[SOCKET_TOOLTIP_KEY];
+            dispatchProvider(doc, null);
+        }
+    }
+
+    function setEnabled(nextEnabled) {
+        if (disposed) return;
+        const next = nextEnabled !== false;
+        if (next === isEnabled) return;
+        isEnabled = next;
+        if (!isEnabled) {
+            clear();
+            publishProvider(false);
+        } else {
+            publishProvider(true);
+        }
+    }
+
     const unsubscribe = host?.subscribe?.(event => {
-        if (disposed || !event) return;
+        if (disposed || !isEnabled || !event) return;
         if (event.type === 'socket-probe') {
             if (!event.reading) {
                 latestReading = null;
@@ -161,23 +216,22 @@ export function createSocketInspector({
         }
     }) || null;
 
-    if (doc) {
-        doc[SOCKET_TOOLTIP_KEY] = provider;
-        dispatchProvider(doc, provider);
+    if (isEnabled) {
+        publishProvider(true);
     }
 
     return {
         provider,
         clear,
+        setEnabled,
+        isEnabled: () => isEnabled && !disposed,
         dispose() {
             if (disposed) return;
             disposed = true;
+            isEnabled = false;
             clear();
             unsubscribe?.();
-            if (doc) {
-                if (doc[SOCKET_TOOLTIP_KEY] === provider) delete doc[SOCKET_TOOLTIP_KEY];
-                dispatchProvider(doc, null);
-            }
+            publishProvider(false);
         }
     };
 }

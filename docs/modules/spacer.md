@@ -6,7 +6,7 @@
 
 1. Right-click a panel or click its printed style name. Choose another print and select **Apply**. With a keyboard, focus the panel header and press **Shift+F10**.
 2. Toggle **Dark mode** to see how the six prints look on the rack's dark faceplates. Both modes use the same signal orange as the module controls.
-3. Choose **+ Spacer**, select a rack row and enter a width in HP. **Fill gap** uses all the space available in that row. Select **Add spacer** to mount the panel.
+3. Select **Spacer** in the module sidebar, choose a rack row and enter a width in HP. **Fill gap** uses all the space available in that row. Select **Add spacer** to mount the panel.
 
 ## In a composition
 

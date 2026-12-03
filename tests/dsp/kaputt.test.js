@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import kaputt from '../../src/js/modules/kaputt/index.js';
+import { cleanupRenderedModule, renderModule, syncParamToModuleUI } from '../../src/js/ui/renderer.js';
 
 const SR = 48000;
 const B = 128;
@@ -392,6 +393,42 @@ describe('KAPUTT', () => {
                 expect(L.every(Number.isFinite)).toBe(true);
                 expect(maxAbs(L)).toBeLessThanOrEqual(5);
             }
+        }
+    });
+
+    it('syncs pad fills and readouts on param updates without an idle animation loop', () => {
+        const rafSpy = vi.spyOn(window, 'requestAnimationFrame');
+        const dsp = kaputt.createDSP({ sampleRate: SR, bufferSize: B });
+        const changes = [];
+        const panel = renderModule(kaputt, 'kp1', {
+            dsp,
+            onParamChange: (id, param, value) => changes.push([id, param, value])
+        });
+        document.body.appendChild(panel);
+        try {
+            expect(rafSpy).not.toHaveBeenCalled();
+
+            const freezePad = panel.querySelectorAll('.kp-pad')[5];
+            const fill = freezePad.querySelector('.kp-fill');
+            const readout = freezePad.querySelector('.kp-amt');
+            expect(readout.textContent).toBe('81 ms');
+            expect(parseFloat(fill.style.width)).toBe(40);
+
+            // External sync (patch load / MIDI / WebMCP)
+            syncParamToModuleUI(panel, 'kp1', 'amtFreeze', 1);
+            expect(readout.textContent).toBe('14 ms');
+            expect(parseFloat(fill.style.width)).toBe(100);
+
+            // Keyboard gesture on the knob updates readout and forwards onParamChange
+            const knob = freezePad.querySelector('.knob');
+            knob.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+            expect(readout.textContent).toBe('260 ms');
+            expect(parseFloat(fill.style.width)).toBe(0);
+            expect(changes).toContainEqual(['kp1', 'amtFreeze', 0]);
+        } finally {
+            cleanupRenderedModule(panel);
+            panel.remove();
+            rafSpy.mockRestore();
         }
     });
 });

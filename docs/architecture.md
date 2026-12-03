@@ -27,14 +27,14 @@ Audio requires `AudioWorklet` in a secure context. There is no ScriptProcessor, 
 2. `RackHost` mutates `RackState`, validates plugin ownership, and sends a versioned topology to `AudioWorkletEngine`. Ordinary structural edits update visible state immediately; full patch loading snapshots the prior state and waits for activation.
 3. `EurorackProcessor` creates the worklet DSP instances and compiles cable routes with `compileGraph()`.
 4. Each audio block copies source voltages into stable destination buffers, processes non-output modules in dependency order, and commits every feedback delay at the block boundary.
-5. Modules marked `role: 'audio-output'` are routed but not processed as ordinary DSP modules. Their inputs are sanitized, volume-scaled, summed, converted from Eurorack voltage, and hard-limited into the browser's stereo output.
+5. Modules marked `role: 'audio-output'` are routed but not processed as ordinary DSP modules. Their inputs are sanitized, volume-scaled, summed, converted from Eurorack voltage, and hard-clipped to ±1 into the browser's stereo output.
 6. Bounded telemetry returns LEDs and display state to stable main-thread UI mirrors.
 
 Worklet topology activation is atomic: a compilation failure leaves the previous audio graph active. Ordinary rack edits publish revisions asynchronously and report activation errors without rolling back visible state. `RackHost.loadPatch()` is transactional: it waits for the replacement revision, emits `patch-loaded` only after acknowledgement, and restores the prior rack and worklet topology on failure.
 
 ### Audio Measurements
 
-The rack's **Analysis** panel and the optional `measure_audio` WebMCP tool share one analysis service. Both capture the final stereo output for 0.5–10 seconds. `audio/audio-analysis.js` owns request cancellation, host mutation checks and a disposable analysis Worker. `AudioWorkletEngine.captureOutput()` allocates and transfers bounded capture buffers to the processor, which copies final samples after limiting and returns those owned buffers at the exact requested frame count.
+The rack's **Analysis** panel and the optional `measure_audio` WebMCP tool share one analysis service. Both capture the final stereo output for 0.5–10 seconds. `audio/audio-analysis.js` owns request cancellation, host mutation checks and a disposable analysis Worker. `AudioWorkletEngine.captureOutput()` allocates and transfers bounded capture buffers to the processor, which copies final samples after ±1 hard clipping and returns those owned buffers at the exact requested frame count.
 
 `app/rack-activity.js` tracks in-flight calls, up to 16 completed calls and the latest successful measurement in tab memory. Older entries expire sooner when the JSON history exceeds four million characters. The UI reads capture phases and results from those same calls. The `present_step` tool holds a caption over the rack for a requested interval and can highlight a module instance. Its timer runs on the main thread independently of audio processing. See the [live walkthrough](webmcp.md#record-a-live-walkthrough).
 

@@ -23,26 +23,26 @@
     },
     {
       "path": "wasm/audio-analysis/src/lib.rs",
-      "sha256": "de5d5ea634ee06939db5f1f32f870ccb66b6a3a3656bfb1f20b036b1bafeb4eb"
+      "sha256": "d0e440e180d6e88db1850a6ffb8ae5529a1d1f7e57070a99f344178259c732cd"
     }
   ],
-  "version": "ea8ed925be2821c3ca7003ab29c4f36c23861cc5c02ee395bf1b727a845051a9",
-  "moduleFile": "audio-analysis-df40b4362d0f61a8b53ca29f7cf4897c6fd939fd7092aa8ba4e3ffa4b042def5.js",
-  "wasmFile": "audio-analysis-d8e3e6473d6d2f4c252dbf3b4808ca13c51469e0072c5170f9004116009c9d5b.wasm",
+  "version": "246eacaac81611597093f4fc9808e80c4302d086117cf9648e4b4838ef1397e8",
+  "moduleFile": "audio-analysis-928c32a8f2d0138816ba99d32e39150cd94108c8a8e0d7698d17125aa685de0f.js",
+  "wasmFile": "audio-analysis-89ebedab96b66af218e1eadecdb44a2091dfac6c0373331121a6b1345bb8129e.wasm",
   "toolchain": {
     "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
     "wasmBindgen": "0.2.130"
   },
   "files": [
     {
-      "name": "audio-analysis-df40b4362d0f61a8b53ca29f7cf4897c6fd939fd7092aa8ba4e3ffa4b042def5.js",
-      "bytes": 7178,
-      "sha256": "df40b4362d0f61a8b53ca29f7cf4897c6fd939fd7092aa8ba4e3ffa4b042def5"
+      "name": "audio-analysis-928c32a8f2d0138816ba99d32e39150cd94108c8a8e0d7698d17125aa685de0f.js",
+      "bytes": 8024,
+      "sha256": "928c32a8f2d0138816ba99d32e39150cd94108c8a8e0d7698d17125aa685de0f"
     },
     {
-      "name": "audio-analysis-d8e3e6473d6d2f4c252dbf3b4808ca13c51469e0072c5170f9004116009c9d5b.wasm",
-      "bytes": 401536,
-      "sha256": "d8e3e6473d6d2f4c252dbf3b4808ca13c51469e0072c5170f9004116009c9d5b"
+      "name": "audio-analysis-89ebedab96b66af218e1eadecdb44a2091dfac6c0373331121a6b1345bb8129e.wasm",
+      "bytes": 419977,
+      "sha256": "89ebedab96b66af218e1eadecdb44a2091dfac6c0373331121a6b1345bb8129e"
     },
     {
       "name": "LICENSES.txt",

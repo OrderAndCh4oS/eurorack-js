@@ -315,6 +315,52 @@ describe('KAPUTT', () => {
         expect(Array.from(half.L)).toEqual(Array.from(halfKnob.L));
     });
 
+    it('produces sample-identical Chaos output across 128- and 512-sample blocks', () => {
+        const total = 188 * 512; // ~2 s at 48 kHz, exact multiple of both 128 and 512
+        const render = bufferSize => {
+            const { dsp, run } = make({ bufferSize });
+            dsp.params.chaos = 1;
+            return run(total / bufferSize).L;
+        };
+        expect(Array.from(render(128))).toEqual(Array.from(render(512)));
+    });
+
+    it('switches immediately between Chaos and knob amounts on a mid-block gate edge', () => {
+        // Find the first sixteenth where Chaos picks an effect and assert a
+        // mid-block gate on that pad overrides chaosV on the exact sample.
+        const probe = make({ bufferSize: 512 });
+        probe.dsp.params.chaos = 1;
+        let hitBlock = -1, hitPad = -1;
+        for (let b = 0; b < 80; b++) {
+            probe.run(1);
+            hitPad = LEDS.findIndex(l => probe.dsp.leds[l] > 0);
+            if (hitPad >= 0) { hitBlock = b; break; }
+        }
+        expect(hitPad).toBeGreaterThanOrEqual(0);
+
+        const runWithGate = (bufferSize) => {
+            const { dsp } = make({ bufferSize });
+            dsp.params.chaos = 1;
+            dsp.params[AMT[hitPad]] = 1;
+            const gateSample = hitBlock * 512 + 400;
+            const total = (hitBlock + 2) * 512;
+            const out = new Float32Array(total);
+            for (let off = 0; off < total; off += bufferSize) {
+                for (let s = 0; s < bufferSize; s++) {
+                    const t = off + s;
+                    const x = tone(t);
+                    dsp.inputs.inL[s] = x;
+                    dsp.inputs.inR[s] = x;
+                    dsp.inputs[GATES[hitPad]][s] = t >= gateSample ? 10 : 0;
+                }
+                dsp.process();
+                out.set(dsp.outputs.outL, off);
+            }
+            return out;
+        };
+        expect(Array.from(runWithGate(128))).toEqual(Array.from(runWithGate(512)));
+    });
+
     it('follows the left input on the right until In R is patched', () => {
         const { dsp } = make();
         dsp.inputs.inL.fill(3);

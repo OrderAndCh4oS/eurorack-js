@@ -436,6 +436,7 @@ export default {
         let clockConnected = false;
 
         const mask = new Uint8Array(COUNT);
+        const knobV = new Float64Array(COUNT);
         const v = new Float64Array(COUNT);
         const lastPad = new Uint8Array(COUNT);
         const gateHigh = new Uint8Array(COUNT);
@@ -486,9 +487,14 @@ export default {
             }
         }
 
+        function syncValue(i) {
+            v[i] = chaosFx === i && mask[i] === CHAOS ? chaosV : knobV[i];
+        }
+
         function hold(i, bit, on) {
             const was = mask[i] !== 0;
             if (on) mask[i] |= bit; else mask[i] &= ~bit;
+            syncValue(i);
             const is = mask[i] !== 0;
             if (was === is) return;
             if (i < TIME_FX) {
@@ -511,8 +517,9 @@ export default {
         /** Once per sixteenth: chaos lets go of what it held, or grabs a pad. */
         function tick(chaos) {
             if (chaosFx >= 0 && --chaosLeft <= 0) {
-                hold(chaosFx, CHAOS, false);
+                const prev = chaosFx;
                 chaosFx = -1;
+                hold(prev, CHAOS, false);
             }
             if (chaosFx < 0 && chaos > 0 && rand() < Math.pow(chaos, 1.4) * 0.75) {
                 let pick = rand() * WEIGHT;
@@ -530,7 +537,7 @@ export default {
 
         function resetState() {
             bufL.fill(0); bufR.fill(0); cbL.fill(0); cbR.fill(0);
-            mask.fill(0); v.fill(0); lastPad.fill(0); gateHigh.fill(0);
+            mask.fill(0); knobV.fill(0); v.fill(0); lastPad.fill(0); gateHigh.fill(0);
             order.fill(0); orderLength = 0;
             for (const g of grains) { g.j = 0; g.s = 0; g.r = 1; }
             n = 0; cur = -1; step = sr * 0.125; origin = 0; ticks = 0; sinceTick = 0; lastEdge = -1; clkHigh = false;
@@ -559,8 +566,8 @@ export default {
                 const R = rightConnected ? inR : inL;
 
                 for (let i = 0; i < COUNT; i++) {
-                    const value = FX[i].value(clamp(P[AMT[i]], 0, 1));
-                    v[i] = chaosFx === i && mask[i] === CHAOS ? chaosV : value;
+                    knobV[i] = FX[i].value(clamp(P[AMT[i]], 0, 1));
+                    syncValue(i);
                     const pad = P[FX[i].id] > 0.5 ? 1 : 0;
                     if (pad !== lastPad[i]) { lastPad[i] = pad; hold(i, PAD, pad === 1); }
                 }

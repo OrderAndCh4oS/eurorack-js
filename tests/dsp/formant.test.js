@@ -458,3 +458,85 @@ it('rejects the 3 kHz foldback of a driven 15 kHz tone in Studio mode', () => {
     expect(classic).toBeGreaterThan(0.1);
     expect(foldedAmplitude(1)).toBeLessThan(classic * 0.012);
 });
+
+describe('high-Q CV modulation stability', () => {
+    function measureRingDownSweep({
+        exciteHz,
+        startParams,
+        startCv = {},
+        stepCv = {},
+        rate = 48000,
+        blockSize = 128
+    }) {
+        const dsp = formantModule.createDSP({ sampleRate: rate, bufferSize: blockSize });
+        Object.assign(dsp.params, { drive: 0, mix: 1, quality: 0, ...startParams });
+        for (const [port, value] of Object.entries(startCv)) dsp.inputs[port].fill(value);
+
+        const exciteBlocks = Math.ceil(0.25 * rate / blockSize);
+        const tailBlocks = Math.ceil(0.15 * rate / blockSize);
+        let frame = 0;
+        let prePeak = 0;
+
+        for (let block = 0; block < exciteBlocks; block++) {
+            for (let i = 0; i < blockSize; i++, frame++) {
+                dsp.inputs.audio[i] = Math.sin(2 * Math.PI * exciteHz * frame / rate) * 2;
+            }
+            dsp.process();
+            if (block >= exciteBlocks - 8) {
+                for (let i = 0; i < blockSize; i++) prePeak = Math.max(prePeak, Math.abs(dsp.outputs.out[i]));
+            }
+        }
+
+        dsp.inputs.audio.fill(0);
+        for (const [port, value] of Object.entries(stepCv)) dsp.inputs[port].fill(value);
+
+        let postPeak = 0;
+        for (let block = 0; block < tailBlocks; block++) {
+            dsp.process();
+            for (let i = 0; i < blockSize; i++) postPeak = Math.max(postPeak, Math.abs(dsp.outputs.out[i]));
+        }
+
+        return { prePeak, postPeak, ratio: postPeak / prePeak };
+    }
+
+    it('stays passive during a downward high-Q formant sweep with no input', () => {
+        // Vowel A shifted +12 st places F1 at 2000 Hz; stepping down to Vowel U shifted -12 st
+        // sweeps F1 across 12.5× to 160 Hz. DF2T pumps spurious energy into the ring-down.
+        const result = measureRingDownSweep({
+            exciteHz: 2000,
+            startParams: { vowel: 0, resonance: 1, shift: 0.5 },
+            startCv: { shiftCV: 5 },
+            stepCv: { vowelCV: 5, shiftCV: -5 }
+        });
+
+        expect(result.prePeak).toBeGreaterThan(0.5);
+        expect(result.postPeak).toBeLessThanOrEqual(result.prePeak);
+    });
+
+    it('preserves resonator energy during an upward high-Q formant sweep instead of collapsing', () => {
+        // Vowel U shifted -12 st places F1 at 160 Hz; stepping up to Vowel A shifted +12 st
+        // sweeps F1 across 12.5× to 2000 Hz. DF2T prematurely collapses stored energy.
+        const result = measureRingDownSweep({
+            exciteHz: 160,
+            startParams: { vowel: 1, resonance: 1, shift: 0.5 },
+            startCv: { shiftCV: -5 },
+            stepCv: { vowelCV: -5, shiftCV: 5 }
+        });
+
+        expect(result.prePeak).toBeGreaterThan(0.5);
+        expect(result.ratio).toBeGreaterThan(0.75);
+        expect(result.postPeak).toBeLessThanOrEqual(result.prePeak);
+    });
+
+    it('stays passive when resonance CV drops from high Q to low Q during ring-down', () => {
+        // Guards against post-scaled SVF output spikes when k = 1/Q increases suddenly.
+        const result = measureRingDownSweep({
+            exciteHz: 320,
+            startParams: { vowel: 1, resonance: 1, shift: 0.5 },
+            stepCv: { resCV: -5 }
+        });
+
+        expect(result.prePeak).toBeGreaterThan(0.5);
+        expect(result.postPeak).toBeLessThanOrEqual(result.prePeak);
+    });
+});

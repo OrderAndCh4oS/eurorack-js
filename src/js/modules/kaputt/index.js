@@ -317,6 +317,18 @@ export default {
             text-transform: uppercase;
             cursor: pointer;
         }
+        .module-type-kaputt .kp-pad .kp-btn.action-btn:focus-visible {
+            outline: 2px solid var(--factory-orange, var(--kp-ink));
+            outline-offset: -2px;
+        }
+        .module-type-kaputt .kp-pad .kp-btn.action-btn.midi-mapped {
+            outline: 2px solid #c9a227;
+            outline-offset: -2px;
+        }
+        .module-type-kaputt .kp-pad .kp-btn.action-btn.midi-learning {
+            box-shadow: inset 0 0 0 2px #c9a227, inset 0 0 10px #c9a227 !important;
+            animation: none;
+        }
         .module-type-kaputt .kp-pad:has(.led.active) { background: color-mix(in srgb, var(--hue) 78%, var(--kp-face)); }
         .module-type-kaputt .kp-pad:has(.led.active) .kp-fill { background: transparent; }
         .module-type-kaputt .kp-pad:has(.led.active) .kp-btn.action-btn,
@@ -785,10 +797,11 @@ export default {
      * toolkit's, so MIDI Learn and the audio thread see the same params as
      * the declarative schema below.
      */
-    render(container, { instance, toolkit, onCleanup }) {
+    render(container, { instance, toolkit, onParamChange, onCleanup }) {
+        const doc = container.ownerDocument;
         const params = instance?.dsp?.params || {};
         const el = (tag, className, text) => {
-            const node = document.createElement(tag);
+            const node = doc.createElement(tag);
             if (className) node.className = className;
             if (text) node.textContent = text;
             return node;
@@ -820,18 +833,41 @@ export default {
         root.appendChild(top);
 
         const pads = el('div', 'kp-pads');
-        const views = FX.map((f, i) => {
+        FX.forEach((f, i) => {
             const pad = el('div', 'kp-pad');
             tint(pad, f);
             const fill = el('div', 'kp-fill');
             const button = toolkit.createActionButton({ id: f.id, label: f.label, param: f.id, mode: 'momentary', value: 0 });
             button.classList.add('kp-btn');
             const amount = el('span', 'kp-amt');
-            const knob = toolkit.createKnob({ id: AMT[i], label: `${f.label} amount`, param: AMT[i], min: 0, max: 1, value: params[AMT[i]] ?? f.amt, small: true });
+            let last = NaN;
+            // Amount fill and readout follow the knob, a saved patch or MIDI.
+            const showAmount = raw => {
+                const n = Number(raw);
+                const a = clamp(Number.isFinite(n) ? n : f.amt, 0, 1);
+                if (a === last) return;
+                last = a;
+                fill.style.width = `${(a * 100).toFixed(1)}%`;
+                amount.textContent = f.show(f.value(a));
+            };
+            const knob = toolkit.createKnob({
+                id: AMT[i],
+                label: `${f.label} amount`,
+                param: AMT[i],
+                min: 0,
+                max: 1,
+                value: params[AMT[i]] ?? f.amt,
+                small: true,
+                onChange: value => {
+                    showAmount(value);
+                    onParamChange?.(AMT[i], value);
+                }
+            });
             knob.classList.add('kp-knob');
+            toolkit.registerParamControl(AMT[i], null, showAmount);
+            showAmount(params[AMT[i]] ?? f.amt);
             pad.append(fill, button, toolkit.createLED({ id: LED[i], color: 'green' }), amount, knob);
             pads.appendChild(pad);
-            return { fill, amount, last: NaN };
         });
         root.appendChild(pads);
 
@@ -839,7 +875,6 @@ export default {
         const jack = (port, label, direction, signal, f) => {
             const node = toolkit.createJack({ id: port, label, direction, signal });
             if (f) tint(node, f);
-            if (direction === 'output') node.classList.add('kp-out');
             jacks.appendChild(node);
         };
         FX.slice(0, TIME_FX).forEach((f, i) => jack(GATE_IN[i], f.label, 'input', 'gate', f));
@@ -853,21 +888,6 @@ export default {
         root.appendChild(jacks);
         container.appendChild(root);
         addInfoLayer(instance, onCleanup);
-
-        // Amount fill and readout follow the knob, a saved patch or MIDI.
-        const update = () => {
-            FX.forEach((f, i) => {
-                const raw = Number(instance?.dsp?.params?.[AMT[i]]);
-                const a = clamp(Number.isFinite(raw) ? raw : f.amt, 0, 1);
-                const view = views[i];
-                if (a === view.last) return;
-                view.last = a;
-                view.fill.style.width = `${(a * 100).toFixed(1)}%`;
-                view.amount.textContent = f.show(f.value(a));
-            });
-        };
-        update();
-        toolkit.animate(update);
     },
 
     ui: {

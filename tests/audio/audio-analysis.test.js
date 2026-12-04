@@ -23,7 +23,7 @@ describe('browser audio analysis lifecycle', () => {
         const onPhase = vi.fn();
         const result = await f.service.measure({durationSeconds: 0.5, expectedRevision: 7, onPhase});
         expect(onPhase.mock.calls.flat()).toEqual(['loading', 'capturing', 'analysing']);
-        expect(result).toMatchObject({revision: 7, implementationVersion: 'fixture', capture: {frames: 24000, sampleRate: 48000, engineRevision: 2}, report: {schemaVersion: 1}});
+        expect(result).toMatchObject({revision: 7, implementationVersion: 'fixture', capture: {frames: 24000, sampleRate: 48000, engineRevision: 2, signal: 'final-stereo-output-after-volume-and-hard-clip'}, report: {schemaVersion: 1}});
         expect(f.host.engine.captureOutput).toHaveBeenCalledWith({durationSeconds: 0.5, signal: expect.any(AbortSignal)});
         expect(f.workers[0].sent.transfer).toHaveLength(2);
         expect(f.workers[0].sent.message.type).toBe('analyze');

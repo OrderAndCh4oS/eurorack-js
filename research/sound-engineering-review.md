@@ -2,7 +2,7 @@
 
 Last rack-wide audit 2026-11-28.
 
-The rack now has 94 core definitions, including four flagship drum voices and three desk processors. The July baseline below covered the first 62. [Module research](modules/)
+The rack now has 95 core definitions, including four flagship drum voices and three desk processors. The July baseline below covered the first 62. [Module research](modules/)
 
 The November 28 follow-up contains measurements for HAT, VERB and TAPE, exposure across 34 published patches, and validation of three new instruments and seventeen upgrades. [Upgrade priorities and public listening fixtures](topics/dsp-upgrade-review.md#research-order-and-listening-comparisons) · [Evaluation method for future changes](topics/evaluating-module-sound.md)
 

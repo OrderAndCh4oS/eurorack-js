@@ -18,8 +18,10 @@ No pitch, tempo, onset, MFCC, perceptual quality score or librosa parity is clai
 ## Interface and bounds
 
 `analyze(left: Float32Array, right: Float32Array, sampleRate: number): string`
-returns JSON, or throws on invalid input. Native tests use the public Rust
-`analyze_stereo(&[f32], &[f32], u32)` function and serializable result structures.
+returns JSON, or throws on invalid input. `analyze_mono(samples: Float32Array, sampleRate: number): string`
+measures a single mono tap buffer (Eurorack voltage scale) with peak/RMS/DC/dBV,
+250 ms temporal dynamics, and 3-band/7-band spectral metrics. Native tests use
+`analyze_stereo(&[f32], &[f32], u32)` and `analyze_mono_signal(&[f32], u32)`.
 
 Both channels must have the same length and contain only finite numbers. The
 sample rate must be 8,000–192,000 Hz and duration 0.5–10 seconds, inclusive.
@@ -37,12 +39,19 @@ must also enforce bounds before passing arrays into WASM to bound copy allocatio
     right: { /* same */ }
   },
   stereo: { correlation, midRms, sideRms, sideToMidEnergyRatio },
+  temporal: {
+    bucketMs: 250, bucketCount, activeBucketCount,
+    rmsDbfs: { min, p10, median, p90, max, rangeDb },
+    crestFactorDb
+  },
   spectral: {
-    fftSize: 2048, hopSize: 1024, window: "periodic-hann",
+    fftSize: 4096, hopSize: 2048, window: "periodic-hann",
     activeFloorDbfs: -80, bandEdgesHz: [250, 4000],
+    bandEdges7Hz: [60, 150, 400, 1500, 4000, 10000],
     left: {
       frameCount, activeFrameCount, centroidHz, rolloff85Hz, flatness,
-      bandEnergyFractions: { low, mid, high }
+      bandEnergyFractions: { low, mid, high },
+      bands7: { sub, bass, lowMid, mid, highMid, presence, air }
     },
     right: { /* same */ }
   },
@@ -66,10 +75,16 @@ must also enforce bounds before passing arrays into WASM to bound copy allocatio
   `sideToMidEnergyRatio` is mean-square side divided by mean-square mid, or
   `null` if the mid energy is zero. It is a linear energy ratio, not decibels.
 
-### Spectrum definitions
+### Temporal and spectrum definitions
 
-Complete 2,048-sample frames with a 1,024-sample hop; an incomplete trailing
-frame is discarded. Subtract each frame's mean, then use a periodic Hann window.
+`temporal` splits the capture into complete 250 ms buckets and summarizes stereo
+power RMS (in dBFS) across active buckets (`rms >= 0.0001`, −80 dBFS): `min`,
+`p10`, `median`, `p90`, `max`, and `rangeDb` (`max - min`), plus overall
+`crestFactorDb` (`20 * log10(peak / stereoRms)`).
+
+Complete 4,096-sample frames with a 2,048-sample hop at sample rates ≥32 kHz
+(2,048 / 1,024 below 32 kHz so 0.5 s at 8 kHz remains covered); an incomplete
+trailing frame is discarded. Subtract each frame's mean, then use a periodic Hann window.
 Only frames whose centered, unwindowed RMS is at least 0.0001 (−80 dBFS) enter
 the aggregate. `frameCount` includes inactive frames; `activeFrameCount` does not.
 
@@ -79,9 +94,11 @@ bin frequencies by magnitude. `rolloff85Hz` is the first bin reaching 85% of
 total one-sided power. `flatness` is the geometric/arithmetic mean ratio of the
 aggregate one-sided bin powers, with a relative floor of 1e-20 of maximum bin
 power for the logarithm. It describes the aggregate spectrum, not an average of
-per-frame flatness. Bands are low <250 Hz, mid 250–<4,000 Hz, high ≥4,000 Hz,
-up to Nyquist. Fractions sum to one when defined. Pure DC and silence have no
-active frames and return null spectral values and `bandEnergyFractions: null`.
+per-frame flatness. Coarse bands are low <250 Hz, mid 250–<4,000 Hz, high ≥4,000 Hz;
+`bands7` refines the same power spectrum across `[60, 150, 400, 1500, 4000, 10000]` Hz
+(`sub`, `bass`, `lowMid`, `mid`, `highMid`, `presence`, `air`). Fractions sum to one when
+defined. Pure DC and silence have no active frames and return null spectral values,
+`bandEnergyFractions: null`, and `bands7: null`.
 
 The fixed FFT gives different time/frequency resolution at different sample
 rates. Results are descriptive measurements, not a claim of identical defaults

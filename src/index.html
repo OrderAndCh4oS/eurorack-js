@@ -99,7 +99,6 @@
     <div class="toolbar-section">
         <button id="addRackRow">+ Row</button>
         <button id="removeRackRow">- Row</button>
-        <button id="addSpacer" type="button" aria-haspopup="dialog" aria-controls="spacerPicker">+ Spacer</button>
         <button id="clearCables">Clear Cables</button>
         <button
             id="cableOpacityToggle"
@@ -109,6 +108,13 @@
             aria-controls="cable-svg"
             aria-pressed="true"
         >Cables: Full</button>
+        <button
+            id="socketTooltipToggle"
+            class="active"
+            type="button"
+            title="Show voltage spec and live readings when hovering patch jacks"
+            aria-pressed="true"
+        >Voltages: On</button>
     </div>
     <div class="toolbar-divider"></div>
     <div class="toolbar-section">

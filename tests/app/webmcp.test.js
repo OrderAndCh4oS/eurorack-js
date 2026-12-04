@@ -169,6 +169,8 @@ describe('Eurorack WebMCP tools', () => {
         }
         expect(analysis.measure).toHaveBeenCalledOnce();
         expect(tools.measure_audio.annotations.readOnlyHint).toBe(true);
+        expect(tools.measure_audio.description).toContain('hard-clipped');
+        expect(tools.measure_audio.description).not.toMatch(/\blimit(ed|er)\b/i);
     });
 
     it('keeps a caption visible for the requested hold, including through other calls, and releases it on cancellation', async () => {

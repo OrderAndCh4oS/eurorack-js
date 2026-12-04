@@ -63,7 +63,7 @@ export function createAudioAnalysis({host, getRevision, Worker = globalThis.Work
                     if (getRevision() !== revision || host.engine !== engine) throw error('rack-changed', 'The rack changed during the measurement. Measure again.');
                     const capture = {frames: pcm.frames, sampleRate: pcm.sampleRate, durationSeconds: pcm.frames / pcm.sampleRate,
                         engineRevision: pcm.revision, requestedAtContextTime, startTimeSeconds: pcm.startTimeSeconds ?? null,
-                        signal: 'final-stereo-output-after-volume-and-limiter'};
+                        signal: 'final-stereo-output-after-volume-and-hard-clip'};
                     onPhase?.('analysing');
                     worker.postMessage({type: 'analyze', left: pcm.left, right: pcm.right, sampleRate: pcm.sampleRate}, [pcm.left.buffer, pcm.right.buffer]);
                     const result = await report;

@@ -1,5 +1,5 @@
 /**
- * Browser entry point: normalized PCM in, versioned JSON out.
+ * Browser entry point: normalized stereo PCM in, versioned JSON out.
  * @param {Float32Array | number[]} left
  * @param {Float32Array | number[]} right
  * @param {number} sample_rate
@@ -33,6 +33,34 @@ export function analyze(left, right, sample_rate) {
         return getStringFromWasm0(ptr4, len4);
     } finally {
         wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+    }
+}
+
+/**
+ * Browser entry point: mono tap voltage PCM in, versioned JSON out.
+ * @param {Float32Array | number[]} samples
+ * @param {number} sample_rate
+ * @returns {string}
+ */
+export function analyze_mono(samples, sample_rate) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        const val2 = +sample_rate;
+        const ptr0 = passArrayF32ToWasm0(samples, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.analyze_mono(ptr0, len0, val2);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
 }
 function __wbg_get_imports() {
@@ -199,7 +227,7 @@ async function __wbg_init_once(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = new URL('audio-analysis-d8e3e6473d6d2f4c252dbf3b4808ca13c51469e0072c5170f9004116009c9d5b.wasm', import.meta.url);
+        module_or_path = new URL('audio-analysis-89ebedab96b66af218e1eadecdb44a2091dfac6c0373331121a6b1345bb8129e.wasm', import.meta.url);
     }
     const imports = __wbg_get_imports();
 

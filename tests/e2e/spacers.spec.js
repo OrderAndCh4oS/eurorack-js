@@ -126,7 +126,8 @@ test('fills gaps from 1 to 84 HP while a voice continues playing', async ({ page
         return engine?.activeRevision && engine.activeRevision === engine.revision;
     });
     const revision = await page.evaluate(() => window.eurorackApp.host.engine.activeRevision);
-    const open = () => page.getByRole('button', { name: '+ Spacer', exact: true }).click();
+    await expect(page.locator('#addSpacer')).toHaveCount(0);
+    const open = () => page.locator('#sidebar [data-module-type="spacer"]').click();
     const picker = page.getByRole('dialog', { name: 'Add spacer' });
     const width = picker.getByRole('spinbutton');
     await open();

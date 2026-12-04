@@ -273,7 +273,7 @@ export class PatchWorkbench {
                         await this.app.host.engine?.ensurePluginLoaded(type);
                         const previousIds = new Set(this.app.host.serializePatch().modules.map(module => module.id));
                         try {
-                            const instance = this.app.addModule(type);
+                            const instance = this.app.addModule(type, { throwOnError: true });
                             if (!instance) throw new Error('Could not add this module to the rack.');
                             await this.app.host.syncTopology?.({ throwOnError: true });
                             return instance;

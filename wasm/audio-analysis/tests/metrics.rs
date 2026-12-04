@@ -1,4 +1,4 @@
-use eurorack_audio_analysis::analyze_stereo;
+use eurorack_audio_analysis::{analyze_mono_signal, analyze_stereo};
 use std::f64::consts::TAU;
 
 fn sine(sample_rate: u32, seconds: f64, hz: f64, amplitude: f64) -> Vec<f32> {
@@ -281,4 +281,62 @@ fn true_peak_preserves_a_quiet_channel_next_to_extreme_finite_samples() {
         asymmetric.loudness.true_peak_estimate.right,
         quiet_alone.loudness.true_peak_estimate.right,
     );
+}
+
+#[test]
+fn seven_band_spectrum_resolves_sub_bass_from_low_mids_at_48khz() {
+    let sub = sine(48_000, 0.5, 43.65, 0.5);
+    let low_mid = sine(48_000, 0.5, 220.0, 0.5);
+    let air = sine(48_000, 0.5, 14_000.0, 0.5);
+    let sub_report = analyze_stereo(&sub, &sub, 48_000).unwrap();
+    let low_mid_report = analyze_stereo(&low_mid, &low_mid, 48_000).unwrap();
+    let air_report = analyze_stereo(&air, &air, 48_000).unwrap();
+    assert_eq!(sub_report.spectral.fft_size, 4096);
+    assert_eq!(sub_report.spectral.band_edges_7_hz, [60, 150, 400, 1500, 4000, 10000]);
+    let b_sub = sub_report.spectral.left.bands7.unwrap();
+    let b_lm = low_mid_report.spectral.left.bands7.unwrap();
+    let b_air = air_report.spectral.left.bands7.unwrap();
+    assert!(b_sub.sub > 0.90, "43.65 Hz sub landed at {}", b_sub.sub);
+    assert!(b_lm.low_mid > 0.95);
+    assert!(b_air.air > 0.99);
+    let sum = b_sub.sub + b_sub.bass + b_sub.low_mid + b_sub.mid + b_sub.high_mid + b_sub.presence + b_sub.air;
+    close(sum, 1.0, 1e-12);
+}
+
+#[test]
+fn temporal_dynamics_capture_bar_to_bar_swings_and_crest_factor() {
+    let loud = sine(48_000, 0.5, 440.0, 0.8);
+    let quiet = sine(48_000, 0.5, 440.0, 0.08);
+    let mut combined = Vec::with_capacity(loud.len() + quiet.len());
+    combined.extend_from_slice(&loud);
+    combined.extend_from_slice(&quiet);
+    let result = analyze_stereo(&combined, &combined, 48_000).unwrap();
+    assert_eq!(result.temporal.bucket_ms, 250);
+    assert_eq!(result.temporal.bucket_count, 4);
+    assert_eq!(result.temporal.active_bucket_count, 4);
+    let dist = result.temporal.rms_dbfs.unwrap();
+    close(dist.range_db, 20.0, 0.1);
+    assert!(dist.max > dist.min + 19.5);
+    // Steady sine has crest factor ~3.01 dB.
+    let steady = analyze_stereo(&loud, &loud, 48_000).unwrap();
+    close(steady.temporal.crest_factor_db.unwrap(), 3.0103, 0.02);
+    // Silence returns null temporal stats.
+    let silent = vec![0.0; 24_000];
+    let silent_report = analyze_stereo(&silent, &silent, 48_000).unwrap();
+    assert_eq!(silent_report.temporal.active_bucket_count, 0);
+    assert!(silent_report.temporal.rms_dbfs.is_none());
+    assert!(silent_report.temporal.crest_factor_db.is_none());
+}
+
+#[test]
+fn mono_tap_analysis_measures_eurorack_volts_and_spectrum() {
+    let tap = sine(48_000, 0.5, 440.0, 4.0);
+    let result = analyze_mono_signal(&tap, 48_000).unwrap();
+    assert_eq!(result.schema_version, 1);
+    close(result.peak_v, 4.0, 1e-5);
+    close(result.rms_v, 4.0 / 2.0_f64.sqrt(), 1e-5);
+    close(result.dbv.unwrap(), 20.0 * (4.0 / 2.0_f64.sqrt()).log10(), 1e-3);
+    close(result.dc_offset_v, 0.0, 1e-5);
+    close(result.temporal.crest_factor_db.unwrap(), 3.0103, 0.02);
+    assert!(result.spectral.spectrum.bands7.unwrap().mid > 0.99);
 }

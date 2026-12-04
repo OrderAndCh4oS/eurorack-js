@@ -1,4 +1,4 @@
-//! Bounded measurements of normalized stereo PCM. See README.md for definitions.
+//! Bounded measurements of normalized stereo PCM and mono tap voltages. See README.md for definitions.
 
 use ebur128::{EbuR128, Mode};
 use realfft::RealFftPlanner;
@@ -6,11 +6,19 @@ use serde::Serialize;
 use std::f64::consts::TAU;
 use wasm_bindgen::prelude::*;
 
-const FFT_SIZE: usize = 2048;
-const HOP_SIZE: usize = 1024;
 const ACTIVE_RMS: f64 = 0.0001;
 const LOW_EDGE: f64 = 250.0;
 const HIGH_EDGE: f64 = 4000.0;
+const BAND7_EDGES: [f64; 6] = [60.0, 150.0, 400.0, 1500.0, 4000.0, 10000.0];
+const TEMPORAL_BUCKET_MS: u32 = 250;
+
+fn fft_size_for(sample_rate: u32) -> usize {
+    if sample_rate >= 32_000 {
+        4096
+    } else {
+        2048
+    }
+}
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -19,8 +27,22 @@ pub struct Analysis {
     pub input: Input,
     pub levels: Channels<Level>,
     pub stereo: Stereo,
+    pub temporal: Temporal,
     pub spectral: Spectral,
     pub loudness: Loudness,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MonoAnalysis {
+    pub schema_version: u32,
+    pub input: Input,
+    pub peak_v: f64,
+    pub rms_v: f64,
+    pub dbv: Option<f64>,
+    pub dc_offset_v: f64,
+    pub temporal: MonoTemporal,
+    pub spectral: MonoSpectral,
 }
 
 #[derive(Debug, Serialize)]
@@ -58,6 +80,37 @@ pub struct Stereo {
     pub side_to_mid_energy_ratio: Option<f64>,
 }
 
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TemporalDistribution {
+    pub min: f64,
+    pub p10: f64,
+    pub median: f64,
+    pub p90: f64,
+    pub max: f64,
+    pub range_db: f64,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Temporal {
+    pub bucket_ms: u32,
+    pub bucket_count: usize,
+    pub active_bucket_count: usize,
+    pub rms_dbfs: Option<TemporalDistribution>,
+    pub crest_factor_db: Option<f64>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MonoTemporal {
+    pub bucket_ms: u32,
+    pub bucket_count: usize,
+    pub active_bucket_count: usize,
+    pub rms_dbv: Option<TemporalDistribution>,
+    pub crest_factor_db: Option<f64>,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Spectral {
@@ -66,8 +119,20 @@ pub struct Spectral {
     pub window: &'static str,
     pub active_floor_dbfs: i32,
     pub band_edges_hz: [u32; 2],
+    pub band_edges_7_hz: [u32; 6],
     pub left: Spectrum,
     pub right: Spectrum,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MonoSpectral {
+    pub fft_size: usize,
+    pub hop_size: usize,
+    pub window: &'static str,
+    pub band_edges_hz: [u32; 2],
+    pub band_edges_7_hz: [u32; 6],
+    pub spectrum: Spectrum,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -79,6 +144,7 @@ pub struct Spectrum {
     pub rolloff85_hz: Option<f64>,
     pub flatness: Option<f64>,
     pub band_energy_fractions: Option<BandEnergy>,
+    pub bands7: Option<BandEnergy7>,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -86,6 +152,18 @@ pub struct BandEnergy {
     pub low: f64,
     pub mid: f64,
     pub high: f64,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BandEnergy7 {
+    pub sub: f64,
+    pub bass: f64,
+    pub low_mid: f64,
+    pub mid: f64,
+    pub high_mid: f64,
+    pub presence: f64,
+    pub air: f64,
 }
 
 #[derive(Debug, Serialize)]
@@ -106,7 +184,7 @@ pub struct TruePeakEstimate {
     pub right_dbtp: Option<f64>,
 }
 
-/// Browser entry point: normalized PCM in, versioned JSON out.
+/// Browser entry point: normalized stereo PCM in, versioned JSON out.
 #[wasm_bindgen]
 pub fn analyze(left: &[f32], right: &[f32], sample_rate: u32) -> Result<String, JsValue> {
     let result =
@@ -114,7 +192,15 @@ pub fn analyze(left: &[f32], right: &[f32], sample_rate: u32) -> Result<String, 
     serde_json::to_string(&result).map_err(|error| JsValue::from_str(&error.to_string()))
 }
 
-/// Native entry point, independent of browser APIs and suitable for signal tests.
+/// Browser entry point: mono tap voltage PCM in, versioned JSON out.
+#[wasm_bindgen]
+pub fn analyze_mono(samples: &[f32], sample_rate: u32) -> Result<String, JsValue> {
+    let result =
+        analyze_mono_signal(samples, sample_rate).map_err(|error| JsValue::from_str(&error))?;
+    serde_json::to_string(&result).map_err(|error| JsValue::from_str(&error.to_string()))
+}
+
+/// Native stereo entry point, independent of browser APIs and suitable for signal tests.
 pub fn analyze_stereo(left: &[f32], right: &[f32], sample_rate: u32) -> Result<Analysis, String> {
     validate(left, right, sample_rate)?;
     let levels = Channels {
@@ -122,15 +208,19 @@ pub fn analyze_stereo(left: &[f32], right: &[f32], sample_rate: u32) -> Result<A
         right: level(right),
     };
     let stereo = stereo(left, right, levels.left.dc_offset, levels.right.dc_offset);
+    let temporal = temporal_stereo(left, right, sample_rate, &levels);
+    let fft_size = fft_size_for(sample_rate);
+    let hop_size = fft_size / 2;
     let mut planner = RealFftPlanner::<f64>::new();
     let spectral = Spectral {
-        fft_size: FFT_SIZE,
-        hop_size: HOP_SIZE,
+        fft_size,
+        hop_size,
         window: "periodic-hann",
         active_floor_dbfs: -80,
         band_edges_hz: [LOW_EDGE as u32, HIGH_EDGE as u32],
-        left: spectrum(left, sample_rate, &mut planner)?,
-        right: spectrum(right, sample_rate, &mut planner)?,
+        band_edges_7_hz: BAND7_EDGES.map(|edge| edge as u32),
+        left: spectrum(left, sample_rate, fft_size, hop_size, &mut planner)?,
+        right: spectrum(right, sample_rate, fft_size, hop_size, &mut planner)?,
     };
     let loudness = loudness(
         left,
@@ -148,22 +238,64 @@ pub fn analyze_stereo(left: &[f32], right: &[f32], sample_rate: u32) -> Result<A
         },
         levels,
         stereo,
+        temporal,
         spectral,
         loudness,
     })
 }
 
-fn validate(left: &[f32], right: &[f32], sample_rate: u32) -> Result<(), String> {
+/// Native mono tap entry point for Eurorack voltage probes.
+pub fn analyze_mono_signal(samples: &[f32], sample_rate: u32) -> Result<MonoAnalysis, String> {
+    validate_mono(samples, sample_rate)?;
+    let stats = level(samples);
+    let temporal = temporal_mono(samples, sample_rate, stats.peak, stats.rms);
+    let fft_size = fft_size_for(sample_rate);
+    let hop_size = fft_size / 2;
+    let mut planner = RealFftPlanner::<f64>::new();
+    let spec = spectrum(samples, sample_rate, fft_size, hop_size, &mut planner)?;
+    Ok(MonoAnalysis {
+        schema_version: 1,
+        input: Input {
+            frames: samples.len(),
+            sample_rate,
+            duration_seconds: samples.len() as f64 / f64::from(sample_rate),
+        },
+        peak_v: stats.peak,
+        rms_v: stats.rms,
+        dbv: decibels(stats.rms),
+        dc_offset_v: stats.dc_offset,
+        temporal,
+        spectral: MonoSpectral {
+            fft_size,
+            hop_size,
+            window: "periodic-hann",
+            band_edges_hz: [LOW_EDGE as u32, HIGH_EDGE as u32],
+            band_edges_7_hz: BAND7_EDGES.map(|edge| edge as u32),
+            spectrum: spec,
+        },
+    })
+}
+
+fn validate_mono(samples: &[f32], sample_rate: u32) -> Result<(), String> {
     if !(8_000..=192_000).contains(&sample_rate) {
         return Err("Sample rate must be between 8000 and 192000 Hz.".into());
     }
+    if samples.len() < sample_rate.div_ceil(2) as usize || samples.len() > sample_rate as usize * 10
+    {
+        return Err("Audio duration must be between 0.5 and 10 seconds.".into());
+    }
+    if samples.iter().any(|sample| !sample.is_finite()) {
+        return Err("Audio samples must be finite numbers.".into());
+    }
+    Ok(())
+}
+
+fn validate(left: &[f32], right: &[f32], sample_rate: u32) -> Result<(), String> {
     if left.len() != right.len() {
         return Err("Left and right channels must have the same length.".into());
     }
-    if left.len() < sample_rate.div_ceil(2) as usize || left.len() > sample_rate as usize * 10 {
-        return Err("Audio duration must be between 0.5 and 10 seconds.".into());
-    }
-    if left.iter().chain(right).any(|sample| !sample.is_finite()) {
+    validate_mono(left, sample_rate)?;
+    if right.iter().any(|sample| !sample.is_finite()) {
         return Err("Audio samples must be finite numbers.".into());
     }
     Ok(())
@@ -201,6 +333,109 @@ fn level(audio: &[f32]) -> Level {
     }
 }
 
+fn percentile(sorted: &[f64], p: f64) -> f64 {
+    if sorted.len() == 1 {
+        return sorted[0];
+    }
+    let pos = p * (sorted.len() - 1) as f64;
+    let low = pos.floor() as usize;
+    let high = pos.ceil() as usize;
+    sorted[low] + (sorted[high] - sorted[low]) * (pos - low as f64)
+}
+
+fn summarize_distribution(mut values: Vec<f64>) -> Option<TemporalDistribution> {
+    if values.is_empty() {
+        return None;
+    }
+    values.sort_by(f64::total_cmp);
+    let min = values[0];
+    let max = values[values.len() - 1];
+    Some(TemporalDistribution {
+        min,
+        p10: percentile(&values, 0.1),
+        median: percentile(&values, 0.5),
+        p90: percentile(&values, 0.9),
+        max,
+        range_db: max - min,
+    })
+}
+
+fn temporal_stereo(
+    left: &[f32],
+    right: &[f32],
+    sample_rate: u32,
+    levels: &Channels<Level>,
+) -> Temporal {
+    let bucket_frames = (sample_rate as usize / 4).max(1);
+    let bucket_count = left.len() / bucket_frames;
+    let mut active_db = Vec::with_capacity(bucket_count);
+    for bucket in 0..bucket_count {
+        let start = bucket * bucket_frames;
+        let end = start + bucket_frames;
+        let mut energy = 0.0;
+        for (&l, &r) in left[start..end].iter().zip(&right[start..end]) {
+            let l = f64::from(l);
+            let r = f64::from(r);
+            energy += 0.5 * (l * l + r * r);
+        }
+        let rms = (energy / bucket_frames as f64).sqrt();
+        if rms >= ACTIVE_RMS {
+            if let Some(db) = decibels(rms) {
+                active_db.push(db);
+            }
+        }
+    }
+    let active_bucket_count = active_db.len();
+    let stereo_rms = (0.5 * (levels.left.rms.powi(2) + levels.right.rms.powi(2))).sqrt();
+    let peak = levels.left.peak.max(levels.right.peak);
+    let crest_factor_db = if stereo_rms > 0.0 && peak > 0.0 {
+        finite(20.0 * (peak / stereo_rms).log10())
+    } else {
+        None
+    };
+    Temporal {
+        bucket_ms: TEMPORAL_BUCKET_MS,
+        bucket_count,
+        active_bucket_count,
+        rms_dbfs: summarize_distribution(active_db),
+        crest_factor_db,
+    }
+}
+
+fn temporal_mono(samples: &[f32], sample_rate: u32, peak: f64, total_rms: f64) -> MonoTemporal {
+    let bucket_frames = (sample_rate as usize / 4).max(1);
+    let bucket_count = samples.len() / bucket_frames;
+    let mut active_db = Vec::with_capacity(bucket_count);
+    for bucket in 0..bucket_count {
+        let start = bucket * bucket_frames;
+        let end = start + bucket_frames;
+        let mut energy = 0.0;
+        for &sample in &samples[start..end] {
+            let v = f64::from(sample);
+            energy += v * v;
+        }
+        let rms = (energy / bucket_frames as f64).sqrt();
+        if rms >= ACTIVE_RMS {
+            if let Some(db) = decibels(rms) {
+                active_db.push(db);
+            }
+        }
+    }
+    let active_bucket_count = active_db.len();
+    let crest_factor_db = if total_rms > 0.0 && peak > 0.0 {
+        finite(20.0 * (peak / total_rms).log10())
+    } else {
+        None
+    };
+    MonoTemporal {
+        bucket_ms: TEMPORAL_BUCKET_MS,
+        bucket_count,
+        active_bucket_count,
+        rms_dbv: summarize_distribution(active_db),
+        crest_factor_db,
+    }
+}
+
 fn stereo(left: &[f32], right: &[f32], left_mean: f64, right_mean: f64) -> Stereo {
     let mut left_variance = 0.0;
     let mut right_variance = 0.0;
@@ -230,29 +465,31 @@ fn stereo(left: &[f32], right: &[f32], left_mean: f64, right_mean: f64) -> Stere
 fn spectrum(
     audio: &[f32],
     sample_rate: u32,
+    fft_size: usize,
+    hop_size: usize,
     planner: &mut RealFftPlanner<f64>,
 ) -> Result<Spectrum, String> {
-    let fft = planner.plan_fft_forward(FFT_SIZE);
+    let fft = planner.plan_fft_forward(fft_size);
     let mut input = fft.make_input_vec();
     let mut output = fft.make_output_vec();
     let mut scratch = fft.make_scratch_vec();
     let mut magnitude = vec![0.0; output.len()];
     let mut power = vec![0.0; output.len()];
-    let window: Vec<f64> = (0..FFT_SIZE)
-        .map(|i| 0.5 - 0.5 * (TAU * i as f64 / FFT_SIZE as f64).cos())
+    let window: Vec<f64> = (0..fft_size)
+        .map(|i| 0.5 - 0.5 * (TAU * i as f64 / fft_size as f64).cos())
         .collect();
-    let frame_count = (audio.len() - FFT_SIZE) / HOP_SIZE + 1;
+    let frame_count = (audio.len() - fft_size) / hop_size + 1;
     let mut active_frame_count = 0;
-    for start in (0..=audio.len() - FFT_SIZE).step_by(HOP_SIZE) {
-        let frame = &audio[start..start + FFT_SIZE];
-        let mean = frame.iter().map(|&v| f64::from(v)).sum::<f64>() / FFT_SIZE as f64;
+    for start in (0..=audio.len() - fft_size).step_by(hop_size) {
+        let frame = &audio[start..start + fft_size];
+        let mean = frame.iter().map(|&v| f64::from(v)).sum::<f64>() / fft_size as f64;
         let mut square_sum = 0.0;
         for (i, &sample) in frame.iter().enumerate() {
             let centered = f64::from(sample) - mean;
             square_sum += centered * centered;
             input[i] = centered * window[i];
         }
-        if square_sum / (FFT_SIZE as f64) < ACTIVE_RMS * ACTIVE_RMS {
+        if square_sum / (fft_size as f64) < ACTIVE_RMS * ACTIVE_RMS {
             continue;
         }
         active_frame_count += 1;
@@ -262,7 +499,7 @@ fn spectrum(
             let bin_power = bin.norm_sqr();
             magnitude[i] += bin_power.sqrt();
             power[i] += bin_power
-                * if i == 0 || i == FFT_SIZE / 2 {
+                * if i == 0 || i == fft_size / 2 {
                     1.0
                 } else {
                     2.0
@@ -277,9 +514,10 @@ fn spectrum(
             rolloff85_hz: None,
             flatness: None,
             band_energy_fractions: None,
+            bands7: None,
         });
     }
-    let hz_per_bin = f64::from(sample_rate) / FFT_SIZE as f64;
+    let hz_per_bin = f64::from(sample_rate) / fft_size as f64;
     let total_magnitude = magnitude.iter().sum::<f64>();
     let total_power = power.iter().sum::<f64>();
     let centroid = magnitude
@@ -295,7 +533,7 @@ fn spectrum(
             cumulative += value;
             cumulative >= total_power * 0.85
         })
-        .unwrap_or(FFT_SIZE / 2);
+        .unwrap_or(fft_size / 2);
     let log_floor = power.iter().copied().fold(0.0_f64, f64::max) * 1e-20;
     let log_mean = power
         .iter()
@@ -308,6 +546,15 @@ fn spectrum(
         mid: 0.0,
         high: 0.0,
     };
+    let mut bands7 = BandEnergy7 {
+        sub: 0.0,
+        bass: 0.0,
+        low_mid: 0.0,
+        mid: 0.0,
+        high_mid: 0.0,
+        presence: 0.0,
+        air: 0.0,
+    };
     for (bin, value) in power.iter().enumerate() {
         let hz = bin as f64 * hz_per_bin;
         if hz < LOW_EDGE {
@@ -317,10 +564,32 @@ fn spectrum(
         } else {
             bands.high += value;
         }
+        if hz < BAND7_EDGES[0] {
+            bands7.sub += value;
+        } else if hz < BAND7_EDGES[1] {
+            bands7.bass += value;
+        } else if hz < BAND7_EDGES[2] {
+            bands7.low_mid += value;
+        } else if hz < BAND7_EDGES[3] {
+            bands7.mid += value;
+        } else if hz < BAND7_EDGES[4] {
+            bands7.high_mid += value;
+        } else if hz < BAND7_EDGES[5] {
+            bands7.presence += value;
+        } else {
+            bands7.air += value;
+        }
     }
     bands.low /= total_power;
     bands.mid /= total_power;
     bands.high /= total_power;
+    bands7.sub /= total_power;
+    bands7.bass /= total_power;
+    bands7.low_mid /= total_power;
+    bands7.mid /= total_power;
+    bands7.high_mid /= total_power;
+    bands7.presence /= total_power;
+    bands7.air /= total_power;
     Ok(Spectrum {
         frame_count,
         active_frame_count,
@@ -328,6 +597,7 @@ fn spectrum(
         rolloff85_hz: Some(rolloff_bin as f64 * hz_per_bin),
         flatness: Some(flatness),
         band_energy_fractions: Some(bands),
+        bands7: Some(bands7),
     })
 }
 

@@ -153,11 +153,13 @@ export function removeRackRow(app, row = null) {
 }
 
 export function addModule(app, type, options = {}) {
+    const { throwOnError = false, ...hostOptions } = options;
     let moduleState;
     try {
-        moduleState = app.host.addModule(type, options);
+        moduleState = app.host.addModule(type, hostOptions);
     } catch (error) {
         console.warn('Could not add module', { type, name: error?.name || 'Error', message: error?.message });
+        if (throwOnError) throw error;
         app.patchLibrary?.notice?.(error.message || 'Could not add this module to the rack.');
         return null;
     }
@@ -169,6 +171,7 @@ export function addModule(app, type, options = {}) {
         cleanupRenderedModule(moduleState.element);
         moduleState.element?.remove();
         app.host.removeModule(moduleState.id);
+        if (throwOnError) throw error;
         app.patchLibrary?.notice?.(error.message || 'Could not render this module on the rack.');
         return null;
     }

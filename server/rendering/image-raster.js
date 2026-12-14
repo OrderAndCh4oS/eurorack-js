@@ -30,12 +30,20 @@ export async function rasterVariants(input, mode = 'light') {
         // Decode then re-encode: never serve uploaded SVG, metadata, or untrusted original bytes.
         const background = mode === 'dark' ? '#171813' : '#f0eee2';
         const clean = sharp(input, { limitInputPixels: LIMITS.imagePixels }).rotate().flatten({ background });
+        const full = (size, colours) => clean.clone()
+            .resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true })
+            .png({ palette: true, colours, compressionLevel: 9 }).toBuffer();
         const buffers = await Promise.all([
-            clean.clone().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).png({ palette: true, colours: 128, compressionLevel: 9 }).toBuffer(),
+            full(1600, 128),
             clean.clone().resize({ width: 640, height: 420, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82, effort: 4 }).toBuffer(),
             clean.clone().resize({ width: 1200, height: 630, fit: 'contain', background }).png({ palette: true, colours: 128, compressionLevel: 9 }).toBuffer()
         ]);
-        assert(buffers.reduce((n, b) => n + b.length, 0) <= LIMITS.imageBytes, 'Rack image is too complex; use a smaller capture.', 413, 'image_too_large');
+        // A compressed upload can expand substantially when converted to PNG.
+        // Keep the social card and thumbnail intact and budget the rest for the rack.
+        const available = LIMITS.imageBytes - buffers[1].length - buffers[2].length;
+        if (buffers[0].length > available) buffers[0] = await full(1280, 64);
+        if (buffers[0].length > available) buffers[0] = await full(960, 16);
+        assert(buffers[0].length <= available, 'Rack image is too complex; use a smaller capture.', 413, 'image_too_large');
         return Object.fromEntries(await Promise.all(['full', 'thumbnail', 'social'].map(async (name, i) => {
             const size = await sharp(buffers[i]).metadata();
             return [mode === 'dark' ? `dark-${name}` : name, { body: buffers[i], width: size.width, height: size.height, format: size.format, contentType: `image/${size.format}` }];

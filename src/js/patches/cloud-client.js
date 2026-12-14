@@ -1,3 +1,4 @@
+import { fitPreviewUpload } from '../previews/preview-upload.js';
 import { anonymousCard, CATALOGUE_PAGE_SIZE } from './catalogue-state.js';
 import { beginForegroundLoad } from '../site/load-priority.js';
 
@@ -17,9 +18,9 @@ function assertPatchId(id) {
 export async function newRequestId() { return (await loadCloudVendor()).ulid(); }
 
 export async function uploadThemedPreview(cloud, state, preview, assertCurrent = () => {}) {
-    const light = await preview.capturePatchPreview(state, { mode: 'light' });
+    const light = await fitPreviewUpload(await preview.capturePatchPreview(state, { mode: 'light' }));
     assertCurrent();
-    const darkImage = await preview.capturePatchPreview(state, { mode: 'dark' });
+    const darkImage = await fitPreviewUpload(await preview.capturePatchPreview(state, { mode: 'dark' }));
     assertCurrent();
     return cloud.uploadPreview(state, light, { darkImage, theme: 'industrial', rendererVersion: preview.PATCH_PREVIEW_RENDERER_VERSION });
 }
@@ -374,8 +375,11 @@ export class CloudClient {
     remove(id, expectedRevision) { assertPatchId(id); return this.writePatch(`/api/patches/${id}`, 'DELETE', { expectedRevision }, { existingId: id, deleting: true }); }
     like(id, liked) { assertPatchId(id); this.discardPreloadedPatch(id); return this.request(`/api/patches/${id}/like`, { method: 'PUT', body: { liked }, changesCatalogue: true }); }
     uploadPreview(state, blob, { darkImage, theme = 'industrial-light', rendererVersion = 'rack-v1' } = {}) {
-        const body = new FormData(); body.append('image', blob, 'rack.png'); body.append('state', JSON.stringify(state));
-        if (darkImage) body.append('darkImage', darkImage, 'rack-dark.png');
+        const extension = image => image.type === 'image/webp' ? 'webp' : image.type === 'image/jpeg' ? 'jpg' : 'png';
+        const body = new FormData();
+        body.append('image', blob, `rack.${extension(blob)}`);
+        body.append('state', JSON.stringify(state));
+        if (darkImage) body.append('darkImage', darkImage, `rack-dark.${extension(darkImage)}`);
         body.append('theme', theme); body.append('rendererVersion', rendererVersion);
         return this.request('/api/patch-previews', { method: 'POST', body });
     }

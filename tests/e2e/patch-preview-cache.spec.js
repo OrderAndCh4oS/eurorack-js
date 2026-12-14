@@ -95,3 +95,37 @@ test('opening My patches caches both browser thumbnails and reuses them after re
     await openAndWait();
     expect(captures).toBe(2);
 });
+
+test('fits dense light and dark previews into the upload budget before sending', async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'eurorack-test-user', value: 'alice', url: baseURL }]);
+    await page.goto('/patch-preview.html');
+    const result = await page.evaluate(async () => {
+        const { CloudClient, uploadThemedPreview } = await import('/js/patches/cloud-client.js');
+        const preview = await import('/js/previews/patch-preview.js');
+        const modules = Array.from({ length: 112 }, (_, i) => ({
+            id: `osc${i}`, type: 'vco', row: 1 + Math.floor(i / 28), index: i % 28
+        }));
+        const cables = modules.flatMap(({ id }, i) => ['fm', 'pwm', 'vOct'].map((toPort, j) => ({
+            fromModule: modules[(i * 37 + j * 53) % modules.length].id, fromPort: 'triangle', toModule: id, toPort
+        })));
+        const state = { version: 3, plugins: { core: 1 }, modules, params: {}, cables, midiMappings: {} };
+        const sizes = [];
+        const cloud = new CloudClient({ fetch: (path, options) => {
+            for (const key of ['image', 'darkImage']) sizes.push(options.body.get(key).size);
+            return fetch(path, options);
+        } });
+        const original = [];
+        await uploadThemedPreview(cloud, state, {
+            ...preview,
+            async capturePatchPreview(state, options) {
+                const blob = await preview.capturePatchPreview(state, options);
+                original.push(blob.size);
+                return blob;
+            }
+        });
+        return { original, sizes };
+    });
+    expect(result.sizes).toHaveLength(2);
+    expect(Math.min(...result.original)).toBeGreaterThan(2 * 1024 * 1024);
+    expect(Math.max(...result.sizes)).toBeLessThanOrEqual(2 * 1024 * 1024);
+});

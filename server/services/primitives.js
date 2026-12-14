@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { PATCH_LIMITS } from '../../src/js/patches/limits.js';
+import { PATCH_LIMITS, PREVIEW_UPLOAD_BYTES } from '../../src/js/patches/limits.js';
 
 export const LIMITS = Object.freeze({
     ...PATCH_LIMITS,
@@ -7,7 +7,7 @@ export const LIMITS = Object.freeze({
     patches: 100,
     accountStateBytes: 10 * 1024 * 1024,
     accountImageBytes: 50 * 1024 * 1024,
-    uploadBytes: 2 * 1024 * 1024,
+    uploadBytes: PREVIEW_UPLOAD_BYTES,
     imagePixels: 8000000,
     imageBytes: 1024 * 1024,
     pageSize: 24
